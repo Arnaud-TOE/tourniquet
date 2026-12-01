@@ -1,0 +1,270 @@
+"""Constrained rule IR, deterministic compiler to SecLang, scope lint and plain-English rendering.
+
+The model never writes SecLang. It fills this IR; code validates it, lints its scope, compiles it,
+and describes it in plain English. Coraza then decides whether it may ship.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+Method = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
+Operator = Literal["rx", "contains", "streq", "beginsWith", "endsWith", "eq", "gt", "lt", "pm",
+                   "detectSQLi", "detectXSS"]
+Transform = Literal["lowercase", "urlDecodeUni", "htmlEntityDecode", "removeWhitespace", "compressWhitespace",
+                    "normalizePath", "cmdLine", "base64Decode", "jsDecode", "trim", "length"]
+
+# Targets the model may use. "<name>" suffixes are validated separately.
+_TARGET = re.compile(
+    r"^(ARGS|ARGS_GET|ARGS_POST|REQUEST_HEADERS|REQUEST_COOKIES|FILES|FILES_NAMES)(:[A-Za-z0-9_.\-\[\]]{1,64})?$|"
+    r"^(ARGS_NAMES|REQUEST_HEADERS_NAMES|REQUEST_COOKIES_NAMES|REQUEST_BODY|QUERY_STRING|REQUEST_FILENAME|"
+    r"REQUEST_BASENAME)$"
+)
+_NO_VALUE_OPS = {"detectSQLi", "detectXSS"}
+RULE_ID_BASE = 1_000_000
+
+
+def _clean_path(v: str) -> str:
+    if any(c in v for c in "\r\n\"") or "\\x00" in v or v.endswith("\\"):
+        raise ValueError("path must not contain quotes or newlines, nor end with a backslash")
+    return v
+
+
+class PathScope(BaseModel):
+    match: Literal["exact", "prefix", "suffix", "regex"]
+    value: str = Field(min_length=1, max_length=256)
+    alternatives: list[str] = Field(default_factory=list, max_length=3)  # more routes, same match kind
+
+    @field_validator("value")
+    @classmethod
+    def _clean(cls, v: str) -> str:
+        return _clean_path(v)
+
+    @field_validator("alternatives")
+    @classmethod
+    def _clean_alts(cls, vs: list[str]) -> list[str]:
+        return [_clean_path(v) for v in vs if v]
+
+    @model_validator(mode="after")
+    def _no_regex_alts(self) -> PathScope:
+        if self.match == "regex" and self.alternatives:
+            raise ValueError("alternatives are not allowed with a regex path")
+        return self
+
+    def all_values(self) -> list[str]:
+        return [self.value, *self.alternatives]
+
+
+class Scope(BaseModel):
+    methods: list[Method] = Field(min_length=1, max_length=7)
+    path: PathScope
+
+
+class Condition(BaseModel):
+    target: str
+    operator: Operator
+    value: str = Field(default="", max_length=512)
+    negate: bool = False
+    transforms: list[Transform] = Field(default_factory=list, max_length=6)
+
+    @field_validator("target")
+    @classmethod
+    def _target(cls, v: str) -> str:
+        if not _TARGET.match(v):
+            raise ValueError(f"unsupported target {v!r}")
+        return v
+
+    @model_validator(mode="after")
+    def _value(self) -> Condition:
+        if any(c in self.value for c in "\r\n"):
+            raise ValueError("value must be a single line")
+        if self.value.endswith("\\"):
+            raise ValueError("value must not end with a backslash")
+        if self.operator not in _NO_VALUE_OPS and not self.value:
+            raise ValueError(f"operator {self.operator} needs a value")
+        if self.operator == "rx":
+            try:
+                re.compile(self.value)
+            except re.error as e:
+                raise ValueError(f"invalid regex: {e}") from e
+        return self
+
+
+class RuleIR(BaseModel):
+    """What the agent submits. Either a rule or a reasoned abstention."""
+
+    decision: Literal["RULE", "ABSTAIN"]
+    abstain_reason: Literal["ADVISORY_TOO_THIN", "NOT_WAF_PATCHABLE"] | None = None
+    rationale: str = Field(default="", max_length=1200)
+    scope: Scope | None = None
+    conditions: list[Condition] = Field(default_factory=list, max_length=3)
+
+    @model_validator(mode="after")
+    def _shape(self) -> RuleIR:
+        if self.decision == "RULE" and self.scope is None:
+            raise ValueError("a RULE needs a scope (methods + path)")
+        if self.decision == "ABSTAIN" and self.abstain_reason is None:
+            raise ValueError("an ABSTAIN needs an abstain_reason")
+        return self
+
+
+# --------------------------------------------------------------------------------------------- lint
+_BROAD_PATHS = {"/", "/*", ".*", "^/", "^/.*", "/.*", ""}
+
+
+def lint(ir: RuleIR) -> list[str]:
+    """Deterministic scope checks. Any message here rejects the draft before Coraza even sees it."""
+    problems: list[str] = []
+    if ir.decision != "RULE" or ir.scope is None:
+        return problems
+    p = ir.scope.path
+    for v in p.all_values():
+        if v.strip() in _BROAD_PATHS:
+            problems.append("path scope covers the whole site")
+        segments = [s for s in v.split("/") if s]
+        if p.match != "regex" and not v.startswith("/"):
+            problems.append("exact/prefix/suffix paths must start with '/'")
+        if p.match != "regex" and len(segments) == 0:
+            problems.append("path must name at least one segment")
+        if p.match == "suffix" and len(segments) == 1 and not ir.conditions:
+            problems.append("a one-segment suffix scope with no condition is too broad")
+    if p.match == "regex":
+        try:
+            rx = re.compile(p.value)
+        except re.error as e:
+            problems.append(f"invalid path regex: {e}")
+        else:
+            if all(rx.search(x) for x in ("/", "/index.html", "/a/b/c", "/static/app.js")):
+                problems.append("path regex matches unrelated paths (too broad)")
+    for i, c in enumerate(ir.conditions):
+        if c.operator == "rx":
+            rx = re.compile(c.value)
+            if rx.search("") and not c.negate:
+                problems.append(f"condition {i + 1} regex matches the empty string (always true)")
+            if c.target in ("ARGS", "REQUEST_BODY", "QUERY_STRING") and all(
+                    rx.search(x) for x in ("42", "report", "jane.doe@example.com")):
+                problems.append(f"condition {i + 1} matches ordinary values on every argument")
+    return problems
+
+
+# ----------------------------------------------------------------------------------------- compile
+def rule_id(cve: str, salt: str = "") -> int:
+    h = int(hashlib.sha256(f"{cve}|{salt}".encode()).hexdigest()[:8], 16)
+    return RULE_ID_BASE + h % 900_000
+
+
+def _esc(v: str) -> str:
+    """Escape for a double-quoted SecLang operator argument.
+
+    SecLang passes backslashes through literally (regex escapes like '\\.' must survive), and only '\\"'
+    is an escape. A trailing backslash would escape the closing quote, so it is rejected upstream.
+    """
+    if v.endswith("\\"):
+        raise ValueError("operator argument must not end with a backslash")
+    return v.replace('"', '\\"')
+
+
+_SEP = r"/+(?:\./+)*"  # tolerates '//', '/./' and repeated slashes
+
+
+def path_regex(p: PathScope) -> str:
+    """Portable, normalisation-tolerant path regex.
+
+    We deliberately avoid Coraza's t:normalizePath: it relies on the OS path library and turns '/' into
+    '\\' on Windows builds, so the same rule would behave differently per platform.
+    """
+    if p.match == "regex":
+        return p.value
+    bodies = []
+    for v in p.all_values():
+        segs = [s for s in v.split("/") if s]
+        tail = "/" if p.match == "prefix" and v.endswith("/") else ""
+        bodies.append(_SEP + _SEP.join(re.escape(s) for s in segs) + tail)
+    body = bodies[0] if len(bodies) == 1 else "(?:" + "|".join(bodies) + ")"
+    if p.match == "exact":
+        return f"(?i)^{body}/*$"
+    if p.match == "suffix":  # deployment prefix unknown: match the route's trailing segments only
+        return f"(?i){body}/*$"
+    return f"(?i)^{body}"
+
+
+def _path_condition(p: PathScope) -> tuple[str, str]:
+    return "@rx", path_regex(p)
+
+
+def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block") -> str:
+    """Compile a RULE IR into one SecLang chained rule. Raises ValueError for an ABSTAIN."""
+    if ir.decision != "RULE" or ir.scope is None:
+        raise ValueError("cannot compile an abstention")
+    rid = rule_id(cve)
+    action = "deny,status:403" if mode == "block" else "pass"
+    msg = f"tourniquet virtual patch for {cve}"
+    methods = "|".join(sorted(set(ir.scope.methods)))
+    head = (f'SecRule REQUEST_METHOD "@rx ^(?:{methods})$" '
+            f'"id:{rid},phase:2,{action},log,msg:\'{msg}\',tag:\'tourniquet\',tag:\'{cve}\',chain"')
+    op, val = _path_condition(ir.scope.path)
+    links = [(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "t:none,t:urlDecodeUni', bool(ir.conditions))]
+    for i, c in enumerate(ir.conditions):
+        neg = "!" if c.negate else ""
+        operand = f"@{c.operator}" + (f" {_esc(c.value)}" if c.value and c.operator not in _NO_VALUE_OPS else "")
+        tf = "".join(f",t:{t}" for t in c.transforms)
+        links.append((f'SecRule {c.target} "{neg}{operand}" "t:none{tf}', i < len(ir.conditions) - 1))
+    lines = [head]
+    for text, more in links:
+        lines.append("  " + text + (',chain"' if more else '"'))
+    return "\n".join(lines)
+
+
+def rule_sha256(seclang: str) -> str:
+    return hashlib.sha256(seclang.encode()).hexdigest()
+
+
+# -------------------------------------------------------------------------------------- explain
+_OP_TEXT = {
+    "rx": "matches the pattern", "contains": "contains", "streq": "equals", "beginsWith": "starts with",
+    "endsWith": "ends with", "eq": "equals the number", "gt": "is greater than", "lt": "is less than",
+    "pm": "contains one of", "detectSQLi": "looks like SQL injection (libinjection)",
+    "detectXSS": "looks like cross-site scripting (libinjection)",
+}
+
+
+def _target_text(t: str) -> str:
+    kind, _, name = t.partition(":")
+    names = {"ARGS": "parameter", "ARGS_GET": "query parameter", "ARGS_POST": "form parameter",
+             "REQUEST_HEADERS": "header", "REQUEST_COOKIES": "cookie", "FILES": "uploaded file field",
+             "FILES_NAMES": "uploaded file name"}
+    if name:
+        return f"{names.get(kind, kind.lower())} `{name}`"
+    return {"ARGS": "any parameter", "ARGS_NAMES": "a parameter name", "REQUEST_HEADERS_NAMES": "a header name",
+            "REQUEST_BODY": "the raw body", "QUERY_STRING": "the query string", "REQUEST_FILENAME": "the path",
+            "REQUEST_COOKIES_NAMES": "a cookie name", "REQUEST_BASENAME": "the file name in the path",
+            "FILES_NAMES": "an uploaded file name"}.get(kind, kind.lower())
+
+
+def explain(ir: RuleIR) -> str:
+    """One plain-English sentence, generated by code (not by the model)."""
+    if ir.decision == "ABSTAIN":
+        why = {"ADVISORY_TOO_THIN": "the advisory and fix do not identify the attack surface precisely enough",
+               "NOT_WAF_PATCHABLE": "the exploit cannot be told apart from legitimate traffic at the edge"}
+        return f"No rule: {why.get(ir.abstain_reason or '', 'abstained')}."
+    assert ir.scope is not None
+    m = "/".join(ir.scope.methods)
+    p = ir.scope.path
+    vals = " or ".join(f"`{v}`" for v in p.all_values())
+    where = {"exact": f"to {vals}", "prefix": f"to paths starting with {vals}",
+             "suffix": f"to paths ending with {vals}", "regex": f"to paths matching {vals}"}[p.match]
+    if not ir.conditions:
+        return f"Blocks every {m} request {where} (endpoint lockdown)."
+    parts = []
+    for c in ir.conditions:
+        val = "" if c.operator in _NO_VALUE_OPS else f" `{c.value}`"
+        neg = "does not " if c.negate else ""
+        verb = _OP_TEXT[c.operator]
+        if c.negate:
+            verb = verb.replace("matches", "match").replace("contains", "contain").replace("equals", "equal")
+        parts.append(f"{_target_text(c.target)} {neg}{verb}{val}")
+    return f"Blocks {m} requests {where} when " + " and ".join(parts) + "."

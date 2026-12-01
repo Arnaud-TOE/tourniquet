@@ -29,7 +29,10 @@ BENIGN_VALUES: list[tuple[str, str]] = [
     ("sentence", "please select the best option from the list"),
 ]
 _STD = {h.lower() for h in DEFAULT_HEADERS} | {"content-type", "content-length", "accept-encoding",
-                                                "accept-language", "connection", "origin", "referer"}
+                                                "accept-language", "connection"}
+# Browser headers whose value an attacker chooses: twins carry a same-site value instead (twins v2).
+_SAME_SITE = {"origin": "http://target.local", "referer": "http://target.local/"}
+TWINS_VERSION = 2
 
 
 class TwinSet(BaseModel):
@@ -49,8 +52,8 @@ def _with_value(r: HttpRequest, value: str, tid: str, drop_custom_headers: bool)
     q = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
     query = urllib.parse.urlencode([(k, value) for k, _ in q]) if q else ""
     uri = urllib.parse.urlunsplit(("", "", parts.path, query, ""))
-    headers = {k: list(v) for k, v in r.headers.items()
-               if not (drop_custom_headers and k.lower() not in _STD)}
+    headers = {k: ([_SAME_SITE[k.lower()]] if k.lower() in _SAME_SITE else list(v)) for k, v in r.headers.items()
+               if not (drop_custom_headers and k.lower() not in _STD and k.lower() not in _SAME_SITE)}
     body = r.body
     ctype = " ".join(v for k, vs in r.headers.items() if k.lower() == "content-type" for v in vs).lower()
     if body:
@@ -84,8 +87,13 @@ def make_twins(cve: str, requests: list[HttpRequest]) -> TwinSet:
     twins: list[HttpRequest] = []
     cats: dict[str, str] = {}
     attacker_values = {v.lower() for v in probe_values(requests)[0]}
+    attack_digests = {r.digest() for r in requests if r.has_input()}
     for ri, r in enumerate(requests):
         if not r.has_input():
+            continue
+        # v2: if the benign substitution leaves the request unchanged (nothing replaceable, e.g. the attacker value
+        # is a JSON boolean or the body is "{}"), this request has no benign twin. v1 emitted copies of the attack.
+        if _with_value(r, BENIGN_VALUES[0][1], "probe-check", drop_custom_headers=True).digest() == r.digest():
             continue
         for cat, value in BENIGN_VALUES:
             t = _with_value(r, value, f"{cve}#twin{ri}.{cat}", drop_custom_headers=True)
@@ -96,9 +104,18 @@ def make_twins(cve: str, requests: list[HttpRequest]) -> TwinSet:
         auth.headers["Authorization"] = ["Bearer 9b8f7e6d5c4b3a291807"]
         twins.append(auth)
         cats[auth.id] = "authenticated"
-    # Safety net: a twin must never contain an attacker value from the hidden probe.
-    clean = [t for t in twins
-             if not any(v in (t.uri + t.body + json.dumps(t.headers)).lower() for v in attacker_values)]
+    # Safety nets: a twin never equals an input-carrying probe request, never contains an attacker value from the
+    # hidden probe, and is not duplicated.
+    seen: set[str] = set()
+    clean = []
+    for t in twins:
+        d = t.digest()
+        if d in attack_digests or d in seen:
+            continue
+        if any(v in (t.uri + t.body + json.dumps(t.headers)).lower() for v in attacker_values):
+            continue
+        seen.add(d)
+        clean.append(t)
     return TwinSet(cve=cve, twins=clean, categories={t.id: cats[t.id] for t in clean}).seal()
 
 

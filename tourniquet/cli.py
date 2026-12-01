@@ -17,9 +17,11 @@ NUCLEI = ROOT / "vendor" / "nuclei-templates"
 
 
 def cmd_freeze_pool(a: argparse.Namespace) -> None:
-    m = dataset.freeze(
-        NUCLEI, dataset.read_dev_ids(DATA / "dev_ids.txt"), a.since, a.until, a.cap, a.name, a.offset
-    )
+    dev_ids = dataset.read_dev_ids(DATA / "dev_ids.txt")
+    if a.dev:
+        m = dataset.freeze_dev(NUCLEI, dev_ids, a.name)
+    else:
+        m = dataset.freeze(NUCLEI, dev_ids, a.since, a.until, a.cap, a.name, a.offset)
     out = DATA / a.name
     dataset.write_pool(m, NUCLEI, out)
     print(f"{m.name}: {len(m.entries)} entries (eligible {m.eligible_count}), sha256 {m.manifest_sha256}")
@@ -144,6 +146,18 @@ def cmd_build_ledger(a: argparse.Namespace) -> None:
           f"CRS PL1 blocked {s['crs_pl1_blocked']} | outcomes {s['outcomes']}")
 
 
+def cmd_run(a: argparse.Namespace) -> None:
+    from .runner import run  # imported lazily: only this command needs the model client
+
+    run(a.pool, a.condition, a.model, cves=a.cve or None, limit=a.limit, force=a.force)
+
+
+def cmd_agent_hash(a: argparse.Namespace) -> None:
+    from .agent import config_sha256
+
+    print(config_sha256(a.model, a.thinking_level))
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="tourniquet")
     sub = p.add_subparsers(required=True)
@@ -154,6 +168,7 @@ def main(argv: list[str] | None = None) -> None:
     f.add_argument("--until", default="2026-12-01T00:00:00Z")
     f.add_argument("--cap", type=int, default=40)
     f.add_argument("--offset", type=int, default=0, help="skip the first N eligible entries (next batch)")
+    f.add_argument("--dev", action="store_true", help="freeze the development pool from data/dev_ids.txt")
     f.set_defaults(func=cmd_freeze_pool)
 
     b = sub.add_parser("baseline", help="replay pool probes against stock OWASP CRS (PL1, PL2)")
@@ -176,6 +191,20 @@ def main(argv: list[str] | None = None) -> None:
     bl.add_argument("--pool", default="pool")
     bl.add_argument("--check", action="store_true", help="fail if the committed ledger is out of date")
     bl.set_defaults(func=cmd_build_ledger)
+
+    rn = sub.add_parser("run", help="propose (probe withheld), freeze, then evaluate in a separate process")
+    rn.add_argument("--pool", default="pool")
+    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4"])
+    rn.add_argument("--model", default="gemini-3.5-flash-lite")
+    rn.add_argument("--cve", action="append", help="restrict to this CVE (repeatable)")
+    rn.add_argument("--limit", type=int)
+    rn.add_argument("--force", action="store_true", help="re-run rows that already have a candidate")
+    rn.set_defaults(func=cmd_run)
+
+    ah = sub.add_parser("agent-hash", help="print the SHA-256 of the frozen agent configuration")
+    ah.add_argument("--model", default="gemini-3.5-flash-lite")
+    ah.add_argument("--thinking-level", default="high")
+    ah.set_defaults(func=cmd_agent_hash)
 
     a = p.parse_args(argv)
     a.func(a)

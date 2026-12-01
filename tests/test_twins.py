@@ -43,3 +43,39 @@ def test_twinset_is_sealed_and_deterministic():
     a = make_twins("CVE-2099-0001", probe())
     b = make_twins("CVE-2099-0001", probe())
     assert a.sha256 == b.sha256 and len(a.sha256) == 64
+
+
+def test_v2_twins_never_equal_the_probe_and_neutralise_origin():
+    from tourniquet.models import HttpRequest
+    from tourniquet.twins import make_twins
+
+    h = {"Host": ["target.local"], "User-Agent": ["x"], "Accept": ["*/*"]}
+    probe = HttpRequest(id="p", method="POST", uri="/api/system/getConf",
+                        headers={**h, "Origin": ["chrome-extension://auth-test"], "Content-Type": ["application/json"]},
+                        body="{}")
+    ts = make_twins("CVE-X", [probe])
+    assert ts.twins, "a same-site twin must remain"
+    assert all(t.digest() != probe.digest() for t in ts.twins)
+    assert all(t.headers.get("Origin") == ["http://target.local"] for t in ts.twins)
+    assert len({t.digest() for t in ts.twins}) == len(ts.twins)
+
+
+def test_v2_drops_twins_whose_only_attacker_value_is_a_boolean():
+    from tourniquet.models import HttpRequest
+    from tourniquet.twins import make_twins
+
+    h = {"Host": ["target.local"], "User-Agent": ["x"], "Accept": ["*/*"], "Content-Type": ["application/json"]}
+    probe = HttpRequest(id="p", method="POST", uri="/options/set", headers=h, body='{"rc": {"NoAuth": true}}')
+    assert make_twins("CVE-X", [probe]).twins == []  # no benign substitution exists -> no twin, no fake evidence
+
+
+def test_v2_keeps_anonymous_twin_when_the_attack_is_a_forged_token():
+    from tourniquet.models import HttpRequest
+    from tourniquet.twins import make_twins
+
+    h = {"Host": ["target.local"], "User-Agent": ["x"], "Accept": ["*/*"]}
+    probe = HttpRequest(id="p", method="GET", uri="/api/admin/users",
+                        headers={**h, "Authorization": ["Bearer eyJhbGciOiJub25lIn0.e30."]})
+    ts = make_twins("CVE-X", [probe])
+    assert len(ts.twins) == 2  # anonymous + legitimately authenticated
+    assert all("eyJhbGciOiJub25lIn0" not in str(t.headers) for t in ts.twins)

@@ -129,6 +129,27 @@ def freeze(repo: Path, dev_ids: set[str], since: str, until: str, cap: int, name
     ).seal()
 
 
+def freeze_dev(repo: Path, dev_ids: set[str], name: str = "dev") -> Manifest:
+    """The development pool: the 90 design-time CVEs. Agent prompts are tuned here, never on evaluation pools."""
+    entries = build_entries(repo, added_dates(repo))
+    chosen = sorted((e for e in entries if e.cve in dev_ids and (e.ghsa or e.fix_refs)),
+                    key=lambda e: (e.added_at, e.cve))
+    return Manifest(
+        name=name,
+        created_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        nuclei_commit=git(repo, "rev-parse", "HEAD").strip(),
+        criteria={
+            "source": f"{TEMPLATE_DIR} at nuclei_commit",
+            "purpose": "DEVELOPMENT ONLY: agent prompt and tools are tuned on these rows; never reported as results",
+            "included": "the 90 development CVEs listed in data/dev_ids.txt",
+            "required": "references include a GitHub security advisory (GHSA) or a GitHub commit/PR",
+            "order": "added_at ascending, then CVE id",
+        },
+        eligible_count=len(chosen),
+        entries=chosen,
+    ).seal()
+
+
 def write_pool(manifest: Manifest, repo: Path, out_dir: Path) -> None:
     tdir = out_dir / "templates"
     tdir.mkdir(parents=True, exist_ok=True)

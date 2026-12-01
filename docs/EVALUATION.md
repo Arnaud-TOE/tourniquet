@@ -28,7 +28,7 @@ model card of the exact model used; if it does not hold, affected rows are flagg
 | Condition | Inputs |
 |---|---|
 | E0 — stock CRS | none (no rule written) |
-| E1 — no-model heuristic | scrubbed fix diff only; rule built by deterministic code from added string literals and parameter names |
+| E1 — no-model heuristic | scrubbed fix diff only; deterministic code picks the most frequent route declaration and parameter access in the diff and applies a generic deny-list (`tourniquet/heuristic.py`) |
 | E2 — advisory only | scrubbed advisory text |
 | **E3 — advisory + fix (headline)** | scrubbed advisory + scrubbed fix diff |
 | E4 — probe visible (ablation ceiling) | E3 + the nuclei template |
@@ -47,7 +47,9 @@ Paths appearing in an advisory are logged but are not leaks (advisories name end
 
 For every probe request that carries input, code (no model) generates requests with the same method and path and
 boring values (number, word, alphanumeric, apostrophe text, filename, unicode, email, sentence) plus an
-authenticated variant; non-standard headers are dropped. Twins never contain a probe attacker value (unit-tested).
+authenticated variant; non-standard headers are dropped and `Origin`/`Referer` get same-site values. A probe request
+whose values cannot be substituted (e.g. the attacker value is a JSON boolean, or the body is `{}`) gets no twin.
+Twins never contain a probe attacker value and never equal an input-carrying probe request (unit-tested).
 They are hashed and committed before any rule exists (`data/<pool>/twins/`). They are used **only** by the evaluator.
 
 ## 5. Gates (all decided by Coraza)
@@ -60,9 +62,12 @@ They are hashed and committed before any rule exists (`data/<pool>/twins/`). The
 | G4 benign | the rule-only instance interrupts **zero** frozen twins |
 | G5 measurement | CRS-only, rule-only and CRS+rule instances are measured separately (latency, interference); reported, not gating |
 
-The agent gets at most 3 turns. In probe-withheld conditions (E1–E3) the only feedback it receives is compile
-errors and hits on a fixed generic benign set (`tourniquet/twins.py:GENERIC_BENIGN`), never anything derived from
-the probe. The rule text is hashed before the evaluator runs.
+The agent may call its test tool at most 3 times (at most 7 model turns in total). In probe-withheld conditions
+(E1–E3) the test tool reports only: schema/compile errors, scope-lint messages, the code-generated explanation,
+whether the agent's **own** example requests are blocked, and hits on a fixed generic benign set
+(`tourniquet/twins.py:GENERIC_BENIGN`) — never anything derived from the probe or its twins. The proposer process
+calls `nuclei.withhold_probes()` before any model call, after which loading a probe raises. The rule text is hashed
+and logged (`data/<pool>/runs/freeze.log`) before the evaluator runs in a separate process.
 
 ## 6. Outcomes (priority order)
 
@@ -74,6 +79,9 @@ the probe. The rule text is hashed before the evaluator runs.
    `ABSTAIN:COMPILE_FAIL`, `ABSTAIN:PROBE_NOT_BLOCKED` (G2), `ABSTAIN:MUTATION_FAIL` (G3), `ABSTAIN:BENIGN_HIT` (G4),
    `PROTECTED_LOCKDOWN` (blocks the probe **and all** twins of the endpoint: published in count mode only, **never
    counted as a success**), `PROTECTED_SURGICAL` (G1–G4 pass).
+5. Bookkeeping outcomes: `ABSTAIN:NO_BENIGN_EVIDENCE` (the probe has no twin, so G4 cannot be checked — never a
+   success), `ABSTAIN:HASH_MISMATCH` (rule text changed after freezing), `ABSTAIN:NO_DECISION` (agent made no valid
+   decision within 7 turns).
 
 ## 7. Metrics (every rate with its denominator)
 
@@ -97,3 +105,34 @@ pools.
   CVE-2026-77608 `Special:SearchByProperty`, CVE-2026-77610 `Special:Ask` — action/page names that the rule
   conservatively treats as leaks). The rule is **not** relaxed after seeing these: the 4 rows are excluded from
   probe-withheld counts. Rows reaching the agent stage: 12 (`pool`) + 12 (`pool-b`) = 24.
+- 2026-12-01 ~17:45 UTC — **evaluation model**: `gemini-3.5-flash-lite` (Gemini API free tier), `thinkingLevel=high`,
+  `seed=0`, function calling in `ANY` mode; the served `modelVersion` is recorded per row. Stronger free models
+  (`gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-3.1-flash-lite`) returned HTTP 503 "high demand" on every
+  attempt on 2026-12-01. Google publishes no training cutoff for this model; we therefore rely on (a) pools made of
+  templates first added after 2026-11-01, (b) CVEs published during the hackathon week, and (c) a memorization
+  control (model asked, with no document, which endpoint and parameter are vulnerable).
+- 2026-12-01 — **protocol amendments before any reported run**: (1) test-tool feedback widened to scope-lint
+  messages, the code-generated explanation, and whether the agent's own example requests are blocked (none of these
+  is probe-derived); (2) path scope gains a `suffix` match (route segments at the end of the path, tolerant to
+  `//`, `/./`, trailing slash and case) because applications are mounted under unknown prefixes; (3) bookkeeping
+  outcomes `NO_BENIGN_EVIDENCE`, `HASH_MISMATCH`, `NO_DECISION` added; (4) E1 description made exact.
+- 2026-12-01 — **development pool** `dev` frozen from the 90 design-time CVEs (46 with a GHSA or fix reference;
+  10 reach the agent stage). Agent prompt and tools are tuned on `dev` only, where probes may be inspected. `dev`
+  results are never reported as results.
+- 2026-12-01 — **disclosure**: before creating `dev`, the agent was smoke-tested twice on one evaluation row,
+  `pool` CVE-2026-22777 (outcomes seen: `ADVISORY_TOO_THIN`, then `PROBE_NOT_BLOCKED`; the probe itself was not
+  inspected). That row is flagged as development-exposed and reported separately from the headline count.
+  E1 (fixed heuristic, written before any run) was run once on `pool`: 0 `PROTECTED_SURGICAL` out of 12.
+- 2026-12-01 ~19:00 UTC — **twins v2** (bug found on `dev`, CVE-2026-54069 and CVE-2026-41176): v1 kept
+  attacker-chosen `Origin`/`Referer` values and emitted "twins" for requests with nothing to substitute, so some
+  twins were byte-identical to the attack. v2 (`tourniquet/twins.py`, 3 regression tests) gives `Origin`/`Referer`
+  same-site values, skips requests whose substitution changes nothing, and removes duplicates. Regenerated for
+  all pools before any evaluation-pool agent run (except the disclosed smoke row): `pool` 26 → 24 rows with twins
+  (369 → 282 requests), `pool-b` 31 → 30 (414 → 368). v1 files remain in git history (commit e6a0ff9). Rows left
+  without twins can never be `PROTECTED_SURGICAL` (`ABSTAIN:NO_BENIGN_EVIDENCE`).
+- 2026-12-01 — E1 (unchanged heuristic) re-evaluated with twins v2: `pool` 0/12 and `pool-b` 0/12
+  `PROTECTED_SURGICAL` (10 + 12 `ADVISORY_TOO_THIN`, 2 `PROBE_NOT_BLOCKED`).
+- 2026-12-01 — agent prompt v2, from `dev` failures only: avoid regex paths (not normalisation-tolerant; a `dev`
+  rule failed M8), allow up to 3 extra routes (`more_paths`), prefer deny-lists of what the fix rejects, and a
+  generic reminder that legitimate values include apostrophes, accents, e-mails, file names and English sentences.
+

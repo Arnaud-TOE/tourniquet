@@ -39,6 +39,7 @@ def build(data_dir: Path, pool: str = "pool") -> dict[str, Any]:
     leaks = {r["cve"]: r for r in (_load(p / "leaks.json") or {}).get("rows", [])}
     twins = ((_load(p / "twins" / "index.json") or {}).get("twins")) or {}
     runs_dir = p / "runs"
+    exposed = (_load(p / "dev_exposed.json") or {}).get("rows", {})
     rows = []
     for e in manifest.get("entries", []):
         cve = e["cve"]
@@ -73,6 +74,7 @@ def build(data_dir: Path, pool: str = "pool") -> dict[str, Any]:
             "twins": (twins.get(cve) or {}).get("twins", 0),
             "twins_sha256": (twins.get(cve) or {}).get("sha256"),
             "conditions": {},
+            "dev_exposed": exposed.get(cve),
         }
         run = _load(runs_dir / f"{cve}.json") if runs_dir.exists() else None
         if run:
@@ -86,6 +88,18 @@ def build(data_dir: Path, pool: str = "pool") -> dict[str, Any]:
     outcomes: dict[str, int] = {}
     for r in rows:
         outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1
+    by_condition: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        for cond, c in (r.get("conditions") or {}).items():
+            bc = by_condition.setdefault(cond, {"rows": 0, "headline_rows": 0, "outcomes": {},
+                                                "surgical_probe_withheld": 0})
+            bc["rows"] += 1
+            bc["outcomes"][c["outcome"]] = bc["outcomes"].get(c["outcome"], 0) + 1
+            clean = c.get("probe_withheld") and not r["dev_exposed"]
+            if clean:
+                bc["headline_rows"] += 1
+                if c["outcome"] == "PROTECTED_SURGICAL":
+                    bc["surgical_probe_withheld"] += 1
     summary: dict[str, Any] = {
         "pool_size": len(rows),
         "eligible": manifest.get("eligible_count"),
@@ -96,6 +110,8 @@ def build(data_dir: Path, pool: str = "pool") -> dict[str, Any]:
         "crs_pl2_blocked": count(lambda r: r["baseline"]["pl2"] is True),
         "baseline_measured": count(lambda r: r["baseline"]["pl1"] is not None),
         "outcomes": outcomes,
+        "dev_exposed": count(lambda r: bool(r["dev_exposed"])),
+        "by_condition": by_condition,
     }
     return {
         "schema": "tourniquet.ledger/v1",

@@ -1,0 +1,131 @@
+import pytest
+from pydantic import ValidationError
+
+from tourniquet.judge_client import Judge, Profile, default_binary
+from tourniquet.models import HttpRequest
+from tourniquet.rules import RuleIR, compile_rule, explain, lint, rule_id
+
+H = {"Host": ["target.local"], "User-Agent": ["Mozilla/5.0"], "Accept": ["*/*"]}
+
+SQLI = RuleIR.model_validate({
+    "decision": "RULE",
+    "rationale": "sort is concatenated into ORDER BY; allow only column names",
+    "scope": {"methods": ["GET"], "path": {"match": "exact", "value": "/api/export"}},
+    "conditions": [{"target": "ARGS:sort", "operator": "rx", "value": "^[A-Za-z0-9_]+$", "negate": True,
+                    "transforms": ["urlDecodeUni"]}],
+})
+HEADER = RuleIR.model_validate({
+    "decision": "RULE",
+    "scope": {"methods": ["GET", "POST"], "path": {"match": "prefix", "value": "/api/"}},
+    "conditions": [{"target": "REQUEST_HEADERS_NAMES", "operator": "rx", "value": "(?i)^x-webauth-user$"}],
+})
+
+
+def test_compile_is_deterministic_and_chained():
+    a, b = compile_rule(SQLI, "CVE-2099-0001"), compile_rule(SQLI, "CVE-2099-0001")
+    assert a == b
+    assert a.count("SecRule") == 3 and a.count("chain") == 2
+    assert f"id:{rule_id('CVE-2099-0001')}" in a
+    assert "deny,status:403" in a
+    assert "pass" in compile_rule(SQLI, "CVE-2099-0001", mode="count")
+
+
+def test_explain_is_plain_english():
+    assert explain(SQLI) == ("Blocks GET requests to `/api/export` when parameter `sort` does not match the "
+                             "pattern `^[A-Za-z0-9_]+$`.")
+    assert "endpoint lockdown" in explain(RuleIR.model_validate(
+        {"decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "exact", "value": "/admin/export"}}}))
+
+
+@pytest.mark.parametrize("bad", [
+    {"decision": "RULE"},                                                     # no scope
+    {"decision": "ABSTAIN"},                                                  # no reason
+    {"decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "exact", "value": "/x"}},
+     "conditions": [{"target": "SecRuleEngine Off", "operator": "rx", "value": "."}]},  # injection attempt
+    {"decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "exact", "value": "/x\"\nSecRuleEngine Off"}}},
+    {"decision": "RULE", "scope": {"methods": ["TRACE"], "path": {"match": "exact", "value": "/x"}}},
+])
+def test_invalid_ir_is_rejected(bad):
+    with pytest.raises(ValidationError):
+        RuleIR.model_validate(bad)
+
+
+def test_lint_rejects_site_wide_and_always_true_rules():
+    broad = RuleIR.model_validate(
+        {"decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "prefix", "value": "/"}}})
+    assert "path scope covers the whole site" in lint(broad)
+    always = RuleIR.model_validate({
+        "decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "exact", "value": "/x"}},
+        "conditions": [{"target": "ARGS", "operator": "rx", "value": ".*"}]})
+    assert any("empty string" in p for p in lint(always))
+    assert lint(SQLI) == []
+
+
+def test_compiled_rules_never_use_os_dependent_normalize_path():
+    assert "normalizePath" not in compile_rule(SQLI, "CVE-2099-0001")
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_path_scope_tolerates_normalisation_tricks_but_not_other_paths():
+    rule = compile_rule(RuleIR.model_validate({
+        "decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "exact", "value": "/api/export"}}}),
+        "CVE-2099-0003")
+    same = ["/api/export", "/api/./export", "//api//export", "/api/export/", "/API/Export", "/api/%65xport"]
+    other = ["/api/exports", "/api/export/extra", "/api", "/other/api/export"]
+    with Judge() as j:
+        res = j.evaluate([HttpRequest(id=p, uri=p + "?x=1", headers=dict(H)) for p in same + other],
+                         Profile(crs=False, rules=rule))
+    assert [r.interrupted for r in res] == [True] * len(same) + [False] * len(other)
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_compiled_rules_load_and_behave_in_coraza():
+    rules = compile_rule(SQLI, "CVE-2099-0001")
+    probe = HttpRequest(id="p", uri="/api/export?sort=id,(select%20pg_sleep(5))", headers=dict(H))
+    twin = HttpRequest(id="t", uri="/api/export?sort=created_at", headers=dict(H))
+    other = HttpRequest(id="o", uri="/api/other?sort=id,(select%20pg_sleep(5))", headers=dict(H))
+    with Judge() as j:
+        assert j.compile(rules) is None
+        res = j.evaluate([probe, twin, other], Profile(crs=False, rules=rules))
+        assert [r.interrupted for r in res] == [True, False, False]
+        hdr = compile_rule(HEADER, "CVE-2099-0002")
+        res2 = j.evaluate([HttpRequest(id="h", uri="/api/v1/user", headers={**H, "X-WebAuth-User": ["admin"]}),
+                           HttpRequest(id="n", uri="/api/v1/user", headers=dict(H))], Profile(crs=False, rules=hdr))
+        assert [r.interrupted for r in res2] == [True, False]
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_suffix_scope_tolerates_unknown_mount_prefix():
+    rule = compile_rule(RuleIR.model_validate({
+        "decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "suffix", "value": "/manager/config"}}}),
+        "CVE-2099-0004")
+    same = ["/manager/config", "/app/manager/config", "//x/manager//config/", "/x/./manager/./config"]
+    other = ["/xmanager/config", "/manager/config2", "/manager/config/extra", "/config"]
+    with Judge() as j:
+        res = j.evaluate([HttpRequest(id=p, uri=p + "?x=1", headers=dict(H)) for p in same + other],
+                         Profile(crs=False, rules=rule))
+    assert [r.interrupted for r in res] == [True] * len(same) + [False] * len(other)
+
+
+def test_lint_rejects_bare_one_segment_suffix():
+    ir = RuleIR.model_validate(
+        {"decision": "RULE", "scope": {"methods": ["GET"], "path": {"match": "suffix", "value": "/index.php"}}})
+    assert any("too broad" in p for p in lint(ir))
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_path_alternatives_cover_several_routes_and_stay_normalisation_tolerant():
+    ir = RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
+        "match": "suffix", "value": "/api/system/fileView", "alternatives": ["/api/system/fileDownload"]}},
+        "conditions": [{"target": "ARGS:file", "operator": "contains", "value": ".."}]})
+    assert "`/api/system/fileView` or `/api/system/fileDownload`" in explain(ir)
+    rule = compile_rule(ir, "CVE-2099-0005")
+    hit = ["/api/system/fileView", "//api/./system/fileDownload/"]
+    miss = ["/api/system/fileList"]
+    with Judge() as j:
+        res = j.evaluate([HttpRequest(id=p, uri=p + "?file=../x", headers=dict(H)) for p in hit + miss],
+                         Profile(crs=False, rules=rule))
+    assert [r.interrupted for r in res] == [True, True, False]
+    with pytest.raises(ValidationError):
+        RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
+            "match": "regex", "value": "^/a$", "alternatives": ["/b"]}}})

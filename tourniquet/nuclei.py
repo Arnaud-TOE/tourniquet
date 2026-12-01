@@ -248,6 +248,25 @@ def render_template(text: str, template_path: str) -> Probe:
     )
 
 
+class ProbeWithheld(RuntimeError):
+    """Raised when code on the proposer side tries to read a probe (or anything derived from it)."""
+
+
+_WITHHELD = False
+
+
+def withhold_probes() -> None:
+    """Called by the proposer process before any model call. Irreversible for the life of the process."""
+    global _WITHHELD
+    _WITHHELD = True
+
+
+def probes_withheld() -> bool:
+    return _WITHHELD
+
+
 def load_probe(path: Path, root: Path | None = None) -> Probe:
+    if _WITHHELD:
+        raise ProbeWithheld(f"probe {path.name} requested in a probe-withheld process")
     rel = str(path.relative_to(root)).replace("\\", "/") if root else path.name
     return render_template(path.read_text(encoding="utf-8"), rel)

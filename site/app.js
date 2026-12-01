@@ -16,6 +16,9 @@
     "ABSTAIN:PROBE_NOT_BLOCKED": ["bad", "abstain · probe not blocked", "The frozen rule missed the hidden probe."],
     "ABSTAIN:MUTATION_FAIL": ["bad", "abstain · mutation bypass", ""],
     "ABSTAIN:BENIGN_HIT": ["bad", "abstain · blocked benign twin", ""],
+    "ABSTAIN:NO_BENIGN_EVIDENCE": ["abstain", "abstain · no benign twin", "The probe has no twin, so false positives cannot be checked."],
+    "ABSTAIN:NO_DECISION": ["bad", "abstain · no decision", "The agent made no valid decision within 7 turns."],
+    "ABSTAIN:HASH_MISMATCH": ["bad", "abstain · hash mismatch", "The rule text changed after it was frozen."],
     "PENDING:BASELINE": ["pending", "pending · baseline", ""],
     "PENDING:AGENT": ["pending", "pending · agent", "Gap confirmed; waiting for the agent run."],
   };
@@ -56,6 +59,26 @@
     $("#rows").querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => detail(led, tr.dataset.cve)));
   }
 
+  const COND = { E1: "E1 · no-model heuristic", E2: "E2 · advisory only", E3: "E3 · advisory + fix (headline)", E4: "E4 · probe visible (ablation)" };
+
+  function condition(k, v) {
+    const g = v.gates || {};
+    const muts = Object.entries(g.mutations || {});
+    const mutTxt = muts.length ? `${muts.filter(([, x]) => x).length}/${muts.length} still blocked` +
+      (muts.some(([, x]) => !x) ? ` (bypassed: ${esc(muts.filter(([, x]) => !x).map(([n]) => n).join(", "))})` : "") : "—";
+    const lat = (g.latency_us || {}).rule_only;
+    return `<div class="cond">
+      <div class="cond-h"><strong>${esc(COND[k] || k)}</strong> ${pill(v.outcome)} ${v.probe_withheld ? '<span class="tag">probe withheld</span>' : '<span class="tag dim">probe visible or leaked</span>'}</div>
+      <p class="explain">${esc(v.explanation)}</p>
+      ${v.seclang ? `<pre class="rule">${esc(v.seclang)}</pre>` : ""}
+      <dl>
+        <dt>Frozen</dt><dd>${esc(v.frozen_at)}${v.seclang_sha256 ? ` · sha256 <code>${esc(v.seclang_sha256.slice(0, 16))}…</code>` : ""}</dd>
+        <dt>Coraza verdicts</dt><dd>probe ${esc(g.probe_blocked || "—")} blocked · mutations ${mutTxt} · benign twins ${esc(g.twins_blocked || "—")} blocked</dd>
+        ${lat ? `<dt>Rule-only latency</dt><dd>p50 ${lat.p50} µs · p95 ${lat.p95} µs · p99 ${lat.p99} µs (n=${lat.n})</dd>` : ""}
+        <dt>Proposer</dt><dd>${esc(v.model)}${(v.served_models || []).length ? ` (served: ${esc(v.served_models.join(", "))})` : ""} · ${v.turns ?? 0} turns · ${v.tests_used ?? 0} self-tests</dd>
+      </dl></div>`;
+  }
+
   function detail(led, cve) {
     const r = led.rows.find((x) => x.cve === cve);
     if (!r) return;
@@ -74,8 +97,9 @@
         <dt>Fix diff seen by agent</dt><dd>${r.inputs.diff_chars} chars · ${r.inputs.diff_files_kept} files kept, ${r.inputs.diff_files_removed} removed (tests/fixtures/docs)${r.inputs.fix_urls.map((u) => ` · <a href="${esc(u)}" rel="noopener">fix</a>`).join("")}</dd>
         <dt>Leak check</dt><dd>advisory only: ${r.leak.advisory_only === false ? '<span class="yes">no leak</span>' : esc(r.leak.advisory_only)} · advisory + fix: ${r.leak.advisory_plus_fix === false ? '<span class="yes">no leak</span>' : esc(r.leak.advisory_plus_fix)}</dd>
         <dt>Benign twins (frozen)</dt><dd>${r.twins} requests${r.twins_sha256 ? ` · sha256 <code>${esc(r.twins_sha256.slice(0, 16))}…</code>` : ""}</dd>
-        <dt>Conditions</dt><dd>${conds.length ? conds.map(([k, v]) => `${esc(k)}: ${esc(v.outcome || "")}`).join(" · ") : '<span class="na">not run yet</span>'}</dd>
-      </dl>`;
+        ${r.dev_exposed ? `<dt>Development exposure</dt><dd class="warnline">${esc(r.dev_exposed)} — reported apart from the headline.</dd>` : ""}
+      </dl>
+      ${conds.length ? `<h4>Conditions</h4>${conds.sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => condition(k, v)).join("")}` : '<p class="na">No agent run yet.</p>'}`;
     el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
