@@ -1,0 +1,185 @@
+"""Command-line entry points. Every number Tourniquet publishes is produced by one of these."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+from . import dataset
+from .judge_client import Judge, Profile
+from .nuclei import load_probe
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+NUCLEI = ROOT / "vendor" / "nuclei-templates"
+
+
+def cmd_freeze_pool(a: argparse.Namespace) -> None:
+    m = dataset.freeze(
+        NUCLEI, dataset.read_dev_ids(DATA / "dev_ids.txt"), a.since, a.until, a.cap, a.name, a.offset
+    )
+    out = DATA / a.name
+    dataset.write_pool(m, NUCLEI, out)
+    print(f"{m.name}: {len(m.entries)} entries (eligible {m.eligible_count}), sha256 {m.manifest_sha256}")
+    print(f"written to {out / 'manifest.json'}")
+
+
+def cmd_baseline(a: argparse.Namespace) -> None:
+    pool = DATA / a.pool
+    manifest = dataset.Manifest.model_validate_json((pool / "manifest.json").read_text(encoding="utf-8"))
+    rows: list[dict[str, Any]] = []
+    with Judge() as j:
+        versions = j.versions()
+        for e in manifest.entries:
+            probe = load_probe(pool / "templates" / Path(e.template_path).name)
+            row: dict[str, Any] = {"cve": e.cve, "kind": probe.kind.value, "vuln_class": probe.vuln_class.value,
+                   "requests": len(probe.requests)}
+            for pl in (1, 2):
+                res = j.evaluate(probe.requests, Profile(crs=True, pl=pl))
+                row[f"pl{pl}_blocked"] = any(r.interrupted for r in res)
+                row[f"pl{pl}_rules"] = sorted({m["id"] for r in res for m in r.matches})
+            rows.append(row)
+    out = {"pool": a.pool, "manifest_sha256": manifest.manifest_sha256, "judge_versions": versions, "rows": rows}
+    (pool / "baseline.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    n = len(rows)
+    for pl in (1, 2):
+        b = sum(r[f"pl{pl}_blocked"] for r in rows)
+        print(f"CRS PL{pl}: blocked {b}/{n}")
+
+
+def _manifest(pool_name: str) -> dataset.Manifest:
+    return dataset.Manifest.model_validate_json((DATA / pool_name / "manifest.json").read_text(encoding="utf-8"))
+
+
+def cmd_fetch_inputs(a: argparse.Namespace) -> None:
+    from .sources.fetch import Fetcher
+
+    m = _manifest(a.pool)
+    f = Fetcher(DATA / "inputs")
+    try:
+        for i, e in enumerate(m.entries, 1):
+            probe = load_probe(DATA / a.pool / "templates" / Path(e.template_path).name)
+            d = f.fetch_all(e.cve, e.ghsa, probe.references, e.fix_refs)
+            meta = json.loads((d / "fix_meta.json").read_text(encoding="utf-8"))
+            adv = json.loads((d / "advisory.json").read_text(encoding="utf-8"))
+            print(f"[{i:2}/{len(m.entries)}] {e.cve}: advisory {len(adv['text'])} chars "
+                  f"({len(adv['sources'])} sources), diff {meta['chars']} chars, "
+                  f"{len(meta['kept_paths'])} files kept / {len(meta['removed_paths'])} removed", flush=True)
+    finally:
+        f.close()
+
+
+def cmd_leak_log(a: argparse.Namespace) -> None:
+    from .sources.leak import check
+
+    m = _manifest(a.pool)
+    rows: list[dict[str, Any]] = []
+    for e in m.entries:
+        probe = load_probe(DATA / a.pool / "templates" / Path(e.template_path).name)
+        d = DATA / "inputs" / e.cve
+        if not (d / "advisory.json").exists():
+            rows.append({"cve": e.cve, "status": "NOT_FETCHED"})
+            continue
+        adv = json.loads((d / "advisory.json").read_text(encoding="utf-8"))
+        diff = (d / "fix.diff").read_text(encoding="utf-8") if (d / "fix.diff").exists() else ""
+        adv_only = check(probe.requests, adv["text"])
+        with_fix = check(probe.requests, adv["text"] + "\n" + diff)
+        rows.append({
+            "cve": e.cve,
+            "advisory_chars": len(adv["text"]),
+            "diff_chars": len(diff),
+            "advisory_only": adv_only.model_dump(),
+            "advisory_plus_fix": with_fix.model_dump(),
+        })
+    out = {"pool": a.pool, "manifest_sha256": m.manifest_sha256, "rows": rows}
+    (DATA / a.pool / "leaks.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+    n = len(rows)
+    l2 = sum(1 for r in rows if r.get("advisory_only", {}).get("leaked"))
+    l3 = sum(1 for r in rows if r.get("advisory_plus_fix", {}).get("leaked"))
+    thin = sum(1 for r in rows if r.get("advisory_chars", 0) < 200)
+    nodiff = sum(1 for r in rows if r.get("diff_chars", 0) == 0)
+    print(f"{n} rows | leaked (advisory only): {l2} | leaked (advisory+fix): {l3} | "
+          f"thin advisory (<200 chars): {thin} | no fix diff: {nodiff}")
+
+
+def cmd_make_twins(a: argparse.Namespace) -> None:
+    from .twins import make_twins
+
+    m = _manifest(a.pool)
+    out = DATA / a.pool / "twins"
+    out.mkdir(parents=True, exist_ok=True)
+    index: dict[str, dict[str, Any]] = {}
+    for e in m.entries:
+        probe = load_probe(DATA / a.pool / "templates" / Path(e.template_path).name)
+        ts = make_twins(e.cve, probe.requests)
+        (out / f"{e.cve}.json").write_text(ts.model_dump_json(indent=2), encoding="utf-8")
+        index[e.cve] = {"twins": len(ts.twins), "sha256": ts.sha256}
+    (out / "index.json").write_text(json.dumps({"manifest_sha256": m.manifest_sha256, "twins": index},
+                                               indent=2), encoding="utf-8")
+    with_twins = sum(1 for v in index.values() if v["twins"])
+    print(f"twins frozen for {len(index)} CVEs ({with_twins} with >=1 twin, "
+          f"{sum(v['twins'] for v in index.values())} requests)")
+
+
+def cmd_build_ledger(a: argparse.Namespace) -> None:
+    from .ledger import build
+
+    led = build(DATA, a.pool)
+    out = ROOT / "site" / "data"
+    target = out / ("ledger.json" if a.pool == "pool" else f"ledger-{a.pool}.json")
+    if a.check:
+        committed = json.loads(target.read_text(encoding="utf-8"))
+        committed.pop("generated_at", None)
+        fresh = {k: v for k, v in led.items() if k != "generated_at"}
+        if committed != fresh:
+            raise SystemExit(f"{target} is out of date: rebuild with `tourniquet build-ledger --pool {a.pool}`")
+        print(f"{target.name} matches the committed artifacts")
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(led, indent=2), encoding="utf-8")
+    s = led["summary"]
+    print(f"ledger: {s['pool_size']} rows | baseline measured {s['baseline_measured']} | "
+          f"CRS PL1 blocked {s['crs_pl1_blocked']} | outcomes {s['outcomes']}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="tourniquet")
+    sub = p.add_subparsers(required=True)
+
+    f = sub.add_parser("freeze-pool", help="select and hash the evaluation pool (no model involved)")
+    f.add_argument("--name", default="pool")
+    f.add_argument("--since", default="2026-11-01T00:00:00Z")
+    f.add_argument("--until", default="2026-12-01T00:00:00Z")
+    f.add_argument("--cap", type=int, default=40)
+    f.add_argument("--offset", type=int, default=0, help="skip the first N eligible entries (next batch)")
+    f.set_defaults(func=cmd_freeze_pool)
+
+    b = sub.add_parser("baseline", help="replay pool probes against stock OWASP CRS (PL1, PL2)")
+    b.add_argument("--pool", default="pool")
+    b.set_defaults(func=cmd_baseline)
+
+    fi = sub.add_parser("fetch-inputs", help="fetch + scrub advisories and fix diffs for a pool")
+    fi.add_argument("--pool", default="pool")
+    fi.set_defaults(func=cmd_fetch_inputs)
+
+    lk = sub.add_parser("leak-log", help="check whether hidden-probe values appear in model-visible inputs")
+    lk.add_argument("--pool", default="pool")
+    lk.set_defaults(func=cmd_leak_log)
+
+    tw = sub.add_parser("make-twins", help="generate and freeze deterministic benign twins")
+    tw.add_argument("--pool", default="pool")
+    tw.set_defaults(func=cmd_make_twins)
+
+    bl = sub.add_parser("build-ledger", help="assemble site/data/ledger.json from committed artifacts")
+    bl.add_argument("--pool", default="pool")
+    bl.add_argument("--check", action="store_true", help="fail if the committed ledger is out of date")
+    bl.set_defaults(func=cmd_build_ledger)
+
+    a = p.parse_args(argv)
+    a.func(a)
+
+
+if __name__ == "__main__":
+    main()
