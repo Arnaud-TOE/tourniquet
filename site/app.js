@@ -1,4 +1,4 @@
-// Static ledger viewer. Reads data/ledger.json; calls no model and no backend.
+// Static ledger viewer. Reads the committed data/ledger*.json files; calls no model and no backend.
 (function () {
   "use strict";
   const $ = (s) => document.querySelector(s);
@@ -26,19 +26,31 @@
   const yn = (v, blockedIsGood) => v === true ? `<span class="${blockedIsGood ? "yes" : "no"}">blocked</span>`
     : v === false ? `<span class="${blockedIsGood ? "no" : "yes"}">missed</span>` : `<span class="na">—</span>`;
 
-  function kpis(s) {
-    const n = s.pool_size, m = s.baseline_measured;
+  // Evaluation pools are frozen batches of the same population; the headline sums them.
+  const POOLS = [["pool", "data/ledger.json", "pool A (frozen)"], ["pool-b", "data/ledger-pool-b.json", "pool B (frozen)"],
+                 ["live", "data/ledger-live.json", "live (published during the hackathon)"]];
+  const EVAL = ["pool", "pool-b"];
+
+  function kpis(leds) {
+    const ev = leds.filter((l) => EVAL.includes(l.pool));
+    const sum = (f) => ev.reduce((a, l) => a + (f(l.summary) || 0), 0);
+    const n = sum((s) => s.pool_size), m = sum((s) => s.baseline_measured);
     const items = [
-      [`${n}`, `frozen CVEs (eligible ${s.eligible ?? "?"})`],
-      [m ? `${s.crs_pl1_blocked}/${m}` : "—", "probes blocked by stock CRS PL1"],
-      [m ? `${s.crs_pl2_blocked}/${m}` : "—", "probes blocked by stock CRS PL2"],
-      [`${s.logic}/${n}`, "logic-flaw class (no attack signature)"],
+      [`${n}`, `frozen CVEs in ${ev.length} evaluation pools`],
+      [m ? `${sum((s) => s.crs_pl1_blocked)}/${m}` : "—", "probes blocked by stock CRS PL1"],
+      [m ? `${sum((s) => s.crs_pl2_blocked)}/${m}` : "—", "probes blocked by stock CRS PL2"],
     ];
-    const bc = s.by_condition || {};
-    const cond = (k, label) => bc[k] ? [`${bc[k].surgical_probe_withheld}/${bc[k].headline_rows}`, label] : null;
-    [cond("E3", "E3 surgical · probe withheld (headline)"), cond("E1", "E1 surgical · no-model heuristic"),
-     cond("E2", "E2 surgical · advisory only")].forEach((x) => { if (x) items.push(x); });
-    if (!bc.E3) items.push([`${(s.outcomes["PROTECTED_SURGICAL"] || 0)}`, "PROTECTED · surgical"]);
+    const cond = (k, label) => {
+      const have = ev.filter((l) => (l.summary.by_condition || {})[k]);
+      if (!have.length) return;
+      const s = have.reduce((a, l) => a + l.summary.by_condition[k].surgical_probe_withheld, 0);
+      const d = have.reduce((a, l) => a + l.summary.by_condition[k].headline_rows, 0);
+      items.push([`${s}/${d}`, label]);
+    };
+    cond("E3", "E3 surgical · advisory + fix, probe withheld (headline)");
+    cond("E2", "E2 surgical · advisory only");
+    cond("E1", "E1 surgical · no-model heuristic");
+    cond("E4", "E4 surgical · probe visible (ablation ceiling)");
     $("#kpis").innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   }
 
@@ -107,15 +119,25 @@
     el.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  fetch("data/ledger.json", { cache: "no-store" })
-    .then((r) => r.json())
-    .then((led) => {
-      kpis(led.summary);
-      $("#meta").textContent = `Ledger ${led.generated_at} · manifest sha256 ${String(led.manifest_sha256).slice(0, 16)}… · nuclei-templates @ ${String(led.nuclei_commit).slice(0, 7)}`;
+  Promise.all(POOLS.map(([name, url, label]) => fetch(url, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((l) => (l ? Object.assign(l, { _label: label }) : null)).catch(() => null)))
+    .then((all) => {
+      const leds = all.filter(Boolean);
+      if (!leds.length) throw new Error("no ledger found");
+      kpis(leds);
+      const sel = $("#pool-sel");
+      sel.innerHTML = leds.map((l, i) => `<option value="${i}">${esc(l._label)}</option>`).join("");
+      const show = () => {
+        const led = leds[Number(sel.value) || 0];
+        $("#meta").textContent = `Ledger ${led.generated_at} · manifest sha256 ${String(led.manifest_sha256).slice(0, 16)}… · nuclei-templates @ ${String(led.nuclei_commit).slice(0, 7)}`;
+        $("#detail").classList.add("hidden");
+        rows(led);
+      };
       $("#legend").textContent = "Click a row for the evidence. Every count shows its denominator; abstentions stay in the table.";
-      rows(led);
-      $("#q").addEventListener("input", () => rows(led));
-      $("#only-agent").addEventListener("change", () => rows(led));
+      show();
+      sel.addEventListener("change", show);
+      $("#q").addEventListener("input", show);
+      $("#only-agent").addEventListener("change", show);
     })
-    .catch((e) => { $("#rows").innerHTML = `<tr><td colspan="7">Could not load data/ledger.json: ${esc(e)}</td></tr>`; });
+    .catch((e) => { $("#rows").innerHTML = `<tr><td colspan="7">Could not load the ledgers: ${esc(e)}</td></tr>`; });
 })();

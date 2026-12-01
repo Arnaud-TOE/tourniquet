@@ -146,6 +146,14 @@ def cmd_build_ledger(a: argparse.Namespace) -> None:
           f"CRS PL1 blocked {s['crs_pl1_blocked']} | outcomes {s['outcomes']}")
 
 
+def cmd_prepare(a: argparse.Namespace) -> None:
+    """Everything a frozen pool needs before the agent: CRS baseline, inputs, twins, leak log, ledger."""
+    for step in (cmd_baseline, cmd_fetch_inputs, cmd_make_twins, cmd_leak_log):
+        step(a)
+    a.check = False
+    cmd_build_ledger(a)
+
+
 def cmd_run(a: argparse.Namespace) -> None:
     from .runner import run  # imported lazily: only this command needs the model client
 
@@ -191,6 +199,10 @@ def main(argv: list[str] | None = None) -> None:
     bl.add_argument("--pool", default="pool")
     bl.add_argument("--check", action="store_true", help="fail if the committed ledger is out of date")
     bl.set_defaults(func=cmd_build_ledger)
+
+    pr = sub.add_parser("prepare", help="baseline + fetch-inputs + make-twins + leak-log + build-ledger")
+    pr.add_argument("--pool", required=True)
+    pr.set_defaults(func=cmd_prepare)
 
     rn = sub.add_parser("run", help="propose (probe withheld), freeze, then evaluate in a separate process")
     rn.add_argument("--pool", default="pool")

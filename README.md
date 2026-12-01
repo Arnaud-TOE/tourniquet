@@ -31,6 +31,10 @@ pip install -e ".[dev]"
 make test          # Go + Python tests, including integration tests against the real judge
 make check         # the published ledgers are a pure function of the committed artifacts
 make site          # static judging site on http://localhost:8765
+
+# re-run a condition (needs GEMINI_API_KEY in .env; cached responses in data/llm_cache are replayed)
+python -m tourniquet.cli run --pool pool --condition E3
+python -m tourniquet.cli agent-hash   # must match the hash recorded in docs/EVALUATION.md
 ```
 
 - Protocol, pools, leak rule, gates and metrics: [`docs/EVALUATION.md`](docs/EVALUATION.md) (pre-registered before any model call).
@@ -45,8 +49,15 @@ make site          # static judging site on http://localhost:8765
 | `tourniquet/dataset.py` | pool freezing with SHA-256 manifests |
 | `tourniquet/sources/` | advisory + fix-diff fetching, scrubbing, leak log |
 | `tourniquet/twins.py` | deterministic benign twins |
+| `tourniquet/rules.py` | constrained rule IR, scope lint, deterministic SecLang compiler, plain-English explanation |
+| `tourniquet/agent.py`, `llm.py` | Gemini function-calling agent (self-test ≤3, submit or abstain); proposer process withholds probes |
+| `tourniquet/heuristic.py` | E1 no-model baseline |
+| `tourniquet/evaluator.py`, `mutations.py` | separate-process evaluator: hash check, gates G1–G5, 8 mutations |
+| `tourniquet/memo.py` | memorization control (model asked with no document; compared with the probe by the evaluator) |
+| `tourniquet/runner.py` | propose → freeze → evaluate, one condition at a time |
 | `tourniquet/ledger.py` | public ledger built from committed files only |
-| `data/` | frozen pools, inputs, twins, baselines |
+| `data/` | frozen pools, inputs, twins, baselines, runs (candidates, gates, transcripts, `freeze.log`) |
+| `data/dev/` | development pool (the agent is tuned here only; never reported as results) |
 | `site/` | static judging site (reads `data/ledger.json`, calls no model) |
 
 Apache-2.0. Not affiliated with OWASP, Coraza or ProjectDiscovery.
