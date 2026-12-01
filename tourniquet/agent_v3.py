@@ -92,7 +92,8 @@ and the diff: file paths, handler names and framework conventions usually reveal
 the endpoint and the input are identifiable instead of abstaining.
 3. Scope: use path_match="route" with the route's literal segments (it also matches sub-paths, e.g. route \
 "/api/v4/image" matches "/api/v4/image/abc.jpg", and ignores an unknown mount prefix); use "suffix" only for a \
-complete fixed path. List extra routes in more_paths. Include every method the route accepts; if unsure, all of them.
+complete fixed path. List extra routes in more_paths. Methods: list GET, POST, PUT, PATCH and DELETE even if the \
+code registers fewer — method overrides and framework fallbacks make method-restricted patches easy to bypass.
 4. Conditions (1-3, all must hold): deny exactly what the fix starts rejecting (e.g. CR/LF, "../", shell \
 metacharacters, template delimiters, SQL comment or quoting syntax, a forged header); use an allow-list \
 (rx + negate=true) only when the fixed code enforces a strict format. If you cannot confirm the parameter name \
