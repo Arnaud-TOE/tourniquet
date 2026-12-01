@@ -9,8 +9,19 @@ attacks: on 90 CVE-2026 nuclei probes, OWASP CRS v4 at paranoia level 1 blocked 
 15 of 47. Tourniquet drafts a temporary virtual patch **from the advisory and the fix diff only — the attack probe is
 withheld** — then lets a deterministic WAF engine decide whether it may ship. **The AI proposes. The WAF decides.**
 
-*Status: work in progress during the Zyrelyx Global AI Hackathon (Dec 1–7, 2026). Day 1: judge, frozen pools,
-baselines, scrubbed inputs, leak log, benign twins, static ledger. The agent arrives on Day 2.*
+*Status (Dec 1, 2026 — Zyrelyx Global AI Hackathon, Dec 1–7):*
+
+| What | Result |
+|---|---|
+| Stock OWASP CRS v4 PL1 on 114 frozen fresh-CVE probes | blocks 44 (39%) |
+| **Pre-registered kill test** — frozen agent v2, advisory + fix diff, probe withheld, pools A+B | **0 / 23** `PROTECTED_SURGICAL` (12 honest abstentions, 11 rules missed the hidden probe, **0 false positives**; 1 dev-exposed row reported apart) |
+| No-model heuristic (E1) on the same rows | 0 / 23 |
+| Agent v3 (reads the vendor code at the fix commit) vs v2 on held-out pool C + live | pending — gate: ≥ 3 surgical by Dec 3 18:00 UTC |
+
+The kill test failed and is reported as such; every number above links to committed evidence
+([`docs/EVALUATION.md`](docs/EVALUATION.md) changelog). Failure analysis: wrong or too-narrow routes, wrong parameter
+names, and two Coraza/SecLang traps (a negated test never fires on an absent header; `REQUEST_BODY` is empty for
+JSON bodies) — fixed in the compiler, and the agent now verifies routes and parameters in the source code.
 
 ## How it works
 

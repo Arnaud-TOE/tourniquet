@@ -154,3 +154,25 @@ def test_route_match_and_absent_operator_behave_in_coraza():
     with pytest.raises(ValidationError):
         RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
             "match": "route", "value": "/x/y"}}, "conditions": [{"target": "ARGS", "operator": "absent"}]})
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_body_conditions_see_form_json_and_text_bodies():
+    from tourniquet.rules import warnings
+    ir = RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["POST"], "path": {
+        "match": "route", "value": "/options/set"}},
+        "conditions": [{"target": "REQUEST_BODY", "operator": "rx", "value": "noauth", "transforms": ["lowercase"]}]})
+    rule = compile_rule(ir, "CVE-2099-0007")
+    assert "forceRequestBodyVariable=On" in rule and "REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES" in rule
+    mk = lambda i, ct, b: HttpRequest(id=i, method="POST", uri="/api/options/set",  # noqa: E731
+                                      headers={**H, "Content-Type": [ct]}, body=b)
+    reqs = [mk("json", "application/json", '{"rc":{"NoAuth":true}}'), mk("form", "application/x-www-form-urlencoded",
+            "NoAuth=1"), mk("text", "text/plain", "NoAuth"), mk("benign", "application/json", '{"rc":{"Auth":true}}')]
+    with Judge() as j:
+        assert j.compile(rule) is None
+        res = j.evaluate(reqs, Profile(crs=False, rules=rule))
+    assert [r.interrupted for r in res] == [True, True, True, False]
+    cs = RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["POST"], "path": {
+        "match": "route", "value": "/options/set"}},
+        "conditions": [{"target": "ARGS", "operator": "rx", "value": "noauth"}]})
+    assert any("case-sensitive" in w for w in warnings(cs))

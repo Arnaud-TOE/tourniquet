@@ -22,7 +22,7 @@ from .rules import RuleIR, compile_rule, explain, lint, rule_sha256, warnings
 from .sources.repo import Repo
 
 VERSION = "v3"
-DEFAULT_MODEL = "gemini-3.8-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"  # same model as v2: the A/B isolates the tools
 MAX_TESTS = 3
 MAX_REPO_CALLS = 14
 MAX_TURNS = 22

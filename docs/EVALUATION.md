@@ -32,6 +32,7 @@ model card of the exact model used; if it does not hold, affected rows are flagg
 | E2 — advisory only | scrubbed advisory text |
 | **E3 — advisory + fix (headline)** | scrubbed advisory + scrubbed fix diff |
 | E4 — probe visible (ablation ceiling) | E3 + the nuclei template |
+| **E5 — advisory + fix + code (agent v3; held-out headline, added 2026-12-01)** | E3 + read-only tools over the vendor repository at the fix commit (tests, fixtures, examples, docs removed) |
 
 **Scrubbing.** Advisory sections titled PoC / proof of concept / exploit / steps to reproduce / payload are removed,
 as are code blocks that look like HTTP requests. Diff files under tests, fixtures, examples, docs, changelogs and
@@ -149,14 +150,14 @@ pools.
   11 `PROBE_NOT_BLOCKED`; 0 `BENIGN_HIT`, 0 `MUTATION_FAIL`. Committed as-is (commit c64d03b) before any analysis.
   `pool-c` (34 CVEs, next eligible batch) and `live` (templates added from 2026-12-01) were frozen and prepared
   before the analysis and have not been inspected.
-- 2026-12-01 ~18:20 UTC — **post-hoc analysis of the 11 misses** (`pool`/`pool-b` probes inspected from here on, so
+- 2026-12-01 ~18:17 UTC — **post-hoc analysis of the 11 misses** (`pool`/`pool-b` probes inspected from here on, so
   both pools become development data for any later agent): 6 wrong or too-narrow routes, 1 wrong parameter name,
   1 wrong method, 2 SSRF probes that use an out-of-band callback URL (internal-address deny-lists cannot match),
   1 SecLang trap (a negated test on an absent header never fires).
-- 2026-12-01 ~18:30 UTC — **decision** (cross-checked with ChatGPT, Gemini and Grok; all three: continue, no pivot):
+- 2026-12-01 ~18:20 UTC — **decision** (cross-checked with ChatGPT, Gemini and Grok; all three: continue, no pivot):
   build agent v3 and judge it only on held-out data. **Pre-registered A/B on `pool-c` + `live`**: E3 with the
   frozen v2 agent (`1a2629f9`, `gemini-3.5-flash-lite`) versus **E5** = E3 documents + read-only access to the
-  vendor repository at the fix commit (agent v3, `gemini-3.8-flash`), both probe-withheld. v3 is tuned on `dev`,
+  vendor repository at the fix commit (agent v3), both probe-withheld. v3 is tuned on `dev`,
   `pool` and `pool-b` only and frozen (hash recorded here) before either agent touches `pool-c` or `live`.
   **Continuation gate, 2026-12-03 18:00 UTC**: E5 ≥ 3 `PROTECTED_SURGICAL` on held-out rows, more than E3 on the
   same rows, 0 `BENIGN_HIT`, 0 transcript leaks. Otherwise the agent work stops and the submission reports the
@@ -168,4 +169,7 @@ pools.
   included); operators `present`/`absent` compiled on the `&TARGET` count; non-blocking SecLang warnings in the test
   tool; the evaluator re-checks every tool result shown to the model against the probe's attacker values
   (`transcript_leak`); a leaked row is not counted as probe-withheld.
+- 2026-12-01 ~18:30 UTC — E5 model set to **`gemini-3.5-flash-lite`**, the same as v2: `gemini-3.8-flash` returned
+  HTTP 503 again (27 s per attempt) and cannot carry a schedule. With one model on both sides, the held-out A/B
+  measures the agent change (repository tools + IR) alone.
 

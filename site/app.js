@@ -26,31 +26,37 @@
   const yn = (v, blockedIsGood) => v === true ? `<span class="${blockedIsGood ? "yes" : "no"}">blocked</span>`
     : v === false ? `<span class="${blockedIsGood ? "no" : "yes"}">missed</span>` : `<span class="na">—</span>`;
 
-  // Evaluation pools are frozen batches of the same population; the headline sums them.
-  const POOLS = [["pool", "data/ledger.json", "pool A (frozen)"], ["pool-b", "data/ledger-pool-b.json", "pool B (frozen)"],
-                 ["live", "data/ledger-live.json", "live (published during the hackathon)"]];
-  const EVAL = ["pool", "pool-b"];
+  // Frozen batches of the same population. Pools A and B carried the pre-registered kill test (agent v2);
+  // pool C and the live pool are held out for the agent v2 vs v3 comparison.
+  const POOLS = [["pool", "data/ledger.json", "pool A (frozen, kill test)"],
+                 ["pool-b", "data/ledger-pool-b.json", "pool B (frozen, kill test)"],
+                 ["pool-c", "data/ledger-pool-c.json", "pool C (frozen, held out)"],
+                 ["live", "data/ledger-live.json", "live (templates added from Dec 1)"]];
+  const KILL = ["pool", "pool-b"], HELD = ["pool-c", "live"];
+
+  function surgical(leds, names, cond) {
+    const have = leds.filter((l) => names.includes(l.pool) && (l.summary.by_condition || {})[cond]
+                                    && !l.summary.by_condition[cond].development_only);
+    if (!have.length) return null;
+    const s = have.reduce((a, l) => a + l.summary.by_condition[cond].surgical_probe_withheld, 0);
+    const d = have.reduce((a, l) => a + l.summary.by_condition[cond].headline_rows, 0);
+    return `${s}/${d}`;
+  }
 
   function kpis(leds) {
-    const ev = leds.filter((l) => EVAL.includes(l.pool));
-    const sum = (f) => ev.reduce((a, l) => a + (f(l.summary) || 0), 0);
+    const all = leds.filter((l) => KILL.concat(HELD).includes(l.pool));
+    const sum = (f) => all.reduce((a, l) => a + (f(l.summary) || 0), 0);
     const n = sum((s) => s.pool_size), m = sum((s) => s.baseline_measured);
     const items = [
-      [`${n}`, `frozen CVEs in ${ev.length} evaluation pools`],
-      [m ? `${sum((s) => s.crs_pl1_blocked)}/${m}` : "—", "probes blocked by stock CRS PL1"],
-      [m ? `${sum((s) => s.crs_pl2_blocked)}/${m}` : "—", "probes blocked by stock CRS PL2"],
+      [`${n}`, `frozen CVEs (${all.length} pools)`],
+      [m ? `${sum((s) => s.crs_pl1_blocked)}/${m}` : "—", "probes blocked by stock OWASP CRS PL1"],
+      [m ? `${sum((s) => s.agent_stage || 0) || "—"}` : "—", "CRS gaps that reach the agent"],
     ];
-    const cond = (k, label) => {
-      const have = ev.filter((l) => (l.summary.by_condition || {})[k]);
-      if (!have.length) return;
-      const s = have.reduce((a, l) => a + l.summary.by_condition[k].surgical_probe_withheld, 0);
-      const d = have.reduce((a, l) => a + l.summary.by_condition[k].headline_rows, 0);
-      items.push([`${s}/${d}`, label]);
-    };
-    cond("E3", "E3 surgical · advisory + fix, probe withheld (headline)");
-    cond("E2", "E2 surgical · advisory only");
-    cond("E1", "E1 surgical · no-model heuristic");
-    cond("E4", "E4 surgical · probe visible (ablation ceiling)");
+    const add = (v, l) => { if (v) items.push([v, l]); };
+    add(surgical(leds, KILL, "E3"), "kill test · agent v2 (E3) · pools A+B");
+    add(surgical(leds, HELD, "E3"), "held out · agent v2 (E3) · pool C + live");
+    add(surgical(leds, HELD, "E5"), "held out · agent v3 + code reading (E5) · pool C + live");
+    add(surgical(leds, KILL.concat(HELD), "E1"), "no-model heuristic (E1)");
     $("#kpis").innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   }
 
@@ -75,7 +81,7 @@
     $("#rows").querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => detail(led, tr.dataset.cve)));
   }
 
-  const COND = { E1: "E1 · no-model heuristic", E2: "E2 · advisory only", E3: "E3 · advisory + fix (headline)", E4: "E4 · probe visible (ablation)" };
+  const COND = { E1: "E1 · no-model heuristic", E2: "E2 · advisory only", E3: "E3 · advisory + fix · agent v2", E4: "E4 · probe visible (ablation)", E5: "E5 · advisory + fix + code reading · agent v3" };
 
   function condition(k, v) {
     const g = v.gates || {};

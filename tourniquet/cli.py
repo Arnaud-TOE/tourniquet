@@ -154,6 +154,20 @@ def cmd_prepare(a: argparse.Namespace) -> None:
     cmd_build_ledger(a)
 
 
+def cmd_refresh_live(a: argparse.Namespace) -> None:
+    """Pull new nuclei templates, re-freeze the live pool (templates added from 2026-12-01) and prepare it.
+
+    Rows already in the live pool keep their position (order is by date added); their runs are kept.
+    """
+    import subprocess
+
+    for args in (["fetch", "-q", "origin"], ["merge", "-q", "--ff-only", "FETCH_HEAD"]):
+        subprocess.run(["git", "-C", str(NUCLEI), *args], check=True)
+    cmd_freeze_pool(argparse.Namespace(name="live", since="2026-12-01T00:00:00Z", until="2026-12-08T00:00:00Z",
+                                       cap=500, offset=0, dev=False))
+    cmd_prepare(argparse.Namespace(pool="live"))
+
+
 def cmd_run(a: argparse.Namespace) -> None:
     from .runner import run  # imported lazily: only this command needs the model client
 
@@ -207,10 +221,13 @@ def main(argv: list[str] | None = None) -> None:
     pr.add_argument("--pool", required=True)
     pr.set_defaults(func=cmd_prepare)
 
+    rl = sub.add_parser("refresh-live", help="pull nuclei-templates, re-freeze and prepare the live pool")
+    rl.set_defaults(func=cmd_refresh_live)
+
     rn = sub.add_parser("run", help="propose (probe withheld), freeze, then evaluate in a separate process")
     rn.add_argument("--pool", default="pool")
     rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5"])
-    rn.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite (E2-E4), gemini-3.8-flash (E5)")
+    rn.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite")
     rn.add_argument("--cve", action="append", help="restrict to this CVE (repeatable)")
     rn.add_argument("--limit", type=int)
     rn.add_argument("--force", action="store_true", help="re-run rows that already have a candidate")

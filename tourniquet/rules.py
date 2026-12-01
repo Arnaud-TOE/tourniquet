@@ -27,6 +27,7 @@ _TARGET = re.compile(
 _NO_VALUE_OPS = {"detectSQLi", "detectXSS", "present", "absent"}
 _COUNT_OPS = {"present": "@gt 0", "absent": "@eq 0"}  # compiled on the &TARGET count: safe when the field is absent
 RULE_ID_BASE = 1_000_000
+BODY_TARGETS = "REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES"  # what "the body" means once compiled
 
 
 def _clean_path(v: str) -> str:
@@ -164,6 +165,12 @@ def warnings(ir: RuleIR) -> list[str]:
         if c.negate and ":" in c.target and c.operator not in _COUNT_OPS:
             out.append(f"condition {i + 1}: a negated test on {c.target} never fires when that field is absent "
                        f"from the request; if absence matters, use operator 'absent' instead")
+    for i, c in enumerate(ir.conditions):
+        cased = c.operator in ("rx", "contains", "streq", "pm", "beginsWith", "endsWith")
+        insensitive = "(?i)" in c.value or "lowercase" in c.transforms
+        if cased and not insensitive and re.search(r"[A-Za-z]", c.value):
+            out.append(f"condition {i + 1}: matching is case-sensitive; add t:lowercase (and lowercase the value) "
+                       f"or (?i) if the application accepts any case")
     if ir.scope is not None and ir.scope.path.match == "regex":
         out.append("regex paths are not tolerant to '//', '/./' or case tricks; prefer suffix or route")
     return out
@@ -227,16 +234,23 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
     head = (f'SecRule REQUEST_METHOD "@rx ^(?:{methods})$" '
             f'"id:{rid},phase:2,{action},log,msg:\'{msg}\',tag:\'tourniquet\',tag:\'{cve}\',chain"')
     op, val = _path_condition(ir.scope.path)
+    prelude: list[str] = []
+    if any(c.target == "REQUEST_BODY" for c in ir.conditions):
+        # Coraza fills REQUEST_BODY only for form bodies. The patch carries its own phase-1 switch (scoped to the
+        # route) so raw text/XML bodies are visible too, and also inspects parsed body fields (JSON) and their names.
+        prelude.append(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "id:{rule_id(cve, "body")},phase:1,pass,nolog,'
+                       f't:none,t:urlDecodeUni,ctl:forceRequestBodyVariable=On"')
     links = [(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "t:none,t:urlDecodeUni', bool(ir.conditions))]
     for i, c in enumerate(ir.conditions):
         if c.operator in _COUNT_OPS:
             links.append((f'SecRule &{c.target} "{_COUNT_OPS[c.operator]}" "t:none', i < len(ir.conditions) - 1))
             continue
+        target = BODY_TARGETS if c.target == "REQUEST_BODY" else c.target
         neg = "!" if c.negate else ""
         operand = f"@{c.operator}" + (f" {_esc(c.value)}" if c.value and c.operator not in _NO_VALUE_OPS else "")
         tf = "".join(f",t:{t}" for t in c.transforms)
-        links.append((f'SecRule {c.target} "{neg}{operand}" "t:none{tf}', i < len(ir.conditions) - 1))
-    lines = [head]
+        links.append((f'SecRule {target} "{neg}{operand}" "t:none{tf}', i < len(ir.conditions) - 1))
+    lines = prelude + [head]
     for text, more in links:
         lines.append("  " + text + (',chain"' if more else '"'))
     return "\n".join(lines)
@@ -264,7 +278,8 @@ def _target_text(t: str) -> str:
     if name:
         return f"{names.get(kind, kind.lower())} `{name}`"
     return {"ARGS": "any parameter", "ARGS_NAMES": "a parameter name", "REQUEST_HEADERS_NAMES": "a header name",
-            "REQUEST_BODY": "the raw body", "QUERY_STRING": "the query string", "REQUEST_FILENAME": "the path",
+            "REQUEST_BODY": "the body (raw, or any parsed field or field name)",
+            "QUERY_STRING": "the query string", "REQUEST_FILENAME": "the path",
             "REQUEST_COOKIES_NAMES": "a cookie name", "REQUEST_BASENAME": "the file name in the path",
             "FILES_NAMES": "an uploaded file name"}.get(kind, kind.lower())
 
