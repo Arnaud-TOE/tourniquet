@@ -144,4 +144,28 @@ pools.
   `PROTECTED_SURGICAL`, 1 lockdown, 2 `NOT_WAF_PATCHABLE`, 1 `PROBE_NOT_BLOCKED`, 1 `BENIGN_HIT`; memorization
   control: 0/10 routes recalled. Every evaluation-pool run records this hash; a run with another hash is not
   reported as the headline.
+- 2026-12-01 ~18:15 UTC — **kill test (pre-registered gate) failed**: frozen agent `1a2629f9` on `pool` + `pool-b`,
+  E3: 0/24 `PROTECTED_SURGICAL` (0/23 excluding the dev-exposed row); 11 `NOT_WAF_PATCHABLE`, 2 `ADVISORY_TOO_THIN`,
+  11 `PROBE_NOT_BLOCKED`; 0 `BENIGN_HIT`, 0 `MUTATION_FAIL`. Committed as-is (commit c64d03b) before any analysis.
+  `pool-c` (34 CVEs, next eligible batch) and `live` (templates added from 2026-12-01) were frozen and prepared
+  before the analysis and have not been inspected.
+- 2026-12-01 ~18:20 UTC — **post-hoc analysis of the 11 misses** (`pool`/`pool-b` probes inspected from here on, so
+  both pools become development data for any later agent): 6 wrong or too-narrow routes, 1 wrong parameter name,
+  1 wrong method, 2 SSRF probes that use an out-of-band callback URL (internal-address deny-lists cannot match),
+  1 SecLang trap (a negated test on an absent header never fires).
+- 2026-12-01 ~18:30 UTC — **decision** (cross-checked with ChatGPT, Gemini and Grok; all three: continue, no pivot):
+  build agent v3 and judge it only on held-out data. **Pre-registered A/B on `pool-c` + `live`**: E3 with the
+  frozen v2 agent (`1a2629f9`, `gemini-3.5-flash-lite`) versus **E5** = E3 documents + read-only access to the
+  vendor repository at the fix commit (agent v3, `gemini-3.8-flash`), both probe-withheld. v3 is tuned on `dev`,
+  `pool` and `pool-b` only and frozen (hash recorded here) before either agent touches `pool-c` or `live`.
+  **Continuation gate, 2026-12-03 18:00 UTC**: E5 ≥ 3 `PROTECTED_SURGICAL` on held-out rows, more than E3 on the
+  same rows, 0 `BENIGN_HIT`, 0 transcript leaks. Otherwise the agent work stops and the submission reports the
+  benchmark and its negative result.
+- 2026-12-01 — **E5 additions** (all apply to E5 only; E3 rows keep their frozen behaviour): repository snapshot
+  from GitHub's archive at the fix commit with the diff's scrub rules (tests, fixtures, examples, docs, changelogs,
+  lockfiles and vendored code removed; file list + SHA-256 committed in `data/inputs/<CVE>/repo_index.json`);
+  tools `list_files`, `grep`, `read_file` (≤14 calls); IR path match `route` (route segments anywhere, sub-paths
+  included); operators `present`/`absent` compiled on the `&TARGET` count; non-blocking SecLang warnings in the test
+  tool; the evaluator re-checks every tool result shown to the model against the probe's attacker values
+  (`transcript_leak`); a leaked row is not counted as probe-withheld.
 

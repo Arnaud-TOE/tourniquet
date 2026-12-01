@@ -21,6 +21,7 @@ from .models import HttpRequest
 from .mutations import mutate
 from .nuclei import load_probe
 from .rules import rule_sha256
+from .sources import leak
 from .twins import TwinSet
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,6 +55,7 @@ class GateReport(BaseModel):
     twins_sha256: str = ""
     seclang_sha256_verified: bool = False
     memo: dict[str, Any] = Field(default_factory=dict)
+    transcript_leak: dict[str, Any] = Field(default_factory=dict)
 
 
 def _pct(xs: list[float], q: float) -> float:
@@ -143,6 +145,16 @@ def main(argv: list[str] | None = None) -> None:
     c = Candidate.model_validate_json(cand_path.read_text(encoding="utf-8"))
     with Judge() as j:
         rep = evaluate(c, j)
+    tpath = cand_path.with_name(cand_path.name.replace(".candidate.json", ".transcript.json"))
+    if tpath.exists() and c.condition != "E4":
+        # Everything tools returned to the model (repository reads, test feedback) is re-checked for probe values.
+        steps = json.loads(tpath.read_text(encoding="utf-8")).get("transcript", [])
+        seen = "\n".join(json.dumps(s.get("result"), ensure_ascii=False) for s in steps if isinstance(s, dict))
+        manifest = json.loads((DATA / c.pool / "manifest.json").read_text(encoding="utf-8"))
+        entry = next(e for e in manifest["entries"] if e["cve"] == c.cve)
+        probe = load_probe(DATA / c.pool / "templates" / Path(entry["template_path"]).name)
+        lr = leak.check(probe.requests, seen)
+        rep.transcript_leak = {"leaked": lr.leaked, "n_values": len(lr.leaked_values), "checked": lr.checked_values}
     memo_path = cand_path.with_name("memo.json")
     if memo_path.exists():
         manifest = json.loads((DATA / c.pool / "manifest.json").read_text(encoding="utf-8"))

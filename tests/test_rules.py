@@ -129,3 +129,28 @@ def test_path_alternatives_cover_several_routes_and_stay_normalisation_tolerant(
     with pytest.raises(ValidationError):
         RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
             "match": "regex", "value": "^/a$", "alternatives": ["/b"]}}})
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_route_match_and_absent_operator_behave_in_coraza():
+    from tourniquet.rules import warnings
+    ir = RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
+        "match": "route", "value": "/v2/users"}},
+        "conditions": [{"target": "REQUEST_HEADERS:Cookie", "operator": "absent"}]})
+    assert "is absent" in explain(ir) and "containing the route" in explain(ir)
+    rule = compile_rule(ir, "CVE-2099-0006")
+    assert 'SecRule &REQUEST_HEADERS:Cookie "@eq 0"' in rule
+    reqs = [HttpRequest(id="anon-me", uri="/api/v2/users/me?x=1", headers=dict(H)),
+            HttpRequest(id="anon-root", uri="//v2/./users", headers=dict(H)),
+            HttpRequest(id="cookie", uri="/v2/users/me", headers={**H, "Cookie": ["s=1"]}),
+            HttpRequest(id="other", uri="/v2/usersettings", headers=dict(H))]
+    with Judge() as j:
+        res = j.evaluate(reqs, Profile(crs=False, rules=rule))
+    assert [r.interrupted for r in res] == [True, True, False, False]
+    neg = RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
+        "match": "route", "value": "/v2/users"}},
+        "conditions": [{"target": "REQUEST_HEADERS:Cookie", "operator": "rx", "value": ".+", "negate": True}]})
+    assert any("never fires when that field is absent" in w for w in warnings(neg))
+    with pytest.raises(ValidationError):
+        RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
+            "match": "route", "value": "/x/y"}}, "conditions": [{"target": "ARGS", "operator": "absent"}]})

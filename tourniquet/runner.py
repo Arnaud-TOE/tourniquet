@@ -13,17 +13,19 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import agent, heuristic, memo
+from . import agent, agent_v3, heuristic, memo
 from .evaluator import Candidate
 from .judge_client import Judge
 from .ledger import build
 from .llm import Gemini
 from .nuclei import load_probe, withhold_probes
 from .rules import compile_rule, explain, rule_sha256
+from .sources.repo import snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-CONDITIONS = ("E1", "E2", "E3", "E4")
+CONDITIONS = ("E1", "E2", "E3", "E4", "E5")
+DEFAULT_MODEL = {"E5": agent_v3.DEFAULT_MODEL}
 HEADLINE = "E3"
 
 
@@ -59,14 +61,20 @@ def _propose(pool: str, row: dict[str, Any], condition: str, client: Gemini | No
             p.seclang_sha256 = rule_sha256(p.seclang)
         return p
     assert client is not None
+    if condition == "E5":
+        if not (DATA / "inputs" / cve / "repo_index.json").exists():
+            fixm = json.loads((DATA / "inputs" / cve / "fix_meta.json").read_text(encoding="utf-8"))
+            snapshot(cve, fixm.get("urls", []))
+        return agent_v3.propose(cve, client, judge, condition)
     probe_text = _probe_text(pool, row) if condition == "E4" else ""
     return agent.propose(cve, condition, client, judge, probe_text)
 
 
-def run(pool: str, condition: str, model: str, cves: list[str] | None = None, limit: int | None = None,
+def run(pool: str, condition: str, model: str | None, cves: list[str] | None = None, limit: int | None = None,
         force: bool = False) -> list[dict[str, Any]]:
     if condition not in CONDITIONS:
         raise ValueError(f"unknown condition {condition}")
+    model = model or DEFAULT_MODEL.get(condition, "gemini-3.5-flash-lite")
     rows = agent_rows(pool)  # selection reads only manifest/baseline metadata, never probe content
     if condition != "E4":
         withhold_probes()
@@ -77,7 +85,12 @@ def run(pool: str, condition: str, model: str, cves: list[str] | None = None, li
     runs = DATA / pool / "runs"
     leaks = {r["cve"]: r for r in json.loads((DATA / pool / "leaks.json").read_text(encoding="utf-8"))["rows"]}
     client = Gemini(model, cache_dir=DATA / "llm_cache") if condition != "E1" else None
-    cfg = agent.config_sha256(model, client.thinking_level) if client else "E1-heuristic"
+    if client is None:
+        cfg = "E1-heuristic"
+    elif condition == "E5":
+        cfg = agent_v3.config_sha256(model, client.thinking_level)
+    else:
+        cfg = agent.config_sha256(model, client.thinking_level)
     summaries = []
     try:
         with Judge() as judge:
@@ -113,8 +126,10 @@ def run(pool: str, condition: str, model: str, cves: list[str] | None = None, li
                 gates = json.loads((cdir / f"{condition}.gates.json").read_text(encoding="utf-8"))
                 lk = leaks.get(cve, {})
                 leak_key = {"E2": "advisory_only", "E3": "advisory_plus_fix"}.get(condition)
-                withheld = condition in ("E1", "E2", "E3") and not (
-                    leak_key and (lk.get(leak_key) or {}).get("leaked"))
+                leak_key = "advisory_plus_fix" if condition == "E5" else leak_key
+                withheld = condition in ("E1", "E2", "E3", "E5") and not (
+                    leak_key and (lk.get(leak_key) or {}).get("leaked")) and not (
+                    (gates.get("transcript_leak") or {}).get("leaked"))
                 s = {
                     "outcome": gates["outcome"], "decision": p.decision, "abstain_reason": p.abstain_reason,
                     "explanation": p.explanation, "seclang": p.seclang, "seclang_sha256": p.seclang_sha256,

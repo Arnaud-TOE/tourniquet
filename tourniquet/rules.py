@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 Method = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 Operator = Literal["rx", "contains", "streq", "beginsWith", "endsWith", "eq", "gt", "lt", "pm",
-                   "detectSQLi", "detectXSS"]
+                   "detectSQLi", "detectXSS", "present", "absent"]
 Transform = Literal["lowercase", "urlDecodeUni", "htmlEntityDecode", "removeWhitespace", "compressWhitespace",
                     "normalizePath", "cmdLine", "base64Decode", "jsDecode", "trim", "length"]
 
@@ -24,7 +24,8 @@ _TARGET = re.compile(
     r"^(ARGS_NAMES|REQUEST_HEADERS_NAMES|REQUEST_COOKIES_NAMES|REQUEST_BODY|QUERY_STRING|REQUEST_FILENAME|"
     r"REQUEST_BASENAME)$"
 )
-_NO_VALUE_OPS = {"detectSQLi", "detectXSS"}
+_NO_VALUE_OPS = {"detectSQLi", "detectXSS", "present", "absent"}
+_COUNT_OPS = {"present": "@gt 0", "absent": "@eq 0"}  # compiled on the &TARGET count: safe when the field is absent
 RULE_ID_BASE = 1_000_000
 
 
@@ -35,7 +36,7 @@ def _clean_path(v: str) -> str:
 
 
 class PathScope(BaseModel):
-    match: Literal["exact", "prefix", "suffix", "regex"]
+    match: Literal["exact", "prefix", "suffix", "route", "regex"]
     value: str = Field(min_length=1, max_length=256)
     alternatives: list[str] = Field(default_factory=list, max_length=3)  # more routes, same match kind
 
@@ -86,6 +87,11 @@ class Condition(BaseModel):
             raise ValueError("value must not end with a backslash")
         if self.operator not in _NO_VALUE_OPS and not self.value:
             raise ValueError(f"operator {self.operator} needs a value")
+        if self.operator in _COUNT_OPS:
+            if ":" not in self.target:
+                raise ValueError(f"operator {self.operator} needs a named field, e.g. REQUEST_HEADERS:Cookie")
+            if self.negate:
+                raise ValueError(f"operator {self.operator} cannot be negated (use the other one)")
         if self.operator == "rx":
             try:
                 re.compile(self.value)
@@ -130,8 +136,8 @@ def lint(ir: RuleIR) -> list[str]:
             problems.append("exact/prefix/suffix paths must start with '/'")
         if p.match != "regex" and len(segments) == 0:
             problems.append("path must name at least one segment")
-        if p.match == "suffix" and len(segments) == 1 and not ir.conditions:
-            problems.append("a one-segment suffix scope with no condition is too broad")
+        if p.match in ("suffix", "route") and len(segments) == 1 and not ir.conditions:
+            problems.append(f"a one-segment {p.match} scope with no condition is too broad")
     if p.match == "regex":
         try:
             rx = re.compile(p.value)
@@ -149,6 +155,18 @@ def lint(ir: RuleIR) -> list[str]:
                     rx.search(x) for x in ("42", "report", "jane.doe@example.com")):
                 problems.append(f"condition {i + 1} matches ordinary values on every argument")
     return problems
+
+
+def warnings(ir: RuleIR) -> list[str]:
+    """Non-blocking advice returned to the agent by its test tool (SecLang semantics that surprise authors)."""
+    out: list[str] = []
+    for i, c in enumerate(ir.conditions):
+        if c.negate and ":" in c.target and c.operator not in _COUNT_OPS:
+            out.append(f"condition {i + 1}: a negated test on {c.target} never fires when that field is absent "
+                       f"from the request; if absence matters, use operator 'absent' instead")
+    if ir.scope is not None and ir.scope.path.match == "regex":
+        out.append("regex paths are not tolerant to '//', '/./' or case tricks; prefer suffix or route")
+    return out
 
 
 # ----------------------------------------------------------------------------------------- compile
@@ -189,6 +207,8 @@ def path_regex(p: PathScope) -> str:
         return f"(?i)^{body}/*$"
     if p.match == "suffix":  # deployment prefix unknown: match the route's trailing segments only
         return f"(?i){body}/*$"
+    if p.match == "route":  # the route's segments anywhere, sub-paths included (/v2/users matches /v2/users/me)
+        return f"(?i){body}(?:/|$)"
     return f"(?i)^{body}"
 
 
@@ -209,6 +229,9 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
     op, val = _path_condition(ir.scope.path)
     links = [(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "t:none,t:urlDecodeUni', bool(ir.conditions))]
     for i, c in enumerate(ir.conditions):
+        if c.operator in _COUNT_OPS:
+            links.append((f'SecRule &{c.target} "{_COUNT_OPS[c.operator]}" "t:none', i < len(ir.conditions) - 1))
+            continue
         neg = "!" if c.negate else ""
         operand = f"@{c.operator}" + (f" {_esc(c.value)}" if c.value and c.operator not in _NO_VALUE_OPS else "")
         tf = "".join(f",t:{t}" for t in c.transforms)
@@ -229,6 +252,7 @@ _OP_TEXT = {
     "endsWith": "ends with", "eq": "equals the number", "gt": "is greater than", "lt": "is less than",
     "pm": "contains one of", "detectSQLi": "looks like SQL injection (libinjection)",
     "detectXSS": "looks like cross-site scripting (libinjection)",
+    "present": "is present", "absent": "is absent",
 }
 
 
@@ -256,7 +280,8 @@ def explain(ir: RuleIR) -> str:
     p = ir.scope.path
     vals = " or ".join(f"`{v}`" for v in p.all_values())
     where = {"exact": f"to {vals}", "prefix": f"to paths starting with {vals}",
-             "suffix": f"to paths ending with {vals}", "regex": f"to paths matching {vals}"}[p.match]
+             "suffix": f"to paths ending with {vals}", "route": f"to paths containing the route {vals}",
+             "regex": f"to paths matching {vals}"}[p.match]
     if not ir.conditions:
         return f"Blocks every {m} request {where} (endpoint lockdown)."
     parts = []

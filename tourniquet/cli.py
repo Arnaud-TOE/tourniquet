@@ -161,9 +161,12 @@ def cmd_run(a: argparse.Namespace) -> None:
 
 
 def cmd_agent_hash(a: argparse.Namespace) -> None:
-    from .agent import config_sha256
+    from . import agent, agent_v3
 
-    print(config_sha256(a.model, a.thinking_level))
+    if a.version == "v3":
+        print(agent_v3.config_sha256(a.model or agent_v3.DEFAULT_MODEL, a.thinking_level))
+    else:
+        print(agent.config_sha256(a.model or "gemini-3.5-flash-lite", a.thinking_level))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -206,15 +209,16 @@ def main(argv: list[str] | None = None) -> None:
 
     rn = sub.add_parser("run", help="propose (probe withheld), freeze, then evaluate in a separate process")
     rn.add_argument("--pool", default="pool")
-    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4"])
-    rn.add_argument("--model", default="gemini-3.5-flash-lite")
+    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5"])
+    rn.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite (E2-E4), gemini-3.8-flash (E5)")
     rn.add_argument("--cve", action="append", help="restrict to this CVE (repeatable)")
     rn.add_argument("--limit", type=int)
     rn.add_argument("--force", action="store_true", help="re-run rows that already have a candidate")
     rn.set_defaults(func=cmd_run)
 
     ah = sub.add_parser("agent-hash", help="print the SHA-256 of the frozen agent configuration")
-    ah.add_argument("--model", default="gemini-3.5-flash-lite")
+    ah.add_argument("--version", default="v2", choices=["v2", "v3"])
+    ah.add_argument("--model", default=None)
     ah.add_argument("--thinking-level", default="high")
     ah.set_defaults(func=cmd_agent_hash)
 
