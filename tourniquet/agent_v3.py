@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import sys
 from typing import Any
 
 from pydantic import ValidationError
@@ -25,7 +26,7 @@ VERSION = "v3"
 DEFAULT_MODEL = "gemini-3.5-flash-lite"  # same model as v2: the A/B isolates the tools
 MAX_TESTS = 3
 MAX_REPO_CALLS = 14
-MAX_TURNS = 22
+MAX_TURNS = 20
 
 _RULE_V3: dict[str, Any] = copy.deepcopy(_RULE)
 _props = _RULE_V3["properties"]
@@ -42,13 +43,13 @@ REPO_TOOLS: list[dict[str, Any]] = [
     {"name": "list_files", "description": "List source files of the vendor repository at the fixed commit whose path "
                                           "contains a substring (tests and docs were removed).",
      "parameters": {"type": "OBJECT", "properties": {"contains": {"type": "STRING"}}, "required": ["contains"]}},
-    {"name": "grep", "description": "Case-insensitive regex search over the repository snapshot; returns up to 40 "
+    {"name": "grep", "description": "Case-insensitive regex search over the repository snapshot; returns up to 30 "
                                     "'path:line: text' hits. Use it to find route registrations and parameter reads.",
      "parameters": {"type": "OBJECT", "properties": {
          "pattern": {"type": "STRING"},
          "path_contains": {"type": "STRING", "description": "Optional filter on file paths."}},
          "required": ["pattern"]}},
-    {"name": "read_file", "description": "Read up to 200 lines of one file of the snapshot.",
+    {"name": "read_file", "description": "Read up to 120 lines of one file of the snapshot.",
      "parameters": {"type": "OBJECT", "properties": {
          "path": {"type": "STRING"}, "start_line": {"type": "INTEGER"}, "n_lines": {"type": "INTEGER"}},
          "required": ["path"]}},
@@ -85,7 +86,10 @@ Method:
 total): find where the route is registered (decorators, router tables, controller annotations, URL configs) and \
 any mount prefix; read which HTTP methods it accepts; read exactly how the input is obtained (query, form, JSON \
 field, header, cookie, path segment) and its exact name. Never guess a path or a parameter name you could verify. \
-Remember that one handler can be reachable through several routes or API versions; cover all of them.
+Remember that one handler can be reachable through several routes or API versions; cover all of them. \
+Aim for at most 8 code calls before your first test. If no repository snapshot is available, rely on the advisory \
+and the diff: file paths, handler names and framework conventions usually reveal the route; write the rule when \
+the endpoint and the input are identifiable instead of abstaining.
 3. Scope: use path_match="route" with the route's literal segments (it also matches sub-paths, e.g. route \
 "/api/v4/image" matches "/api/v4/image/abc.jpg", and ignores an unknown mount prefix); use "suffix" only for a \
 complete fixed path. List extra routes in more_paths. Include every method the route accepts; if unsure, all of them.
@@ -96,13 +100,18 @@ or where it is read, target ARGS (every parameter). To require that a header, co
 operator "absent" (a negated regex never fires on a missing field). Values are URL-decoded once before matching; \
 add t:urlDecodeUni for double encoding and t:lowercase for case-insensitive deny-lists. Legitimate values are \
 diverse: names with apostrophes, accented text, e-mail addresses, file names, numbers and plain English sentences \
-(which can contain words such as "select" or "from"); your conditions must let them through.
+(which can contain words such as "select" or "from"); your conditions must let them through. Do not deny a lone \
+apostrophe or double quote: deny quotes only together with injection syntax (comment markers, semicolons, \
+OR/AND/UNION after a quote) or deny characters that never occur in the field's legitimate values (e.g. a backtick \
+in a sort key).
 5. Test with test_rule_draft (max {MAX_TESTS} times) using attack-shaped and benign examples built from what you \
 read, fix any problem, then call submit_rule.
 Abstain instead when: the advisory, diff and code do not identify the route or the input (ADVISORY_TOO_THIN), or \
 the malicious request is indistinguishable from a legitimate one at the HTTP layer, e.g. missing authorisation \
-checks with ordinary parameters, or race conditions (NOT_WAF_PATCHABLE). A wrong rule is worse than an honest \
-abstention. Blocking the whole endpoint (no condition) is a last resort and does not count as a surgical patch."""
+checks with ordinary parameters, or race conditions (NOT_WAF_PATCHABLE). A known exact value IS patchable: a \
+default or hard-coded credential, a magic token, a forged header value, a debug flag or a fixed parameter value \
+that only the attack uses can be blocked on that route. A wrong rule is worse than an honest abstention. \
+Blocking the whole endpoint (no condition) is a last resort and does not count as a surgical patch."""
 
 
 def config_sha256(model: str, thinking_level: str | None) -> str:
@@ -122,7 +131,7 @@ def _repo_call(repo: Repo, name: str, args: dict[str, Any]) -> str:
     if name == "grep":
         return repo.grep(str(args.get("pattern") or ""), str(args.get("path_contains") or ""))
     return repo.read_file(str(args.get("path") or ""), int(args.get("start_line") or 1),
-                          int(args.get("n_lines") or 150))
+                          int(args.get("n_lines") or 80))
 
 
 def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E5") -> Proposal:
@@ -145,6 +154,8 @@ def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E5") -> Pr
             allowed += ["list_files", "grep", "read_file"]
         resp = client.generate(SYSTEM, contents, tools, allowed)
         p.turns = turn + 1
+        _fc = function_call(resp)[1] or {}
+        print(f"  {cve} turn {p.turns}: {_fc.get('name', '-')}", file=sys.stderr, flush=True)
         u = usage(resp)
         if u["served_model"] and u["served_model"] not in p.served_models:
             p.served_models.append(u["served_model"])

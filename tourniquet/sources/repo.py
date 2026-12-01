@@ -140,7 +140,7 @@ class Repo:
         return (f"{len(hits)} files match {contains!r}:\n" + "\n".join(hits[:limit]) + more) if hits else \
             f"no file path contains {contains!r} ({len(self.files)} files in the snapshot)"
 
-    def grep(self, pattern: str, path_contains: str = "", limit: int = 40) -> str:
+    def grep(self, pattern: str, path_contains: str = "", limit: int = 30) -> str:
         try:
             rx = re.compile(pattern, re.IGNORECASE)
         except re.error as e:
@@ -160,12 +160,12 @@ class Repo:
                         return "\n".join(out) + f"\n... stopped at {limit} hits (narrow the pattern or path)"
         return "\n".join(out) if out else f"no match for /{pattern}/"
 
-    def read_file(self, path: str, start_line: int = 1, n_lines: int = 150) -> str:
+    def read_file(self, path: str, start_line: int = 1, n_lines: int = 80) -> str:
         if path not in self.files:
             close = [f for f in self.files if f.endswith(path.lstrip("/"))][:5]
             return f"not in snapshot: {path}" + (f"; did you mean {close}?" if close else "")
         lines = (self.root / path).read_text(encoding="utf-8", errors="replace").splitlines()
         start = max(1, start_line)
-        end = min(len(lines), start + max(1, min(n_lines, 200)) - 1)
+        end = min(len(lines), start + max(1, min(n_lines, 120)) - 1)
         body = "\n".join(f"{i:5d}  {lines[i - 1][:240]}" for i in range(start, end + 1))
         return f"{path} lines {start}-{end} of {len(lines)}\n{body}"
