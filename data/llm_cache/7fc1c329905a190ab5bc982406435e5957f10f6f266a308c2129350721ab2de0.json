@@ -1,0 +1,99 @@
+{
+ "request_sha256": "7fc1c329905a190ab5bc982406435e5957f10f6f266a308c2129350721ab2de0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "benign_examples": [
+          {
+           "body": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><ns1:myMethod xmlns:ns1=\"http://example.com/ns\"><ns1:arg>hello</ns1:arg></ns1:body></soapenv:Envelope>",
+           "content_type": "text/xml",
+           "method": "POST",
+           "target": "/services/MyService"
+          },
+          {
+           "body": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault><faultcode>Client</faultcode><faultstring>Invalid Request</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>",
+           "target": "/servlet/AxisServlet",
+           "method": "POST",
+           "content_type": "text/xml"
+          }
+         ],
+         "rule": {
+          "methods": [
+           "POST"
+          ],
+          "path": "/services/",
+          "more_paths": [
+           "/servlet/AxisServlet"
+          ],
+          "rationale": "Blocks inbound SOAP fault messages containing an exceptionname element in Apache Axis 1.x, preventing unauthenticated remote class loading and instantiation via CVE-2026-90436.",
+          "path_match": "suffix",
+          "conditions": [
+           {
+            "value": "<[^>]*exceptionname",
+            "operator": "rx",
+            "target": "REQUEST_BODY",
+            "transforms": [
+             "lowercase",
+             "urlDecodeUni"
+            ]
+           }
+          ]
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "body": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault><faultcode>Server</faultcode><faultstring>Error</faultstring><detail><exceptionName>org.apache.commons.collections.Transformer</exceptionName></detail></soapenv:Fault></soapenv:Body></soapenv:Envelope>",
+           "content_type": "text/xml",
+           "target": "/services/MyService"
+          },
+          {
+           "content_type": "text/xml",
+           "body": "<Fault><detail><ns:exceptionName>com.malicious.Payload</ns:exceptionName></detail></Fault>",
+           "target": "/servlet/AxisServlet",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_421560384633042927"
+       },
+       "thoughtSignature": "Er8WCrwWAVjVB3uVr0wiiI4vGsrOE+lHOh0e0Q3d01ZNb8Ig9NhepdME5zLPPBe3R4FBGTzDITjAgb9k5oVDRy3+p3GsSMa/EefNT/Ych6HVA2DW7yZrTt1lZm5H20JDOS6Sc0/uMBWGkdJ47eT34wpFB3OnSZq1mDvwE0ImKo5eSMXJHbScIL/cPCYQrRpWgA1agmoSY/+Un1xpefydfskW4iFRfmibA7CqXPO6EkjVI3YpxaX3PPGKjUnSCLe1Ylkm52oSINOwBYIeD3Xh6hhjAvCCwieGl6qnFkDpCRuaXjll336yMlHg2f2APMNWt8m/269qvA8u48DgsHTBRezV15JkkMQjpGTMXt535ec0iy+OlhIKIt8sfXDOPhIJ+aY8onIoszz9i8G0Emy6jPqiQIzrhVY0H1JwsYKNuOnfDGsSEOl3UHzsQm7T0zs62TbJFuhoz2RWxcEFPq41/30mDZmyKLLDMtmkAIsBF4cPd0U4B2HxOBnXUE3ZtrxUEG8tvzfgoyRPvJCXlstiOnwkpxPXQj6B3CWjp+OlzlMX6lIbJ5NBQx0Vq/pjKQbqNBm0E8L+CaiAam5ooWXqzmjrL1Taj7euAAAs+mk7Jf+fJPuZc2EcWnU/P4iUIhWKDX1SWahjN4KHk7xDi5C4Y2ERv35rEzt3DgcRZ12wpw5FAhyqxnbtw1ShvT7B6/cZkZIBp5XaYZE5ntPOI2/7IinWHaUTbmE9Mp0A48NONk+7HHupcQNu3pLn92DZtemnqbHXiL3i0HPATA8n4FiyEj8vnh140ARcF/RxW82tg0nMIOOYCiYBRE4SgyOP1LUnPkcp5GLrfahrm5dvJAZotRsfUAh8Ss8OO5EFBLsl6GHF6RKOVglf3pZbHPTpodt3B6iAsEHwZmjxsjsA1zHyGDwA0ff9iI6uJmRa/VOg+EscHDVcVuMpkm4t6kHytoG7jiz5O1WwwD7i8RThohPYTRdEu0d0x3mqLVgBhJDRomXRXN3O+hwgEcmxWL6GgG9Zvu+oGfwCUbiPd74NxqD+Hz06YEIyvKCMzy0E7XGraeXd4/0LP7LwTlDxuBgPOZYpnkWVcMCNU4+8Q1+fxfNHw8lnkHFHUP9K4vtqWDcS/WPwb3EEqw/IfidA9H0detRcVpQvL4Qd0Q2XSpDC7IQohO9nvKnF/WsBxBfSSw7AFX7bGJfLLK4ANLedPnfqOz7Uarjl9OVKpd7/xWl+eScdfF8Py/vTbLH5DrewvtDdAVBZ7bKN9DHiZqPFdKl92VrsjfyzvitMgTJ8ae/gwmKoPNK5P5v1JieomUx3cm/RC8i+gDxKj/QDqRYz/JTZ/OTQyqPyIH/xgnkUv5ixfDSvtletnUO7AbngW8Pn/RAuWUNdkUTBERxtL2yWYHhBRJzxaal9DAgR9Z5ts1BbJb+Ng0mKXmoFhehVbzqMrP2v4ZKMKEz56WRAAy53y3q2coa0mi9dYp/5zDg8zF9N50KMPxsvOVTBUHvx6LUvpEHN5l7YY53R3Dqp9wxtF+MvQHF+F3l5l+agpBgTNRJTpKuQwBrygdRCDgPY0GjrVMOHHGvNT4Rp7ABq/GI3ZzVGLT2jDlF7Th9hpy8d6/gS9si0NqYkf4SEc6eATPKEzgmWttiBAzuTpN9z21zB7Zej2wmarHvg8HW9g9BCxpi4wt++x6iEDWpPcfxGoS1yB7BbJ0nYVO3l7jrdcJ4zk91m0uLxUfziVTx5OtsSz5xd24wGI1PkWkmT9YSWAyPAOBbSXHGD5+1H/p87CVoxBoLUvh2WDGHyAXHp3N0IpoiqMr9KabdC9EuYDFzjsJ5W+oHFvplciEVrQb20VaFD0ofCQ7DP3qI/azG9o+APrUHBq6SvpeKfEFc7KmufNuFR7a0uUGmyYL2Af6eYhe/3ZMwDGLILYV6AuIXVIzEuC3JRD5czluspctCVweNQ0fqKfOeZ+C8J4yt3J0dgrPU5nwNUTjB92AuscinYPN7Mzf21b7lcPQWOGV7ejnAB9kPcSSnR78qEmHx+gJOGcwm/PHaE9qVtycFbgUIaecwLoZStCpmuxj5eI1jT7TUbwuj5zVNiIB7/y4mcvJBXFaOFtm2F39yGFQ5OwhS3OK3qWjw/J9YXMXr5SQS4AyuT+Pn7gQucg/sAQNo8BdMEtv3ve2UWpTa/yZ8MjSI72uP0k2PS5nlfZvTfX84MOozjydkP4NdqtAOyuc8x0PwCsBAMg99IvdXrJmfHY7xHY4JeCZ1N9Jlg0mZPDjPG/Fg6YNj73AFYeVAsnKXC/s1NgDIlKqgQSXDB5OLSe9t8Rcv7k6fiBlPj8AA1dD5quvGdzWxsExU9kV3CfQqEpDAinyW54T/hvooROkAsg6OiHmPLS0OUAmFPaI1UJ2sW5YSOa3fXsGt+8v32aEQqiZjaAOtXMn40fk3qGY5k0rr5DWZPS8fQW6gY90HKtxvBxjrWFD5pKewuaKdUe+2HODN5+I0ny4vdkJx5GNVVaDQfc/TDZuOzkL2MNAH6wPEgba3qLF+tsUgBLpcOScz1/cY2E+a/WAkEpty+uh+eA6gpNQ9AXnpCQkNCBVyvz8cb9hDSs8iN2zF5lPZRaiXRLFbYUA7wBv2A1x8QzC8h5fx4n9HNeH7Sq7EShOPkkZ6OzGtaDwwBLYP7TznJLgmlE8v69O7CJjOStyS0adGUNfAvw1glR00Dv1Kb1Z/4g8n9hOTMpWakPksxvFoapCjJs9wsC/UmKF0vFAFKLbN/yOJUzG5d/KoJbakz9IAFIKr6hi0YVXVukU2uN0IEDD4JP5znlkUV0IEKDgck06Qkl70AUlKriaelE9wQk+PijykixEZOjGLMXRc7GP8D1MKft4seVgNb14cyReTXch/P/jdfSxIlSHzpdFfEy8foga0O0WwFC8qXrVnupcv5BAmSP/EJFeizeggP2E2vZXu1bPzAu85PtROPTACGICvfDa9wD+3a+DohS32rlymaOI+XrXZ7UVZALV+R+liIXUKQag2xeb5Au4Afzqn/4mvcWMtDJGEEMEoJyrlHoO6tPw7wRZz3dl1VnbbURI3j+WH+xIcwFNL3/4P/O8jSNkrA3csN2Svk69u9oTgfWvCXG2Ga5lql6rCwv2jKTI8tXEa01zMURB3oq5kn1HWK67TsRiDTYkO8JohllaoQ3jttPRuq47P7Kko3T1SeE/imShEHbKIqAQ4EZyQ77tLDV/nqxMDpY/T7AFMTYa5DRyRRF6ibZ3j6uDTlvijoi7pZTfuNiD3PIZMvZLRcJTo5uqqJT5Fs5DxJUuNkRX/qENW3DlOXL+SJ+z6vxBZrwdSqAyDRikNx2ju/avp0bftga8Fib5yAdDeeJ97tChXnsr8CseaD2rDPa5t3BS5UZBuqFOIJ8tsFp0ZWlCIBpkSaY3k4BPrPUaQt8UCyBWtmq47m8OD81BHv4opJNOGeci8vZZSXP4ESFxftXIdnvPxw1N4v/hbtWNxt8HvsKsYwDsasYDbbOWEB1/SLwZTLQtUvN3trSCHDPelc9uHLYCNlFAUaMdi3Sh0Ne0soObzTAd8KjmwbWxscrfBKBY/fdNRSwVF3tg9ZfpPw3nuxKfRPMQnocbSylNU6zvnZ/zyQ6cZHy5LngZVqjsC62zApSCqgGdli8KzSVFVQGq8Dll16/o2HLsGN92BbqL4//3TXPhssv3hLTTpqBe7+f4NH3mtH5EW2jX3GM6IA8OUX0GMBxlK3oOK+ihhyFrmi+wn558MSofRhvLA0ZvspKhz1ufGjThYwOoItRuaFBKzoJDIExPsheSargyCQOcC1N3uAQYZW+ISElrU6UJ9wzWDeVmOTXdU="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8906,
+   "candidatesTokenCount": 512,
+   "totalTokenCount": 10190,
+   "cachedContentTokenCount": 6096,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8906
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6096
+    }
+   ],
+   "thoughtsTokenCount": 772,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "UA4Pa7iSFeq6vdIPxff20QU"
+ }
+}

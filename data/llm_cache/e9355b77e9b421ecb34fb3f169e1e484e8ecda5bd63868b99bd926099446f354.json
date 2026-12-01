@@ -1,0 +1,92 @@
+{
+ "request_sha256": "e9355b77e9b421ecb34fb3f169e1e484e8ecda5bd63868b99bd926099446f354",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "text/xml",
+           "target": "/services/MyService",
+           "body": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault><faultcode>Server</faultcode><faultstring>Error</faultstring><detail><exceptionName>org.apache.commons.collections.Transformer</exceptionName></detail></soapenv:Fault></soapenv:Body></soapenv:Envelope>"
+          },
+          {
+           "method": "POST",
+           "content_type": "text/xml",
+           "target": "/servlet/AxisServlet",
+           "body": "<Fault><detail><ns:exceptionName>com.malicious.Payload</ns:exceptionName></detail></Fault>"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "body": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><ns1:myMethod xmlns:ns1=\"http://example.com/ns\"><ns1:arg>hello</ns1:arg></ns1:body></soapenv:Envelope>",
+           "content_type": "text/xml",
+           "target": "/services/MyService"
+          },
+          {
+           "target": "/servlet/AxisServlet",
+           "content_type": "text/xml",
+           "body": "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\"><soapenv:Body><soapenv:Fault><faultcode>Client</faultcode><faultstring>Invalid Request</faultstring></soapenv:Fault></soapenv:Body></soapenv:Envelope>",
+           "method": "POST"
+          }
+         ],
+         "rule": {
+          "methods": [
+           "POST"
+          ],
+          "path": "/services/",
+          "conditions": [
+           {
+            "target": "REQUEST_BODY",
+            "transforms": [
+             "lowercase",
+             "urlDecodeUni"
+            ],
+            "value": "<[^>]*exceptionname\\b",
+            "operator": "rx"
+           }
+          ],
+          "rationale": "Blocks inbound SOAP fault messages containing an exceptionName element in Apache Axis 1.x, preventing unauthenticated remote class loading and instantiation via CVE-2026-90436.",
+          "more_paths": [
+           "/servlet/AxisServlet"
+          ],
+          "path_match": "suffix"
+         }
+        },
+        "id": "call_6397503047588143165"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 4623,
+   "candidatesTokenCount": 514,
+   "totalTokenCount": 6808,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4623
+    }
+   ],
+   "thoughtsTokenCount": 1671,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Qw4Pa8KGHsC0kdUPl_nO0Q4"
+ }
+}

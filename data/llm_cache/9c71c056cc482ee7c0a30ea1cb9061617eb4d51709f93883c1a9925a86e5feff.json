@@ -1,0 +1,96 @@
+{
+ "request_sha256": "9c71c056cc482ee7c0a30ea1cb9061617eb4d51709f93883c1a9925a86e5feff",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/api/query",
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "sql=SELECT+*+FROM+read_csv%28%27%2fetc%2fpasswd%27%2f%29"
+          },
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "sql=COPY+%28SELECT+1%29+TO+%27%2ftmp%2fpwn%27",
+           "target": "/api/query",
+           "method": "POST"
+          }
+         ],
+         "rule": {
+          "path_match": "suffix",
+          "methods": [
+           "POST"
+          ],
+          "conditions": [
+           {
+            "transforms": [
+             "lowercase",
+             "urlDecodeUni"
+            ],
+            "value": "\\\\b(read_csv|read_parquet|read_json|copy\\\\s+to|export\\\\s+database|attach|glob|read_text|read_blob|install|load)\\\\b",
+            "target": "ARGS:sql",
+            "operator": "rx"
+           }
+          ],
+          "path": "/api/query",
+          "rationale": "Block DuckDB external file read/write and extension loading operations in the Recce query run API (CVE-2026-49360)."
+         },
+         "benign_examples": [
+          {
+           "body": "sql=SELECT+*+FROM+stg_customers+LIMIT+10",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST",
+           "target": "/api/query"
+          },
+          {
+           "method": "POST",
+           "body": "sql=SELECT+count%28%2*+FROM+orders",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/api/query"
+          }
+         ]
+        },
+        "id": "call_1550514670358632783"
+       },
+       "thoughtSignature": "EtcKCtQKAVjVB3t6q79Ax78c0htZ+wOYFAJBTa3bSNzdRnokSEzZ0/LtVx2HPhej20hbH09hzrQ1l9yKYgHvzgvQVxScpNy5MGwZdP6/XrHzZHPtq3nGDnDNLc7AeewbujrAMD61iPIIHnZMFBcPdNRByq5pOY32PP9NkJ7jsEdr8Eubj2aYCRY0w0pYH6zH2Txl+bt9GX9AysCHeClbTKvfMLceFvIimt9if/U6SK1KW75+e0Wij0lCAXWGyrgqXvlLwigJIfWtHk0IMQ5zsrxCra5DWmnPdJuI418Jf+4FfgxUMpS9pMWBg5VWEHpCj7lKZOomEPi7XaSkYuxOJjmJ8N5S2ZpfEC8BiXRQ9853AiqLoSgulHhy0UCEYDt/A6r6w3/OqBv9UdNVAQ5oNjTea9oKhwJkdOzheQrFpZi5ucpNOKRWlkKGdMcDo6iO3DlIJzTIuOSpuwEAAzeylqtio+6BWFjTXqwl9IXjNQ8ssQCmVDXaXZajNnhAIrkOM4c/HddLlGxtr+XrCqIDelwdPAHmzZTMJTAVt0vkjpUyZZYJuS0ivxB1lj2DtQ1jAmLYdZBAZYZuUeVpePA1ue0b5LqWBSt+Cu2Jr+upm0rFs5t/GFWBJ/EqgdE/8H79K0Ozw3QqellP727Rv97zUNuX37SystlzeFON/fC3YBsrL9kmCn8r/YFXq+KjovJFtqiFz0iLLZTzLPME+FuK8NulN46AMk6OOMNyQEdqCVmEEuH79Jl2P7Yq2SO8enfBcZeR0TeBLh5ZRQ0GszIkGsVEaBs19RRJboXvs05mnTWbxBlF6izl0TEY1UARGdwxH5iooBrDjsnV0UfXeBPFa3xFBIt4eLIIP9Ba0Wk0WMSmcsntGa0nyHT40Q5e00p1pmdi77LjbdFwgXuwJryu7ZBl53TvMe8QcRKWuz7wK/ojm70yjKm58JHyOJPcxt0gROLp4keK0UhhJXuPLzO5lt8QNTbSclaXfG6pKfvafet6BpRGaL6M3KnBR9//0isDnufmbo9bE9claqSeLyBhcNd1nGlqNQYmD+VSAl1bQYkxdCH/VQx6++wOFUcF/PREet9ukeEcq7VQ5rBD19kVcPhR1XcqpPjB4D8ejAOdS0W//K38O1Qiq39DMySYY98chYRnpqug+eueXIzxGcWjWohG9P7CnpzSwfKmILNqLqjT6at5RW8UJJSrYx7xETAIoLfxdjhelvNX0vtv6/rYJGW2cgRvvCiZ1sd8heE+HR9vPZi/Xu1w7IwUNkdaexPcfzbxKhgpTgXRYeB0Vjyej4pu47DQjI+rbgi07OGEiF3QkFOCj83vJ/wnF81pj4jwDOYBFxR825J3DwBjqIXlaE8BCoeI+OIKAPAw0qeytYQnPXqo2xJ2MTU5y6v/PJtrrBT4pxoo75B9KoUigQLKZUsZbi3dzz7x1TryG03+0ij4zb76navO9wXOBOGVJrsd7Av403UchABQxew7HWkLsQHHwG5jYneVi4WPMryT0+8p2jwwm8CU4cFF3y3jGJXVedacdHA6t8r7ay3eIK2hkFQiTUZdZnRUL1Al8iiq6Fur3gOolNH3QNUffPtI2smyiCsXTjoK1j2mcslt6jFWk2pS559/T5mfDO14TnImLBD/lpVHbSZ5vGooTAb9C+K1UxFt5oXfc/iHydf6xOgU1sDpFhFCqg0GH5eQBeyZrEBt9my4vQPm5GOPblfhbpEIQ0X+gaoaYafF8Da+6W3JbQCSb5tmH2Gd7ulwaDGBQjgV+nusAmABU9QxXhhHB1i4MiTACD8emOjfXPKe2nMqkqVo01j6eZnX8dc="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6621,
+   "candidatesTokenCount": 403,
+   "totalTokenCount": 7365,
+   "cachedContentTokenCount": 4053,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6621
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4053
+    }
+   ],
+   "thoughtsTokenCount": 341,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Zw0Pa9q4Oq-pkdUP0NaL6Qc"
+ }
+}

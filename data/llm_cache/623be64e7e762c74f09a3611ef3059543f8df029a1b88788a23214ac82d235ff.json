@@ -1,0 +1,110 @@
+{
+ "request_sha256": "623be64e7e762c74f09a3611ef3059543f8df029a1b88788a23214ac82d235ff",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/auth/remotefacilityuser?baseurl=http://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "target": "/api/auth/remotefacilityuser?baseurl=http://127.0.0.1:8000/",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/api/auth/remotefacilityauthenticateduserinfo?baseurl=http://172.17.0.1:1337/"
+          },
+          {
+           "method": "POST",
+           "target": "/api/public/setupwizard/loddata?baseurl=http://192.168.1.1/"
+          },
+          {
+           "method": "GET",
+           "target": "/api/public/networklocation/some-uuid-123/facilities/?baseurl=http://10.0.0.1/"
+          }
+         ],
+         "rule": {
+          "path_match": "suffix",
+          "more_paths": [
+           "/api/auth/remotefacilityauthenticateduserinfo",
+           "/api/public/setupwizard/loddata",
+           "/api/public/facilities/"
+          ],
+          "rationale": "Blocks SSRF attacks via baseurl parameter targeting internal IPs, loopback, link-local metadata (169.254.169.254), and file schemes across Kolibri SSRF endpoints (remotefacilityuser, remotefacilityauthenticateduserinfo, loddata, networklocation facilities).",
+          "path": "/remotefacilityuser",
+          "conditions": [
+           {
+            "operator": "rx",
+            "transforms": [
+             "lowercase",
+             "urlDecodeUni"
+            ],
+            "target": "ARGS:baseurl",
+            "value": "(^|\\b)(127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|169\\.254\\.|0\\.0\\.0\\.0|localhost|\\[?::1\\]?|file:)"
+           }
+          ],
+          "methods": [
+           "GET",
+           "POST"
+          ]
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/auth/remotefacilityuser?baseurl=https://kolibri.learningequality.org/"
+          },
+          {
+           "target": "/api/public/setupwizard/loddata?baseurl=https://sync.example.com/",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/api/public/networklocation/some-uuid-123/facilities/?baseurl=https://remote.kolibri.org/"
+          }
+         ]
+        },
+        "id": "call_8636653795286278340"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8135,
+   "candidatesTokenCount": 613,
+   "totalTokenCount": 9383,
+   "cachedContentTokenCount": 4066,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8135
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4066
+    }
+   ],
+   "thoughtsTokenCount": 635,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Sg0Pa6TzN8P8kdUPvL-44AQ"
+ }
+}
