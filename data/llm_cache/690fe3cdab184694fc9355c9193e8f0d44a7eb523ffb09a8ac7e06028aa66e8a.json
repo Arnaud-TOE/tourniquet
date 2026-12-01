@@ -1,0 +1,91 @@
+{
+ "request_sha256": "690fe3cdab184694fc9355c9193e8f0d44a7eb523ffb09a8ac7e06028aa66e8a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/admin",
+           "method": "POST",
+           "body": "{\"query\": \"mutation { restore(input: { location: \\\"s3://my-bucket/backup\\\" }) { code } }\"}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/admin",
+           "body": "{\"query\": \"mutation { backup(input: { destination: \\\"s3://my-bucket\\\" }) { code } }\"}",
+           "method": "POST"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/admin",
+           "body": "{\"query\": \"{ state { ns } }\"}",
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/admin",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"query\": \"mutation { restoreTenant(input: { location: \\\"file:///etc/passwd\\\" }) { code message } }\"}"
+          },
+          {
+           "method": "POST",
+           "body": "{\"query\": \"mutation { restoreTenant(input: { location: \\\"s3://my-bucket/backup\\\" }) { code } }\"}",
+           "content_type": "application/json",
+           "target": "/admin"
+          }
+         ],
+         "rule": {
+          "path_match": "suffix",
+          "rationale": "Block unauthenticated restoreTenant admin mutations which suffer from CVE-2026-34976 due to missing authorization middleware.",
+          "methods": [
+           "POST"
+          ],
+          "conditions": [
+           {
+            "target": "ARGS:json.query",
+            "operator": "contains",
+            "value": "restoreTenant"
+           }
+          ],
+          "path": "/admin"
+         }
+        },
+        "id": "call_1375364459713567483"
+       },
+       "thoughtSignature": "ErwLCrkLAVjVB3t09zzKRL6bakf7WYoqmkgykvpFCnR2zLdWWbXHMu0Ij/QqHw+pQJLrRWPXh8jrR82L3hOpdofKczK27RwCaHAShSan09L89gFSMw3XJOGLFdorl17/5nmOFYQDZvY7LXy0GX2nk5X3QORSSlxsFDF5jNLQyiO4KZhP2AGVh+9ejMEJjkwntFRdWhwfDt6i4Xm8XR/aBUWCyakLWBxYgs5Jip2TrD2yMTCLOYdLnjwdDVuRO56NYFvc1dBJNbh8qE9EOXJM4y9DKi1WvGABxTYsX6FXcT1KOt2jogvrZ3JbIQ7xsz2CPkN24swl7ns1V6AIKs9dx4WyFGoHn/GnOiBEhnOmEwqnKWyKlLO5kKBm9AiSMd68h9lEn93FFSi0Id0JrG3+fggUgcl9jro52pyP74hu5EgHVZZf29cwVRfzNlgfFUvVBhrujvTNWsdjWJpYBpNgSIIdXAZUTW/v7527wqE6/Qjp5eFjXjtjDgQDv43CtVbsXYmqB3Gh1nJd4XzskBA6PqNUzEC+3eUjLHNJ3nkjBNii0ituu1FQwpC9hWGR8Xqi+ver2E7eWahgDk2AhfZ/D/3mf4ryLYRLXtlvOZv3V4MU+aFQ2F+jhVZp4yDsyidNPns7FkdeiI3i4CpoGvM+Iin70c+3gGcAIx0Gg0rabPjCi9kxuAuKPZplBTdAm8nwW2iKEQk97ncbO7Fakf37V6fJrln10MQ88xN21HCo1fGkyobUJkhoB9/NNd4jgnMJe1Way7x24wfHmMjtGa4cg5PLCdZ5r0AePQlW82O0OFtBsf8XMYHYo2BAMRsWXv0pEUPK09+qK54TlHJOf8PEdPcCsJ0kkr9XRWyZ+Ne4Gz6tNuoCYcPvp9d+KvmDk4W5767eI4iE/kSxQrVkkWWjzg+pU8EE25qJWoaZxCLD1G06Wj6mfpnlPgRRaiC+Pp5SPpBbGrZaj/M8apqeBxFtVco9auQBzEQYg6QVSrlfCBRD+aMLWTQ+PmD8Y8Aw4w9d5jguzDXFRSOLHFwHpTzBD4Gcgvf70g0jKHJYk6LAEh02h7Wuf/Dy/8PwUqp0jNLq/dYOdFv8S5xeX9D9uqmdUSVKikyg4rIcgn/4H4O6TOv3QaGXLZG6lH6FuFuq2cYDjQKegIZzxycaVpH1SPwHnDZyVVp8oePSFTl9dm2bW35D0ws/dHdvwgi1huzr2i2OlSO0mmmVDyGq5FrmkZQyqmshUGstmN/xID54WvqN+J8G99vaKt90y4UeK7LWKWvwz4p9erSvhfOVvzXPiIJ/nL9XGxx+eUkoObp+JFW48cGMjnhlHYhass+Djz1tYRaj1s3Aksp37clFjDE+j3uJefBKkX8IAZ8icE6XXbuireDKxA8Fs5BEwIBZ9SIvLQBlvdUREDyC/OhEOIBaW1pR/sT8wCp/FhZP2YvC7TVyOVNN415qDjSzxa8GqteVA8Gdf1MfaTOlFrW7TwtNlQXPt72MD1at3dhzok0vi7JKIhbLb8OvLBgiXhjm8hPkk3ePSv9ZNXS3MgRp5ViR2WcWKBrxHofqfIsD6ve8oTUjhPPHtsRKGDBC6fcA8FP3Q1LxA6mrQ9UeQsOPIdXUkVbxIAkMmI797CdDtFUO7wMcfn+19wapO7N0WTCY7RO6Aj6q3M1+OWz2EhtnjjRH1iAuYmpxagQA7xa5T+izD7GqodVBi6feYUStkFeu2g9W6u6dSC06kuv16B4kZpvqpdpfJ6Kh8yVX5twbwQh5XaGuE6kC6jIpuBE523fhJJ4/KO5iwiQMmLnadTI1drEfEOEVMxzm997JOIB1s9J1IlhueC130HMYUbiBs+YmHgqCTYnVdD6PyA4kt2x3Lj+eMcVl/3kLzr/zbJnaPBBECKCRkOqcYxXdQZlLEzqaHsqRMsadwNZaEfEBybDSL3ZwPo5E6nK0odMwB6rSpmf2bi5gng=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 5774,
+   "candidatesTokenCount": 370,
+   "totalTokenCount": 6530,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 5774
+    }
+   ],
+   "thoughtsTokenCount": 386,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "zgsPa9bVAf7-vdIPq4aa4AU"
+ }
+}

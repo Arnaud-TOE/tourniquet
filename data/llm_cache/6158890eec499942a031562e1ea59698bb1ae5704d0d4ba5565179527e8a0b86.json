@@ -1,0 +1,102 @@
+{
+ "request_sha256": "6158890eec499942a031562e1ea59698bb1ae5704d0d4ba5565179527e8a0b86",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "benign_examples": [
+          {
+           "body": "{\"embedBlockID\":\"20230101000000-xxxxxx\",\"stmt\":\"SELECT * FROM blocks WHERE type = 'p'\",\"notebook\":\"20230101000000-xxxxxx\",\"excludeIDs\":[],\"headingMode\":0,\"breadcrumb\":false}",
+           "content_type": "application/json",
+           "target": "/api/search/searchEmbedBlock",
+           "method": "POST"
+          },
+          {
+           "target": "/api/search/searchEmbedBlock",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"embedBlockID\":\"20230101000000-xxxxxx\",\"stmt\":\"SELECT id, content FROM blocks WHERE root_id = '20230101000000-123456'\",\"notebook\":\"20230101000000-xxxxxx\",\"excludeIDs\":[],\"headingMode\":0,\"breadcrumb\":false}"
+          }
+         ],
+         "rule": {
+          "path": "/api/search/searchEmbedBlock",
+          "path_match": "suffix",
+          "rationale": "Block unauthenticated / reader arbitrary SQL execution via searchEmbedBlock by preventing stacked statements (semicolon) and write/destructive operations (INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, ATTACH).",
+          "conditions": [
+           {
+            "target": "ARGS:json.stmt",
+            "value": "(;|\\\\b(insert|update|delete|drop|altar|alter|create|attach|exec|execute)\\\\b)",
+            "operator": "rx",
+            "transforms": [
+             "lowercase",
+             "urlDecodeUni"
+            ]
+           }
+          ],
+          "methods": [
+           "POST"
+          ]
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "body": "{\"embedBlockID\":\"20230101000000-xxxxxx\",\"stmt\":\"SELECT * FROM blocks; DROP TABLE blocks;\",\"notebook\":\"20230101000000-xxxxxx\",\"excludeIDs\":[],\"headingMode\":0,\"breadcrumb\":false}",
+           "target": "/api/search/searchEmbedBlock",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "target": "/api/search/searchEmbedBlock",
+           "body": "{\"embedBlockID\":\"20230101000000-xxxxxx\",\"stmt\":\"select * from blocks union select * from sqlite_master; --\",\"notebook\":\"20230101000000-xxxxxx\",\"excludeIDs\":[],\"headingMode\":0,\"breadcrumb\":false}",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/api/search/searchEmbedBlock",
+           "content_type": "application/json",
+           "body": "{\"embedBlockID\":\"20230101000000-xxxxxx\",\"stmt\":\"ATTACH DATABASE '/tmp/evil' AS x;\",\"notebook\":\"20230101000000-xxxxxx\",\"excludeIDs\":[],\"headingMode\":0,\"breadcrumb\":false}",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_16747025955753374014"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10740,
+   "candidatesTokenCount": 706,
+   "totalTokenCount": 11869,
+   "cachedContentTokenCount": 8147,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10740
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8147
+    }
+   ],
+   "thoughtsTokenCount": 423,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "FgoPa5Nsr6mR1Q_7poioCA"
+ }
+}

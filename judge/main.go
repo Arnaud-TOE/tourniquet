@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
+	"time"
 )
 
 // Command is one JSON line read from stdin.
@@ -20,6 +21,7 @@ type Command struct {
 	Op       string        `json:"op"`
 	Profile  Profile       `json:"profile"`
 	Requests []HTTPRequest `json:"requests"`
+	MinMS    int           `json:"min_ms,omitempty"` // bench: minimum measured time per request
 }
 
 // Reply is one JSON line written to stdout.
@@ -29,6 +31,8 @@ type Reply struct {
 	Error    string            `json:"error,omitempty"`
 	Results  []Result          `json:"results,omitempty"`
 	Versions map[string]string `json:"versions,omitempty"`
+	MeanUS   []float64         `json:"mean_us,omitempty"` // bench: mean latency per request
+	Iters    []int             `json:"iters,omitempty"`
 }
 
 const maxRequestsPerCommand = 5000
@@ -72,6 +76,33 @@ func handle(pool *Pool, c Command) Reply {
 		r.Results = make([]Result, 0, len(c.Requests))
 		for _, req := range c.Requests {
 			r.Results = append(r.Results, Evaluate(w, req))
+		}
+		r.OK = true
+	case "bench":
+		// Per-request latency must not rely on one clock reading: on Windows the monotonic clock ticks at
+		// ~0.5 ms. Each request is evaluated repeatedly until at least min_ms has elapsed; we report the mean.
+		if len(c.Requests) > 500 {
+			r.Error = "bench: too many requests"
+			return r
+		}
+		w, err := pool.Get(c.Profile)
+		if err != nil {
+			r.Error = "compile: " + err.Error()
+			return r
+		}
+		minDur := time.Duration(max(c.MinMS, 5)) * time.Millisecond
+		for _, req := range c.Requests {
+			Evaluate(w, req) // warm-up
+			n, start := 0, time.Now()
+			for {
+				Evaluate(w, req)
+				n++
+				if el := time.Since(start); el >= minDur && n >= 10 {
+					r.MeanUS = append(r.MeanUS, float64(el.Nanoseconds())/float64(n)/1000.0)
+					r.Iters = append(r.Iters, n)
+					break
+				}
+			}
 		}
 		r.OK = true
 	default:

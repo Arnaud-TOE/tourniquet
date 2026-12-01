@@ -82,6 +82,18 @@ def _with_value(r: HttpRequest, value: str, tid: str, drop_custom_headers: bool)
     return HttpRequest(id=tid, method=r.method, uri=uri or "/", headers=headers, body=body)
 
 
+def _body_key(body: str) -> object:
+    try:
+        return ("json", json.loads(body))
+    except ValueError:
+        return ("raw", body)
+
+
+def _same(a: HttpRequest, b: HttpRequest) -> bool:
+    """Equal up to JSON re-serialisation (whitespace, key spacing)."""
+    return (a.method, a.uri, a.headers) == (b.method, b.uri, b.headers) and _body_key(a.body) == _body_key(b.body)
+
+
 def make_twins(cve: str, requests: list[HttpRequest]) -> TwinSet:
     """Twins for every input-carrying request of a probe (method and path preserved)."""
     twins: list[HttpRequest] = []
@@ -93,7 +105,7 @@ def make_twins(cve: str, requests: list[HttpRequest]) -> TwinSet:
             continue
         # v2: if the benign substitution leaves the request unchanged (nothing replaceable, e.g. the attacker value
         # is a JSON boolean or the body is "{}"), this request has no benign twin. v1 emitted copies of the attack.
-        if _with_value(r, BENIGN_VALUES[0][1], "probe-check", drop_custom_headers=True).digest() == r.digest():
+        if _same(_with_value(r, BENIGN_VALUES[0][1], "probe-check", drop_custom_headers=True), r):
             continue
         for cat, value in BENIGN_VALUES:
             t = _with_value(r, value, f"{cve}#twin{ri}.{cat}", drop_custom_headers=True)
@@ -108,9 +120,10 @@ def make_twins(cve: str, requests: list[HttpRequest]) -> TwinSet:
     # hidden probe, and is not duplicated.
     seen: set[str] = set()
     clean = []
+    attacks = [r for r in requests if r.has_input()]
     for t in twins:
         d = t.digest()
-        if d in attack_digests or d in seen:
+        if d in attack_digests or d in seen or any(_same(t, r) for r in attacks):
             continue
         if any(v in (t.uri + t.body + json.dumps(t.headers)).lower() for v in attacker_values):
             continue

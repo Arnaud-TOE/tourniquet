@@ -65,7 +65,7 @@ def test_v2_drops_twins_whose_only_attacker_value_is_a_boolean():
     from tourniquet.twins import make_twins
 
     h = {"Host": ["target.local"], "User-Agent": ["x"], "Accept": ["*/*"], "Content-Type": ["application/json"]}
-    probe = HttpRequest(id="p", method="POST", uri="/options/set", headers=h, body='{"rc": {"NoAuth": true}}')
+    probe = HttpRequest(id="p", method="POST", uri="/options/set", headers=h, body='{"rc":{"NoAuth":true}}')
     assert make_twins("CVE-X", [probe]).twins == []  # no benign substitution exists -> no twin, no fake evidence
 
 

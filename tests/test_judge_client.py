@@ -37,3 +37,12 @@ def test_compile_error_is_reported_not_raised():
     with Judge() as j:
         err = j.compile('SecRule ARGS "@nosuchop x" "id:1000002,deny"')
         assert err and "nosuchop" in err.lower()
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_bench_reports_positive_mean_latency_per_request():
+    reqs = [HttpRequest(id="a", uri="/search?q=hello", headers={"Host": ["t"]}),
+            HttpRequest(id="b", uri="/x?id=1%27%20or%201=1", headers={"Host": ["t"]})]
+    with Judge() as j:
+        lat = j.bench(reqs, Profile(crs=True, pl=1), min_ms=5)
+    assert len(lat) == 2 and all(x > 0 for x in lat)

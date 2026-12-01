@@ -123,9 +123,10 @@ pools.
   `pool` CVE-2026-22777 (outcomes seen: `ADVISORY_TOO_THIN`, then `PROBE_NOT_BLOCKED`; the probe itself was not
   inspected). That row is flagged as development-exposed and reported separately from the headline count.
   E1 (fixed heuristic, written before any run) was run once on `pool`: 0 `PROTECTED_SURGICAL` out of 12.
-- 2026-12-01 ~19:00 UTC — **twins v2** (bug found on `dev`, CVE-2026-54069 and CVE-2026-41176): v1 kept
+- 2026-12-01 ~17:55 UTC — **twins v2** (bug found on `dev`, CVE-2026-54069 and CVE-2026-41176): v1 kept
   attacker-chosen `Origin`/`Referer` values and emitted "twins" for requests with nothing to substitute, so some
-  twins were byte-identical to the attack. v2 (`tourniquet/twins.py`, 3 regression tests) gives `Origin`/`Referer`
+  twins were byte-identical (or equal up to JSON whitespace) to the attack. v2 (`tourniquet/twins.py`,
+  3 regression tests) gives `Origin`/`Referer`
   same-site values, skips requests whose substitution changes nothing, and removes duplicates. Regenerated for
   all pools before any evaluation-pool agent run (except the disclosed smoke row): `pool` 26 → 24 rows with twins
   (369 → 282 requests), `pool-b` 31 → 30 (414 → 368). v1 files remain in git history (commit e6a0ff9). Rows left
@@ -135,4 +136,12 @@ pools.
 - 2026-12-01 — agent prompt v2, from `dev` failures only: avoid regex paths (not normalisation-tolerant; a `dev`
   rule failed M8), allow up to 3 extra routes (`more_paths`), prefer deny-lists of what the fix rejects, and a
   generic reminder that legitimate values include apostrophes, accents, e-mails, file names and English sentences.
+- 2026-12-01 18:05 UTC — G5 latency now uses the judge's `bench` op (each request repeated until ≥20 ms elapsed,
+  mean per request): single clock readings are meaningless on Windows (~0.5 ms tick).
+- 2026-12-01 18:05 UTC — **agent frozen**: `tourniquet agent-hash` =
+  `1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74` (system prompt, tool schemas, limits,
+  memorization prompt, model `gemini-3.5-flash-lite`, thinking `high`). `dev` with this agent: 5/10
+  `PROTECTED_SURGICAL`, 1 lockdown, 2 `NOT_WAF_PATCHABLE`, 1 `PROBE_NOT_BLOCKED`, 1 `BENIGN_HIT`; memorization
+  control: 0/10 routes recalled. Every evaluation-pool run records this hash; a run with another hash is not
+  reported as the headline.
 

@@ -33,8 +33,12 @@
       [m ? `${s.crs_pl1_blocked}/${m}` : "—", "probes blocked by stock CRS PL1"],
       [m ? `${s.crs_pl2_blocked}/${m}` : "—", "probes blocked by stock CRS PL2"],
       [`${s.logic}/${n}`, "logic-flaw class (no attack signature)"],
-      [`${(s.outcomes["PROTECTED_SURGICAL"] || 0)}`, "PROTECTED · surgical"],
     ];
+    const bc = s.by_condition || {};
+    const cond = (k, label) => bc[k] ? [`${bc[k].surgical_probe_withheld}/${bc[k].headline_rows}`, label] : null;
+    [cond("E3", "E3 surgical · probe withheld (headline)"), cond("E1", "E1 surgical · no-model heuristic"),
+     cond("E2", "E2 surgical · advisory only")].forEach((x) => { if (x) items.push(x); });
+    if (!bc.E3) items.push([`${(s.outcomes["PROTECTED_SURGICAL"] || 0)}`, "PROTECTED · surgical"]);
     $("#kpis").innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   }
 

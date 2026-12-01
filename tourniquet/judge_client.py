@@ -127,3 +127,11 @@ class Judge:
         if not reply.get("ok"):
             raise JudgeError(str(reply.get("error")))
         return [JudgeResult(**r) for r in reply.get("results") or []]
+
+    def bench(self, requests: list[HttpRequest], profile: Profile, min_ms: int = 20) -> list[float]:
+        """Mean latency (µs) per request, each request repeated until min_ms elapsed (clock-resolution safe)."""
+        reply = self._call({"op": "bench", "profile": profile.as_dict(), "min_ms": min_ms,
+                            "requests": [r.model_dump() for r in requests]})
+        if not reply.get("ok"):
+            raise JudgeError(str(reply.get("error")))
+        return [float(x) for x in reply.get("mean_us") or []]

@@ -64,10 +64,9 @@ def _pct(xs: list[float], q: float) -> float:
     return round(xs[k], 1)
 
 
-def _latency(j: Judge, reqs: list[HttpRequest], profile: Profile, repeat: int = 5) -> dict[str, float]:
-    lat: list[float] = []
-    for _ in range(repeat):
-        lat += [r.latency_us for r in j.evaluate(reqs, profile)]
+def _latency(j: Judge, reqs: list[HttpRequest], profile: Profile, min_ms: int = 20) -> dict[str, float]:
+    """Distribution over requests of each request's mean latency (µs), measured by the judge's bench op."""
+    lat = j.bench(reqs, profile, min_ms=min_ms)
     return {"p50": _pct(lat, 0.5), "p95": _pct(lat, 0.95), "p99": _pct(lat, 0.99),
             "mean": round(statistics.fmean(lat), 1) if lat else 0.0, "n": float(len(lat))}
 
