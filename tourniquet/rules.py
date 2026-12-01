@@ -171,6 +171,11 @@ def warnings(ir: RuleIR) -> list[str]:
         if cased and not insensitive and re.search(r"[A-Za-z]", c.value):
             out.append(f"condition {i + 1}: matching is case-sensitive; add t:lowercase (and lowercase the value) "
                        f"or (?i) if the application accepts any case")
+    for i, c in enumerate(ir.conditions):
+        if c.target == "REQUEST_BODY" and c.operator == "rx" and re.search(r'"(?:\\s\*)?\s*:|\[\\s\\S\]', c.value):
+            out.append(f"condition {i + 1}: JSON bodies are inspected field by field (each value and each name), not "
+                       f"as raw text, so a pattern spanning several JSON fields never matches; use one "
+                       f"ARGS:json.<field> condition per field instead")
     if ir.scope is not None and ir.scope.path.match == "regex":
         out.append("regex paths are not tolerant to '//', '/./' or case tricks; prefer suffix or route")
     return out

@@ -98,7 +98,9 @@ code registers fewer — method overrides and framework fallbacks make method-re
 metacharacters, template delimiters, SQL comment or quoting syntax, a forged header); use an allow-list \
 (rx + negate=true) only when the fixed code enforces a strict format. If you cannot confirm the parameter name \
 or where it is read, target ARGS (every parameter). To require that a header, cookie or parameter be missing, use \
-operator "absent" (a negated regex never fires on a missing field). Values are URL-decoded once before matching; \
+operator "absent" (a negated regex never fires on a missing field). JSON bodies are inspected field by field: \
+target ARGS:json.<field> (nested: json.a.b), one condition per field, never a raw-body regex spanning fields. \
+Values are URL-decoded once before matching; \
 add t:urlDecodeUni for double encoding and t:lowercase for case-insensitive deny-lists. Legitimate values are \
 diverse: names with apostrophes, accented text, e-mail addresses, file names, numbers and plain English sentences \
 (which can contain words such as "select" or "from"); your conditions must let them through. Do not deny a lone \
