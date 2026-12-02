@@ -253,11 +253,11 @@ def _path_condition(p: PathScope) -> tuple[str, str]:
     return "@rx", path_regex(p)
 
 
-def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block") -> str:
+def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block", salt: str = "") -> str:
     """Compile a RULE IR into one SecLang chained rule. Raises ValueError for an ABSTAIN."""
     if ir.decision != "RULE" or ir.scope is None:
         raise ValueError("cannot compile an abstention")
-    rid = rule_id(cve)
+    rid = rule_id(cve, salt)
     action = "deny,status:403" if mode == "block" else "pass"
     msg = f"tourniquet virtual patch for {cve}"
     methods = "|".join(sorted(set(ir.scope.methods)))
@@ -267,11 +267,13 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
     op, val = ("@unconditionalMatch", "") if site_wide else _path_condition(ir.scope.path)
     prelude: list[str] = []
     if site_wide and any(c.target == "REQUEST_BODY" for c in ir.conditions):
-        prelude.append(f'SecAction "id:{rule_id(cve, "body")},phase:1,pass,nolog,ctl:forceRequestBodyVariable=On"')
+        body_id = rule_id(cve, salt + "body")
+        prelude.append(f'SecAction "id:{body_id},phase:1,pass,nolog,ctl:forceRequestBodyVariable=On"')
     elif any(c.target == "REQUEST_BODY" for c in ir.conditions):
         # Coraza fills REQUEST_BODY only for form bodies. The patch carries its own phase-1 switch (scoped to the
         # route) so raw text/XML bodies are visible too, and also inspects parsed body fields (JSON) and their names.
-        prelude.append(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "id:{rule_id(cve, "body")},phase:1,pass,nolog,'
+        body_id = rule_id(cve, salt + "body")
+        prelude.append(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "id:{body_id},phase:1,pass,nolog,'
                        f't:none,t:urlDecodeUni,ctl:forceRequestBodyVariable=On"')
     links = [] if site_wide else [(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "t:none,t:urlDecodeUni',
                                     bool(ir.conditions))]
@@ -290,6 +292,15 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
     for text, more in links:
         lines.append("  " + text + (',chain"' if more else '"'))
     return "\n".join(lines)
+
+
+def compile_patch(rules: list[RuleIR], cve: str, mode: Literal["block", "count"] = "block") -> str:
+    """Several independent rules (OR): a request is blocked if any rule matches. Each gets its own ids."""
+    if not rules:
+        raise ValueError("empty patch")
+    if len(rules) == 1:
+        return compile_rule(rules[0], cve, mode)
+    return "\n".join(compile_rule(ir, cve, mode, salt=f"r{i}") for i, ir in enumerate(rules))
 
 
 def rule_sha256(seclang: str) -> str:

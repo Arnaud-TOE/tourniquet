@@ -13,7 +13,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import agent, agent_v3, heuristic, memo
+from . import agent, agent_v3, agent_v4, heuristic, memo
+from .classes import is_auth_class, template_info
 from .evaluator import Candidate
 from .judge_client import Judge
 from .ledger import build
@@ -24,7 +25,7 @@ from .sources.repo import snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-CONDITIONS = ("E1", "E2", "E3", "E4", "E5")
+CONDITIONS = ("E1", "E2", "E3", "E4", "E5", "E6")
 DEFAULT_MODEL = {"E5": agent_v3.DEFAULT_MODEL}
 HEADLINE = "E3"
 
@@ -33,11 +34,20 @@ def _now() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def agent_rows(pool: str) -> list[dict[str, Any]]:
+def agent_rows(pool: str, condition: str = "E3") -> list[dict[str, Any]]:
+    """Rows that reach the agent. From E6 on, bare-request probes of the authentication class (template metadata,
+    classes.py) also reach it: an auth gate can block a request whose only 'input' is missing credentials."""
     led = build(DATA, pool)
-    return [r for r in led["rows"] if r["outcome"] not in
-            ("ABSTAIN:UNSUPPORTED_TEMPLATE", "ABSTAIN:RESPONSE_ONLY", "ABSTAIN:COVERED_BY_CRS_PL1",
-             "PENDING:BASELINE")]
+    out = []
+    for r in led["rows"]:
+        if r["unsupported"] or (r["baseline"] or {}).get("pl1") is True or (r["baseline"] or {}).get("pl1") is None:
+            continue
+        if r["kind"] == "NO_INPUT":
+            tpl = DATA / pool / "templates" / Path(r["template_path"]).name
+            if condition != "E6" or not is_auth_class(*template_info(tpl)):
+                continue
+        out.append(r)
+    return out
 
 
 def _probe_text(pool: str, row: dict[str, Any]) -> str:
@@ -61,10 +71,12 @@ def _propose(pool: str, row: dict[str, Any], condition: str, client: Gemini | No
             p.seclang_sha256 = rule_sha256(p.seclang)
         return p
     assert client is not None
-    if condition == "E5":
+    if condition in ("E5", "E6"):
         if not (DATA / "inputs" / cve / "repo_index.json").exists():
             fixm = json.loads((DATA / "inputs" / cve / "fix_meta.json").read_text(encoding="utf-8"))
             snapshot(cve, fixm.get("urls", []))
+        if condition == "E6":
+            return agent_v4.propose(cve, client, judge, condition)
         return agent_v3.propose(cve, client, judge, condition)
     probe_text = _probe_text(pool, row) if condition == "E4" else ""
     return agent.propose(cve, condition, client, judge, probe_text)
@@ -75,7 +87,7 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
     if condition not in CONDITIONS:
         raise ValueError(f"unknown condition {condition}")
     model = model or DEFAULT_MODEL.get(condition, "gemini-3.5-flash-lite")
-    rows = agent_rows(pool)  # selection reads only manifest/baseline metadata, never probe content
+    rows = agent_rows(pool, condition)  # selection reads manifest/baseline and template info, never requests
     if condition != "E4":
         withhold_probes()
     if cves:
@@ -89,6 +101,8 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
         cfg = "E1-heuristic"
     elif condition == "E5":
         cfg = agent_v3.config_sha256(model, client.thinking_level)
+    elif condition == "E6":
+        cfg = agent_v4.config_sha256(model, client.thinking_level)
     else:
         cfg = agent.config_sha256(model, client.thinking_level)
     summaries = []
@@ -108,7 +122,8 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
                 p = _propose(pool, row, condition, client, judge)
                 cand = Candidate(pool=pool, cve=cve, condition=condition, decision=p.decision,
                                  abstain_reason=p.abstain_reason, ir=p.ir, seclang=p.seclang,
-                                 seclang_sha256=p.seclang_sha256, explanation=p.explanation)
+                                 seclang_sha256=p.seclang_sha256, explanation=p.explanation,
+                                 twins_version=3 if condition == "E6" else 2)
                 cand_path.write_text(cand.model_dump_json(indent=2), encoding="utf-8")
                 frozen_at = _now()
                 with (runs / "freeze.log").open("a", encoding="utf-8") as f:
@@ -126,8 +141,8 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
                 gates = json.loads((cdir / f"{condition}.gates.json").read_text(encoding="utf-8"))
                 lk = leaks.get(cve, {})
                 leak_key = {"E2": "advisory_only", "E3": "advisory_plus_fix"}.get(condition)
-                leak_key = "advisory_plus_fix" if condition == "E5" else leak_key
-                withheld = condition in ("E1", "E2", "E3", "E5") and not (
+                leak_key = "advisory_plus_fix" if condition in ("E5", "E6") else leak_key
+                withheld = condition in ("E1", "E2", "E3", "E5", "E6") and not (
                     leak_key and (lk.get(leak_key) or {}).get("leaked")) and not (
                     (gates.get("transcript_leak") or {}).get("leaked"))
                 s = {

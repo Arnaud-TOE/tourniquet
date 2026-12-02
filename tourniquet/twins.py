@@ -94,28 +94,58 @@ def _same(a: HttpRequest, b: HttpRequest) -> bool:
     return (a.method, a.uri, a.headers) == (b.method, b.uri, b.headers) and _body_key(a.body) == _body_key(b.body)
 
 
-def make_twins(cve: str, requests: list[HttpRequest]) -> TwinSet:
-    """Twins for every input-carrying request of a probe (method and path preserved)."""
+AUTH_HEADERS = {"Cookie": ["session=3f9c2a71d4e8b6050c1d"], "Authorization": ["Bearer 9b8f7e6d5c4b3a291807"]}
+
+
+def _authenticated(t: HttpRequest, tid: str) -> HttpRequest:
+    a = t.model_copy(deep=True)
+    a.id = tid
+    a.headers.update({k: list(v) for k, v in AUTH_HEADERS.items()})
+    return a
+
+
+def make_twins(cve: str, requests: list[HttpRequest], version: int = 2, auth_class: bool = False) -> TwinSet:
+    """Twins for every input-carrying request of a probe (method and path preserved).
+
+    version 3 (agent v4 and later): every benign value also gets an authenticated variant (legitimate users of
+    an endpoint that must require a session are authenticated); for rows whose template is in the
+    authentication class (``classes.is_auth_class``), bare probe requests also get authenticated twins.
+    """
     twins: list[HttpRequest] = []
     cats: dict[str, str] = {}
     attacker_values = {v.lower() for v in probe_values(requests)[0]}
     attack_digests = {r.digest() for r in requests if r.has_input()}
     for ri, r in enumerate(requests):
         if not r.has_input():
+            if version >= 3 and auth_class:
+                bare = _with_value(r, "", f"{cve}#twin{ri}.bare", drop_custom_headers=True)
+                for k, extra in (("bare+auth", ""), ("page+auth", "page=2"), ("query+auth", "q=report")):
+                    t = _authenticated(bare, f"{cve}#twin{ri}.{k}")
+                    if extra and t.method in ("GET", "HEAD"):
+                        t.uri = t.uri + ("&" if "?" in t.uri else "?") + extra
+                    elif extra:
+                        continue
+                    twins.append(t)
+                    cats[t.id] = k
             continue
         # v2: if the benign substitution leaves the request unchanged (nothing replaceable, e.g. the attacker value
         # is a JSON boolean or the body is "{}"), this request has no benign twin. v1 emitted copies of the attack.
-        if _same(_with_value(r, BENIGN_VALUES[0][1], "probe-check", drop_custom_headers=True), r):
+        unchanged = _same(_with_value(r, BENIGN_VALUES[0][1], "probe-check", drop_custom_headers=True), r)
+        if unchanged and not (version >= 3 and auth_class):
             continue
         for cat, value in BENIGN_VALUES:
             t = _with_value(r, value, f"{cve}#twin{ri}.{cat}", drop_custom_headers=True)
-            twins.append(t)
-            cats[t.id] = cat
-        auth = _with_value(r, "42", f"{cve}#twin{ri}.authenticated", drop_custom_headers=True)
-        auth.headers["Cookie"] = ["session=3f9c2a71d4e8b6050c1d"]
-        auth.headers["Authorization"] = ["Bearer 9b8f7e6d5c4b3a291807"]
-        twins.append(auth)
-        cats[auth.id] = "authenticated"
+            if not unchanged:
+                twins.append(t)
+                cats[t.id] = cat
+            if version >= 3:
+                a = _authenticated(t, f"{cve}#twin{ri}.{cat}+auth")
+                twins.append(a)
+                cats[a.id] = f"{cat}+auth"
+        if version < 3:
+            auth = _authenticated(_with_value(r, "42", "x", drop_custom_headers=True), f"{cve}#twin{ri}.authenticated")
+            twins.append(auth)
+            cats[auth.id] = "authenticated"
     # Safety nets: a twin never equals an input-carrying probe request, never contains an attacker value from the
     # hidden probe, and is not duplicated.
     seen: set[str] = set()

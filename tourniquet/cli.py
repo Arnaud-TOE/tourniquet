@@ -107,15 +107,18 @@ def cmd_leak_log(a: argparse.Namespace) -> None:
 
 
 def cmd_make_twins(a: argparse.Namespace) -> None:
+    from .classes import is_auth_class, template_info
     from .twins import make_twins
 
     m = _manifest(a.pool)
-    out = DATA / a.pool / "twins"
+    version = getattr(a, "version", 2)
+    out = DATA / a.pool / ("twins" if version < 3 else f"twins_v{version}")
     out.mkdir(parents=True, exist_ok=True)
     index: dict[str, dict[str, Any]] = {}
     for e in m.entries:
-        probe = load_probe(DATA / a.pool / "templates" / Path(e.template_path).name)
-        ts = make_twins(e.cve, probe.requests)
+        tpl = DATA / a.pool / "templates" / Path(e.template_path).name
+        probe = load_probe(tpl)
+        ts = make_twins(e.cve, probe.requests, version=version, auth_class=is_auth_class(*template_info(tpl)))
         (out / f"{e.cve}.json").write_text(ts.model_dump_json(indent=2), encoding="utf-8")
         index[e.cve] = {"twins": len(ts.twins), "sha256": ts.sha256}
     (out / "index.json").write_text(json.dumps({"manifest_sha256": m.manifest_sha256, "twins": index},
@@ -222,6 +225,7 @@ def main(argv: list[str] | None = None) -> None:
 
     tw = sub.add_parser("make-twins", help="generate and freeze deterministic benign twins")
     tw.add_argument("--pool", default="pool")
+    tw.add_argument("--version", type=int, default=2, choices=[2, 3], help="3: authenticated variants (agent v4)")
     tw.set_defaults(func=cmd_make_twins)
 
     bl = sub.add_parser("build-ledger", help="assemble site/data/ledger.json from committed artifacts")

@@ -1,0 +1,404 @@
+"""Agent v4 (condition E6): spec-first virtual patching with a class playbook, run as a 2-member ensemble.
+
+Written after the failed continuation gate, from failures on development data only (dev, pools A, B and C):
+- the v2/v3 prompt declared access-control flaws "not WAF-patchable" although standard virtual patches exist
+  (trust-header spoofing, empty/default credentials, auth gates, installer lockdown, unsigned webhooks);
+- the agent could not put headers in its own test requests, so header-borne attacks were untestable;
+- rules blocked one instance (internal IPs) instead of the capability (any absolute URL);
+- variance: different runs protect different CVEs.
+
+v4 asks for a security spec before any rule, lets a patch hold up to 3 independent rules (OR), self-tests with the
+8 pre-registered mutations applied to the agent's *own* attack examples and with a benign corpus disjoint from the
+twins, and is run twice (without and with the repository tools); the union of the submitted rules is the patch.
+Nothing here ever sees the probe or its twins.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import sys
+import urllib.parse
+from typing import Any
+
+from pydantic import ValidationError
+
+from .agent import _RULE, Proposal, _errors, _rule_ir, build_context
+from .judge_client import Judge, Profile
+from .llm import Gemini, function_call, usage
+from .models import HttpRequest
+from .mutations import mutate
+from .nuclei import DEFAULT_HEADERS
+from .rules import RuleIR, compile_patch, explain, lint, rule_sha256, warnings
+from .sources.repo import Repo
+from .twins import BENIGN_VALUES, GENERIC_BENIGN
+
+VERSION = "v4"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+MAX_TESTS = 4
+MAX_REPO_CALLS = 12
+MAX_TURNS = 22
+MAX_RULES = 3
+
+# Self-test benign corpus. Deliberately disjoint from the twins' values (twins.BENIGN_VALUES) so that G4 stays an
+# independent check; same spirit: names with apostrophes, accents, sentences with SQL words, files, e-mails.
+HARD_BENIGN = ["D'Angelo", "naïve résumé", "Select a delivery slot from the menu below", "Q3-2026_budget.xlsx",
+               "zoe.martin@example.org", "1001", "summer-sale", "Café & Thé"]
+assert not {v.lower() for v in HARD_BENIGN} & {v.lower() for _, v in BENIGN_VALUES}
+
+_CLASSES = ["sql_injection", "command_injection", "template_or_expression_injection", "xss", "path_traversal",
+            "ssrf", "open_redirect", "file_upload", "trust_header_spoofing", "empty_null_or_default_credentials",
+            "missing_authentication", "exposed_installer_debug_or_maintenance", "unsigned_webhook",
+            "cross_origin_or_csrf", "graphql_access_control", "other"]
+_RULE_V4: dict[str, Any] = copy.deepcopy(_RULE)
+_p = _RULE_V4["properties"]
+_p["path_match"]["enum"] = ["route", "suffix", "exact", "prefix", "regex", "any"]
+_p["path_match"]["description"] = ("'route': the route's segments anywhere in the path, sub-paths included; "
+                                   "'suffix': the path ends with the route; 'any': every path, only with a positive "
+                                   "condition on a specific non-standard request header; avoid 'regex'.")
+_c = _p["conditions"]["items"]["properties"]
+_c["operator"]["enum"] = _c["operator"]["enum"] + ["present", "absent"]
+_c["operator"]["description"] = ("'present'/'absent' test whether a named field (REQUEST_HEADERS:Name, "
+                                 "REQUEST_COOKIES:name, ARGS:name) exists; they need no value.")
+_SPEC = {
+    "type": "OBJECT",
+    "properties": {
+        "vuln_class": {"type": "STRING", "enum": _CLASSES},
+        "capability": {"type": "STRING", "description": "What the attacker can do that the fix takes away."},
+        "invariant": {"type": "STRING", "description": "The security property the fixed code enforces."},
+        "attacker_inputs": {"type": "STRING", "description": "Exact route(s), method(s), parameter/header/cookie "
+                                                             "names and where the code reads them."},
+        "legitimate_traffic": {"type": "STRING", "description": "What normal users send to this endpoint and must "
+                                                                "keep working (are they authenticated?)."},
+    },
+    "required": ["vuln_class", "capability", "invariant", "attacker_inputs", "legitimate_traffic"],
+}
+_PATCH = {"type": "ARRAY", "items": _RULE_V4, "description": f"1-{MAX_RULES} independent rules; a request is blocked "
+          "if ANY rule matches (use several rules for several routes, headers or attack families)."}
+_EX = {
+    "type": "OBJECT",
+    "properties": {
+        "method": {"type": "STRING", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]},
+        "target": {"type": "STRING", "description": "Path plus optional query string, e.g. /api/x?id=1"},
+        "headers": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
+            "name": {"type": "STRING"}, "value": {"type": "STRING"}}, "required": ["name", "value"]},
+            "description": "Extra request headers (X-Forwarded-For, Origin, Cookie, Authorization, ...)."},
+        "content_type": {"type": "STRING"},
+        "body": {"type": "STRING"},
+    },
+    "required": ["method", "target"],
+}
+CORE_TOOLS: list[dict[str, Any]] = [
+    {"name": "test_patch",
+     "description": "Compile a draft patch in Coraza and report, per rule and for the whole patch: compile errors, "
+                    "lint problems, SecLang warnings, plain-English explanation; whether each of YOUR attack examples "
+                    "is blocked and which encoding/case/pollution/GET->POST/path mutations of it slip through; whether "
+                    "your benign examples pass, also with tricky legitimate values substituted; whether generic benign "
+                    f"traffic passes. At most {MAX_TESTS} calls.",
+     "parameters": {"type": "OBJECT", "properties": {
+         "spec": _SPEC, "rules": _PATCH,
+         "attack_examples": {"type": "ARRAY", "items": _EX, "description": "1-6 requests shaped like the malicious "
+                             "use described by the advisory and fix (they never leave the sandbox)."},
+         "benign_examples": {"type": "ARRAY", "items": _EX, "description": "1-6 legitimate requests to the same "
+                             "routes (authenticated if legitimate users are)."}},
+         "required": ["spec", "rules", "attack_examples", "benign_examples"]}},
+    {"name": "submit_patch", "description": "Submit the final patch. It is frozen (hashed) before independent testing.",
+     "parameters": {"type": "OBJECT", "properties": {"spec": _SPEC, "rules": _PATCH}, "required": ["spec", "rules"]}},
+    {"name": "abstain", "description": "Decline to write a patch.",
+     "parameters": {"type": "OBJECT", "properties": {
+         "reason": {"type": "STRING", "enum": ["ADVISORY_TOO_THIN", "NOT_WAF_PATCHABLE"]},
+         "rationale": {"type": "STRING"}}, "required": ["reason", "rationale"]}},
+]
+REPO_TOOLS: list[dict[str, Any]] = [
+    {"name": "list_files", "description": "List source files of the vendor repository at the fixed commit whose path "
+                                          "contains a substring (tests and docs were removed).",
+     "parameters": {"type": "OBJECT", "properties": {"contains": {"type": "STRING"}}, "required": ["contains"]}},
+    {"name": "grep", "description": "Case-insensitive regex search over the repository snapshot; up to 30 "
+                                    "'path:line: text' hits. Use it to find route registrations and input reads.",
+     "parameters": {"type": "OBJECT", "properties": {
+         "pattern": {"type": "STRING"}, "path_contains": {"type": "STRING"}}, "required": ["pattern"]}},
+    {"name": "read_file", "description": "Read up to 120 lines of one file of the snapshot.",
+     "parameters": {"type": "OBJECT", "properties": {
+         "path": {"type": "STRING"}, "start_line": {"type": "INTEGER"}, "n_lines": {"type": "INTEGER"}},
+         "required": ["path"]}},
+]
+
+SYSTEM = f"""You write virtual patches: narrow WAF rules (Coraza / ModSecurity semantics) that stop one published \
+web vulnerability at the HTTP edge until the vendor fix is deployed. You see the public advisory and the vendor's \
+fix diff{{repo}}. You never see an exploit, and nobody will tell you how the patch is judged.
+
+Work spec-first. Before writing rules, state the security spec: the vulnerable capability, the invariant the fix \
+enforces, the exact attacker-controlled inputs (routes, methods, parameter/header/cookie names and where the code \
+reads them) and the legitimate traffic that must keep working. Then derive 1-{MAX_RULES} rules from that spec.
+
+Virtual-patching playbook (use what the advisory and fix point to):
+- Injection (SQL, command, template, expression, XSS): on the exact input (ARGS:name, ARGS:json.field), deny the \
+syntax the fix escapes or rejects. Block the capability (any template delimiter, any shell metacharacter, SQL \
+comment/quote-break syntax), not one payload. Never deny a lone apostrophe or quote.
+- Path traversal / arbitrary file read or write: deny ".." and absolute paths or drive letters in the file input \
+(add t:urlDecodeUni).
+- SSRF / open redirect: if the input should be a relative path or a fixed host, deny ANY absolute URL \
+(e.g. ^[a-z][a-z0-9+.-]*: or ^//) - denying only internal IPs misses attacker-controlled external hosts.
+- Trust-header spoofing (X-Forwarded-For, X-Real-IP, X-Original-URI, X-Original-URL, X-Rewrite-URL, \
+X-Forwarded-Host, X-Middleware-Subrequest, Client-IP, ...): block the header, or its loopback/private values; use \
+path_match="any" when it works on every URL.
+- Empty, null or default credentials: block an empty / "null" / "undefined" token header or parameter \
+(e.g. @rx ^(?:null|undefined)?$ on the named field), or the documented default password, key or token.
+- Missing authentication on a route that must require a session (the fix adds an authentication check): an auth \
+gate - block the route when the session cookie is absent AND REQUEST_HEADERS:Authorization is absent (operator \
+"absent"; find the cookie or header names in the code when you can). Legitimate users of such routes are \
+authenticated.
+- Installer, setup, debug, test or maintenance routes that must not be reachable in production: block the route.
+- Webhooks or callbacks that must be signed: block requests whose signature header is absent.
+- Cross-origin / CSRF: on the sensitive route, block an Origin that is null, a browser extension or not same-site.
+- GraphQL: deny introspection (__schema, __type) or the specific field/operation the fix restricts.
+Scope: path_match="route" with the shortest distinctive literal segments (covers API versions and mount \
+prefixes); avoid regex paths; list GET, POST, PUT, PATCH and DELETE (method overrides bypass method-restricted \
+patches). Prefer ARGS / ARGS:<name> over QUERY_STRING. JSON bodies are inspected field by field: \
+ARGS:json.<field>, never one raw-body regex spanning fields. Values are URL-decoded once before matching; add \
+t:urlDecodeUni for double encoding and t:lowercase for case-insensitive deny-lists. Legitimate values are diverse \
+(apostrophes, accents, e-mails, file names, numbers, sentences with words like "select" or "from").
+
+Test with test_patch (max {MAX_TESTS}): give attack examples covering the attack families (with the headers they \
+need) and benign examples (authenticated when legitimate users are). Fix every reported bypass, mutation slip or \
+benign hit, then submit_patch.
+Abstain NOT_WAF_PATCHABLE only when the malicious request is indistinguishable from a legitimate one even in \
+principle (e.g. a valid id the attacker may legitimately request, race conditions, a cryptographic signature the \
+WAF cannot verify, a flaw visible only in responses). Abstain ADVISORY_TOO_THIN only when neither the advisory, \
+the fix{{repo_short}} identifies the route or the input. A wrong patch is worse than an honest abstention, but most \
+published web vulnerabilities can be virtually patched."""
+
+
+def system(use_repo: bool) -> str:
+    if use_repo:
+        return SYSTEM.replace("{repo}", ", and you can read the vendor repository at the fixed commit (list_files, "
+                                        f"grep, read_file; at most {MAX_REPO_CALLS} calls; tests and docs removed): "
+                                        "verify routes, methods and input names in the code").replace(
+                                            "{repo_short}", " nor the code")
+    return SYSTEM.replace("{repo}", "").replace("{repo_short}", "")
+
+
+def config_sha256(model: str, thinking_level: str | None) -> str:
+    from . import agent, memo
+
+    blob = json.dumps({"version": VERSION, "system": [system(False), system(True)], "tools": CORE_TOOLS + REPO_TOOLS,
+                       "limits": [MAX_TESTS, MAX_REPO_CALLS, MAX_TURNS, MAX_RULES], "hard_benign": HARD_BENIGN,
+                       "max_advisory_chars": agent.MAX_ADVISORY_CHARS, "max_diff_chars": agent.MAX_DIFF_CHARS,
+                       "memo_system": memo.SYSTEM, "memo_tool": memo.TOOL, "model": model,
+                       "thinking_level": thinking_level, "ensemble": ["no_repo", "repo"]},
+                      sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+# --------------------------------------------------------------------------------------------- self-test
+def _example(e: dict[str, Any], i: int, kind: str) -> HttpRequest:
+    target = str(e.get("target") or "/")[:2000]
+    if not target.startswith("/"):
+        target = "/" + target.split("://", 1)[-1].split("/", 1)[-1] if "://" in target else "/" + target
+    headers = {k: list(v) for k, v in DEFAULT_HEADERS.items()}
+    for h in (e.get("headers") or [])[:8]:
+        name = str(h.get("name") or "").strip()
+        if name and "\n" not in name and "\r" not in name:
+            headers[name] = [str(h.get("value") or "")[:500].replace("\r", "").replace("\n", "")]
+    body = str(e.get("body") or "")[:4000]
+    if body:
+        headers.setdefault("Content-Type", [str(e.get("content_type") or "application/x-www-form-urlencoded")])
+    return HttpRequest(id=f"{kind}#{i}", method=str(e.get("method") or "GET"), uri=target, headers=headers, body=body)
+
+
+def _with_values(r: HttpRequest, value: str) -> HttpRequest | None:
+    """The same request with every query/form/JSON value replaced by ``value`` (None when nothing to replace)."""
+    parts = urllib.parse.urlsplit(r.uri)
+    q = urllib.parse.parse_qsl(parts.query, keep_blank_values=True)
+    body = r.body
+    if body.strip().startswith(("{", "[")):
+        try:
+            def repl(x: object) -> object:
+                if isinstance(x, dict):
+                    return {k: repl(v) for k, v in x.items()}
+                if isinstance(x, list):
+                    return [repl(v) for v in x]
+                return value if isinstance(x, str) else x
+            body = json.dumps(repl(json.loads(body)))
+        except ValueError:
+            pass
+    elif "=" in body:
+        body = urllib.parse.urlencode([(k, value) for k, _ in urllib.parse.parse_qsl(body, True)])
+    if not q and body == r.body:
+        return None
+    uri = parts.path + ("?" + urllib.parse.urlencode([(k, value) for k, _ in q]) if q else "")
+    return r.model_copy(update={"id": f"{r.id}~{value[:8]}", "uri": uri, "body": body})
+
+
+def _rules(args: dict[str, Any]) -> list[RuleIR]:
+    rules = args.get("rules") or []
+    if isinstance(rules, dict):
+        rules = [rules]
+    return [_rule_ir(x) for x in rules[:MAX_RULES]]
+
+
+def run_patch_test(args: dict[str, Any], cve: str, judge: Judge) -> dict[str, Any]:
+    try:
+        irs = _rules(args)
+    except ValidationError as e:
+        return {"valid": False, "errors": _errors(e)}
+    if not irs:
+        return {"valid": False, "errors": ["rules: at least one rule is required"]}
+    out: dict[str, Any] = {"valid": True, "rules": [
+        {"explanation": explain(ir), "lint": lint(ir), "warnings": warnings(ir)} for ir in irs]}
+    seclang = compile_patch(irs, cve)
+    err = judge.compile(seclang)
+    if err:
+        out["compile_error"] = err[:600]
+        return out
+    prof = Profile(crs=False, rules=seclang)
+    attacks = [_example(e, i, "attack") for i, e in enumerate((args.get("attack_examples") or [])[:6])]
+    benign = [_example(e, i, "benign") for i, e in enumerate((args.get("benign_examples") or [])[:6])]
+    if attacks:
+        res = judge.evaluate(attacks, prof)
+        out["attack_examples_blocked"] = [r.interrupted for r in res]
+        slips: dict[str, list[str]] = {}
+        for a, r in zip(attacks, res, strict=True):
+            if not r.interrupted:
+                continue
+            muts = mutate(a)
+            if muts:
+                mres = judge.evaluate(list(muts.values()), prof)
+                bad = [n for n, x in zip(muts, mres, strict=True) if not x.interrupted]
+                if bad:
+                    slips[a.id] = bad
+        out["mutations_that_slip_through"] = slips or "none"
+    if benign:
+        out["benign_examples_blocked"] = [r.interrupted for r in judge.evaluate(benign, prof)]
+        tricky = [v for b in benign for v in [_with_values(b, x) for x in HARD_BENIGN] if v is not None]
+        if tricky:
+            hits = [t.id for t, x in zip(tricky, judge.evaluate(tricky, prof), strict=True) if x.interrupted]
+            out["tricky_legitimate_values_blocked"] = hits or "none"
+    gres = judge.evaluate(GENERIC_BENIGN, prof)
+    out["generic_benign_blocked"] = [r.id for r, x in zip(GENERIC_BENIGN, gres, strict=True) if x.interrupted] or "none"
+    return out
+
+
+# --------------------------------------------------------------------------------------------- one member
+def _repo_call(repo: Repo, name: str, args: dict[str, Any]) -> str:
+    if name == "list_files":
+        return repo.list_files(str(args.get("contains") or ""))
+    if name == "grep":
+        return repo.grep(str(args.get("pattern") or ""), str(args.get("path_contains") or ""))
+    return repo.read_file(str(args.get("path") or ""), int(args.get("start_line") or 1), int(args.get("n_lines") or 80))
+
+
+def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tuple[Proposal, list[RuleIR]]:
+    context, sizes = build_context(cve, "E3")
+    repo = Repo(cve)
+    has_repo = use_repo and repo.available()
+    if use_repo:
+        context += ("\n\n=== Repository ===\n" + (f"Snapshot at the fix commit: {len(repo.files)} source files."
+                                                   if has_repo else "No repository snapshot is available."))
+    sizes["repo_files"] = len(repo.files) if has_repo else 0
+    p = Proposal(cve=cve, condition="E6", decision="ABSTAIN", model=client.model, context_chars=sizes)
+    contents: list[dict[str, Any]] = [{"role": "user", "parts": [{"text": context}]}]
+    tools = CORE_TOOLS + (REPO_TOOLS if has_repo else [])
+    sysmsg = system(has_repo)
+    repo_calls = 0
+    for turn in range(MAX_TURNS):
+        allowed = ["submit_patch", "abstain"] + (["test_patch"] if p.tests_used < MAX_TESTS else [])
+        if has_repo and repo_calls < MAX_REPO_CALLS:
+            allowed += ["list_files", "grep", "read_file"]
+        resp = client.generate(sysmsg, contents, tools, allowed)
+        p.turns = turn + 1
+        u = usage(resp)
+        if u["served_model"] and u["served_model"] not in p.served_models:
+            p.served_models.append(u["served_model"])
+        for k in ("prompt_tokens", "output_tokens", "thinking_tokens"):
+            p.tokens[k] = p.tokens.get(k, 0) + int(u[k] or 0)
+        content, call = function_call(resp)
+        contents.append(content)
+        print(f"  {cve} [{'repo' if use_repo else 'no-repo'}] turn {p.turns}: {(call or {}).get('name', '-')}",
+              file=sys.stderr, flush=True)
+        if call is None:
+            result: dict[str, Any] = {"error": "You must call one of the tools."}
+            p.transcript.append({"turn": p.turns, "call": None, "result": result})
+            contents.append({"role": "user", "parts": [{"text": result["error"]}]})
+            continue
+        name, args = call.get("name", ""), call.get("args") or {}
+        if name in ("list_files", "grep", "read_file") and has_repo and repo_calls < MAX_REPO_CALLS:
+            repo_calls += 1
+            result = {"output": _repo_call(repo, name, args), "repo_calls_left": MAX_REPO_CALLS - repo_calls}
+        elif name == "test_patch" and p.tests_used < MAX_TESTS:
+            p.tests_used += 1
+            result = run_patch_test(args, cve, judge)
+            result["tests_left"] = MAX_TESTS - p.tests_used
+        elif name == "abstain":
+            p.decision, p.abstain_reason = "ABSTAIN", args.get("reason") or "ADVISORY_TOO_THIN"
+            ir = RuleIR(decision="ABSTAIN", abstain_reason=p.abstain_reason,  # type: ignore[arg-type]
+                        rationale=(args.get("rationale") or "")[:1200])
+            p.ir, p.explanation = ir.model_dump(), explain(ir)
+            p.transcript.append({"turn": p.turns, "call": {"name": name, "args": args}, "result": "final"})
+            return p, []
+        elif name == "submit_patch":
+            problems: list[str] = []
+            irs: list[RuleIR] = []
+            try:
+                irs = _rules(args)
+                problems = [f"rule {i + 1}: {x}" for i, ir in enumerate(irs) for x in lint(ir)]
+                if not irs:
+                    problems = ["at least one rule is required"]
+            except ValidationError as e:
+                problems = _errors(e)
+            if not problems:
+                err = judge.compile(compile_patch(irs, cve))
+                problems = [f"compile error: {err[:600]}"] if err else []
+            if not problems:
+                p.decision = "RULE"
+                p.transcript.append({"turn": p.turns, "call": {"name": name, "args": args}, "result": "final"})
+                return p, irs
+            result = {"accepted": False, "problems": problems}
+        else:
+            result = {"error": f"tool {name} is not available now"}
+        p.transcript.append({"turn": p.turns, "call": {"name": name, "args": args}, "result": result})
+        part: dict[str, Any] = {"functionResponse": {"name": name, "response": result}}
+        if call.get("id"):
+            part["functionResponse"]["id"] = call["id"]
+        contents.append({"role": "user", "parts": [part]})
+    p.decision, p.abstain_reason = "ABSTAIN", "NO_DECISION"
+    return p, []
+
+
+# --------------------------------------------------------------------------------------------- ensemble
+def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Proposal:
+    """Two members (advisory + diff; + repository). The patch is the union of their rules (deduplicated)."""
+    members = [propose_member(cve, client, judge, use_repo=False), propose_member(cve, client, judge, use_repo=True)]
+    rules: list[RuleIR] = []
+    seen: set[str] = set()
+    for _, irs in members:
+        for ir in irs:
+            key = ir.model_dump_json(exclude={"rationale"})
+            if key not in seen:
+                seen.add(key)
+                rules.append(ir)
+    first = members[0][0]
+    p = Proposal(cve=cve, condition=condition, decision="ABSTAIN", model=client.model,
+                 context_chars={"members": len(members), **first.context_chars})
+    for m, _ in members:
+        p.turns += m.turns
+        p.tests_used += m.tests_used
+        p.served_models = sorted(set(p.served_models) | set(m.served_models))
+        for k, v in m.tokens.items():
+            p.tokens[k] = p.tokens.get(k, 0) + v
+    p.transcript = [{"member": "no_repo", "transcript": members[0][0].transcript},
+                    {"member": "repo", "transcript": members[1][0].transcript}]
+    if rules:
+        p.decision = "RULE"
+        p.ir = {"decision": "RULE", "rules": [r.model_dump() for r in rules]}
+        p.seclang = compile_patch(rules, cve)
+        p.seclang_sha256 = rule_sha256(p.seclang)
+        p.explanation = " OR ".join(explain(r).rstrip(".") for r in rules) + "."
+    else:
+        reasons = [m.abstain_reason for m, _ in members]
+        p.abstain_reason = "NOT_WAF_PATCHABLE" if "NOT_WAF_PATCHABLE" in reasons else (reasons[0] or "NO_DECISION")
+        ir = RuleIR(decision="ABSTAIN", abstain_reason=(p.abstain_reason if p.abstain_reason in  # type: ignore[arg-type]
+                    ("ADVISORY_TOO_THIN", "NOT_WAF_PATCHABLE") else "ADVISORY_TOO_THIN"))
+        p.ir, p.explanation = ir.model_dump(), explain(ir)
+    return p
