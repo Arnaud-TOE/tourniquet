@@ -6,6 +6,7 @@
 
   const OUTCOME = {
     "PROTECTED_SURGICAL": ["ok", "PROTECTED · surgical", "Blocks the hidden probe and its mutations; passes every same-endpoint benign twin."],
+    "PROTECTED_AUTH_GATE": ["ok", "PROTECTED · auth gate", "Blocks the probe and its mutations; every authenticated request passes; anonymous access to this endpoint is blocked by design (authentication-class CVE)."],
     "PROTECTED_LOCKDOWN": ["warn", "LOCKDOWN · count mode", "Only an endpoint lockdown blocks the probe; it also hits legitimate traffic. Not counted as success."],
     "ABSTAIN:RESPONSE_ONLY": ["abstain", "abstain · no attacker input", "The probe is a bare request detected by its response: nothing to filter."],
     "ABSTAIN:UNSUPPORTED_TEMPLATE": ["abstain", "abstain · template not replayable", "The probe depends on values from earlier responses; we do not guess them."],
@@ -30,21 +31,23 @@
   // pool C and the live pool are held out for the agent v2 vs v3 comparison.
   const POOLS = [["pool", "data/ledger.json", "pool A (frozen, kill test)"],
                  ["pool-b", "data/ledger-pool-b.json", "pool B (frozen, kill test)"],
-                 ["pool-c", "data/ledger-pool-c.json", "pool C (frozen, held out)"],
+                 ["pool-c", "data/ledger-pool-c.json", "pool C (frozen, held out for v2 / v3)"],
+                 ["pool-d", "data/ledger-pool-d.json", "pool D (frozen, held out for v4)"],
                  ["live", "data/ledger-live.json", "live (templates added from Dec 1)"]];
-  const KILL = ["pool", "pool-b"], HELD = ["pool-c", "live"];
+  const KILL = ["pool", "pool-b"], HELD = ["pool-c", "live"], HELD4 = ["pool-d", "live"];
 
   function surgical(leds, names, cond) {
     const have = leds.filter((l) => names.includes(l.pool) && (l.summary.by_condition || {})[cond]
                                     && !l.summary.by_condition[cond].development_only);
     if (!have.length) return null;
-    const s = have.reduce((a, l) => a + l.summary.by_condition[cond].surgical_probe_withheld, 0);
+    const s = have.reduce((a, l) => a + l.summary.by_condition[cond].surgical_probe_withheld
+                                      + (l.summary.by_condition[cond].auth_gate_probe_withheld || 0), 0);
     const d = have.reduce((a, l) => a + l.summary.by_condition[cond].headline_rows, 0);
     return `${s}/${d}`;
   }
 
   function kpis(leds) {
-    const all = leds.filter((l) => KILL.concat(HELD).includes(l.pool));
+    const all = leds.filter((l) => KILL.concat(HELD, HELD4).includes(l.pool));
     const sum = (f) => all.reduce((a, l) => a + (f(l.summary) || 0), 0);
     const n = sum((s) => s.pool_size), m = sum((s) => s.baseline_measured);
     const items = [
@@ -53,15 +56,24 @@
       [m ? `${sum((s) => s.agent_stage || 0) || "—"}` : "—", "CRS gaps that reach the agent"],
     ];
     const add = (v, l) => { if (v) items.push([v, l]); };
+    add(surgical(leds, HELD4, "E6"), "agent v4 · protected (surgical + auth gate) · pool D + live");
+    add(surgical(leds, HELD4, "E3"), "agent v2 on the same rows · pool D + live");
     add(surgical(leds, KILL, "E3"), "kill test · agent v2 (E3) · pools A+B");
     add(surgical(leds, HELD, "E3"), "held out · agent v2 (E3) · pool C + live");
     add(surgical(leds, HELD, "E5"), "held out · agent v3 + code reading (E5) · pool C + live");
-    add(surgical(leds, KILL.concat(HELD), "E1"), "no-model heuristic (E1)");
+    add(surgical(leds, KILL.concat(HELD, ["pool-d"]), "E1"), "no-model heuristic (E1)");
     $("#kpis").innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   }
 
   const leakTag = (c) => c && c.probe_withheld === false
     ? ' <span class="tag dim" title="probe values appear in what the agent saw: not counted">leak · not counted</span>' : "";
+
+  function cell(r, cond, devOnly) {
+    const c = r.conditions[cond];
+    if (!c) return '<span class="na">—</span>';
+    if (devOnly[cond]) return '<span class="na" title="development run, not a result">dev only</span>';
+    return pill(c.outcome) + leakTag(c);
+  }
 
   function rows(led) {
     const devOnly = led.summary.development_conditions || {};
@@ -81,12 +93,13 @@
         <td>${yn(r.baseline.pl2, true)}</td>
         <td>${r.twins || '<span class="na">0</span>'}</td>
         <td>${pill((r.conditions.E3 || {}).outcome || r.outcome)}${leakTag(r.conditions.E3)}</td>
-        <td>${r.conditions.E5 && !devOnly.E5 ? pill(r.conditions.E5.outcome) + leakTag(r.conditions.E5) : r.conditions.E5 ? '<span class="na" title="development run, not a result">dev only</span>' : (r.conditions.E3 ? '<span class="na">—</span>' : pill(r.outcome))}</td>
+        <td>${cell(r, "E5", devOnly)}</td>
+        <td>${cell(r, "E6", devOnly)}</td>
       </tr>`).join("");
     $("#rows").querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => detail(led, tr.dataset.cve)));
   }
 
-  const COND = { E1: "E1 · no-model heuristic", E2: "E2 · advisory only", E3: "E3 · advisory + fix · agent v2", E4: "E4 · probe visible (ablation)", E5: "E5 · advisory + fix + code reading · agent v3" };
+  const COND = { E1: "E1 · no-model heuristic", E2: "E2 · advisory only", E3: "E3 · advisory + fix · agent v2", E4: "E4 · probe visible (ablation)", E5: "E5 · advisory + fix + code reading · agent v3", E6: "E6 · spec-first playbook + ensemble · agent v4" };
 
   function condition(k, v) {
     const g = v.gates || {};
@@ -150,5 +163,5 @@
       $("#q").addEventListener("input", show);
       $("#only-agent").addEventListener("change", show);
     })
-    .catch((e) => { $("#rows").innerHTML = `<tr><td colspan="8">Could not load the ledgers: ${esc(e)}</td></tr>`; });
+    .catch((e) => { $("#rows").innerHTML = `<tr><td colspan="9">Could not load the ledgers: ${esc(e)}</td></tr>`; });
 })();

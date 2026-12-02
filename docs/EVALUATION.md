@@ -203,4 +203,32 @@ pools.
   only, never counted as probe-withheld) on the 15 held-out rows: **4/15 `PROTECTED_SURGICAL`** versus 3/15 for the
   same agent with the probe withheld (all rows, leaks included). 6/15 abstain `NOT_WAF_PATCHABLE` even with the probe
   in view; 2 probe missed, 1 mutation bypass, 1 benign hit, 1 too thin. Seeing the attack is not the main limit.
+- 2026-12-02 ~14:00 UTC — **owner's decision: agent development resumes** after the failed gate. The gate result
+  stands as recorded; nothing below re-scores pools A, B or C. Diagnosis over all 113 agent runs (development
+  data): the most frequent failure was `NOT_WAF_PATCHABLE` (35 runs, 19 CVEs), mostly access-control flaws that
+  standard virtual patches handle (trust-header spoofing, empty/default credentials, missing authentication,
+  reachable installers, unsigned webhooks, GraphQL introspection) — the v2/v3 prompt itself declared them
+  unpatchable; the agent could not put headers in its own test requests; and anonymous twins scored correct auth
+  gates as false positives. Cross-checked with ChatGPT (diagnosis right; auth-gate outcome defensible only if the
+  authentication requirement is defined independently of the agent; add a spec-first step) and Grok (diagnosis
+  right, abstention self-inflicted by the prompt); Gemini errored.
+- 2026-12-02 ~14:10 UTC — **pool D frozen** (templates first added 2026-09-01 → 2026-11-01, 76 CVEs, disjoint from
+  every other pool and from the 90 design CVEs) and prepared without inspection, **before any v4 code**.
+- 2026-12-02 ~15:00 UTC — **E6 = agent v4** (`tourniquet/agent_v4.py`), pre-registered additions, all applying
+  to E6 only:
+  - *Authentication class* (`tourniquet/classes.py`): decided from the frozen template's name and specific tags
+    (`auth-bypass`, `missing-auth`, `broken-access-control`, …; nuclei's generic `unauth` tag excluded), never from
+    the agent. Bare-request probes of this class now reach the agent (an auth gate can block them).
+  - *Twins v3* (`data/<pool>/twins_v3/`, v2 files untouched): every benign value also gets an authenticated
+    variant; bare requests of the auth class get authenticated twins.
+  - *New outcome `PROTECTED_AUTH_GATE`* (auth class only): probe and applicable mutations blocked, **every
+    authenticated twin passes**, anonymous requests blocked by design. Reported separately from
+    `PROTECTED_SURGICAL`; whether a forged cookie/token walks past the gate is measured and published (a WAF
+    cannot validate credentials: auth gates stop unauthenticated mass exploitation, not a targeted attacker).
+  - Agent: security spec before rules, per-class playbook, headers in its own test requests, the 8 mutations run
+    on its own attack examples, a self-test benign corpus disjoint from the twins, up to 3 rules per patch (OR),
+    2-member ensemble (advisory + diff; + repository) whose submitted rules are united.
+  - **Pre-registered evaluation**: E6 frozen (hash recorded here before the run) then run once on **pool D** and
+    **live**; headline = `PROTECTED_SURGICAL` + `PROTECTED_AUTH_GATE` over probe-withheld rows, each reported
+    separately with Wilson intervals; development uses dev, A, B, C only.
 

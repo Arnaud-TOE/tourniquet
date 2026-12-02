@@ -18,7 +18,8 @@ DATA = ROOT / "data"
 
 KILL = ["pool", "pool-b"]
 HELD = ["pool-c", "live"]
-LABEL = {"pool": "A", "pool-b": "B", "pool-c": "C", "live": "live", "dev": "dev"}
+HELD_V4 = ["pool-d", "live"]  # agent v4 (E6) held-out set, frozen before any v4 code
+LABEL = {"pool": "A", "pool-b": "B", "pool-c": "C", "pool-d": "D", "live": "live", "dev": "dev"}
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> str:
@@ -49,17 +50,19 @@ def _clean(pool: str, row: dict[str, Any], cond: str) -> bool:
 
 def condition_table(pools: list[str], conds: list[str]) -> list[str]:
     rows = _rows(pools)
-    lines = ["| Condition | rows | **surgical** | 95% CI | probe blocked (G2) | mutation bypass | benign hit | "
-             "lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | "
+             "mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | "
+             "missed probe |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for cond in conds:
         cs = [r["conditions"][cond] for p, r in rows if _clean(p, r, cond)]
         if not cs:
             continue
         o = Counter(c["outcome"] for c in cs)
         g2 = sum(1 for c in cs if c["gates"]["probe_blocked"].split("/")[0] not in ("0", ""))
-        s = o["PROTECTED_SURGICAL"]
-        lines.append(f"| {cond} | {len(cs)} | **{s}** | {wilson(s, len(cs))} | {g2} | {o['ABSTAIN:MUTATION_FAIL']} | "
+        s, ag = o["PROTECTED_SURGICAL"], o["PROTECTED_AUTH_GATE"]
+        lines.append(f"| {cond} | {len(cs)} | **{s}** | **{ag}** | {wilson(s + ag, len(cs))} | {g2} | "
+                     f"{o['ABSTAIN:MUTATION_FAIL']} | "
                      f"{o['ABSTAIN:BENIGN_HIT']} | {o['PROTECTED_LOCKDOWN']} | {o['ABSTAIN:NO_BENIGN_EVIDENCE']} | "
                      f"{o['ABSTAIN:NOT_WAF_PATCHABLE']} | {o['ABSTAIN:ADVISORY_TOO_THIN']} | "
                      f"{o['ABSTAIN:PROBE_NOT_BLOCKED']} |")
@@ -68,17 +71,34 @@ def condition_table(pools: list[str], conds: list[str]) -> list[str]:
 
 def paired(pools: list[str], a: str, b: str) -> list[str]:
     both = [(p, r) for p, r in _rows(pools) if _clean(p, r, a) and _clean(p, r, b)]
-    win = [r["cve"] for _, r in both if r["conditions"][b]["outcome"] == "PROTECTED_SURGICAL"
-           and r["conditions"][a]["outcome"] != "PROTECTED_SURGICAL"]
-    loss = [r["cve"] for _, r in both if r["conditions"][a]["outcome"] == "PROTECTED_SURGICAL"
-            and r["conditions"][b]["outcome"] != "PROTECTED_SURGICAL"]
+    ok = ("PROTECTED_SURGICAL", "PROTECTED_AUTH_GATE")
+
+    def good(r: dict[str, Any], cond: str) -> bool:
+        return r["conditions"][cond]["outcome"] in ok
+
+    win = [r["cve"] for _, r in both if good(r, b) and not good(r, a)]
+    loss = [r["cve"] for _, r in both if good(r, a) and not good(r, b)]
     tie = len(both) - len(win) - len(loss)
     # exact two-sided sign (McNemar) test on discordant pairs
     n, k = len(win) + len(loss), min(len(win), len(loss))
     pval = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
-    return [f"Paired on the same {len(both)} rows: {b} surgical where {a} is not: **{len(win)}** "
+    return [f"Paired on the same {len(both)} rows: {b} protects where {a} does not: **{len(win)}** "
             f"({', '.join(win) or '—'}); the reverse: **{len(loss)}** ({', '.join(loss) or '—'}); unchanged: {tie}. "
             f"Exact sign test on discordant pairs: p = {pval:.2f}."]
+
+
+def forged(pools: list[str], cond: str = "E6") -> list[str]:
+    gates = []
+    for p, r in _rows(pools):
+        c = r["conditions"].get(cond)
+        if c and c["outcome"] == "PROTECTED_AUTH_GATE" and _clean(p, r, cond):
+            gates.append(c["gates"].get("forged_credentials_still_blocked"))
+    if not gates:
+        return []
+    held = sum(1 for g in gates if g)
+    return [f"Auth gates and forged credentials: {held} of {len(gates)} gates still block the probe when a fake "
+            f"session cookie and bearer token are added. A WAF cannot validate credentials: auth gates stop "
+            f"unauthenticated mass exploitation, not a targeted attacker who forges a cookie."]
 
 
 def ablation(pools: list[str], cond: str = "E4", ref: str = "E3") -> list[str]:
@@ -106,13 +126,14 @@ def surgical_rules(pools: list[str], conds: list[str]) -> list[str]:
     for p, r in _rows(pools):
         for cond in conds:
             c = r["conditions"].get(cond)
-            if not c or c["outcome"] != "PROTECTED_SURGICAL" or not _clean(p, r, cond):
+            if not c or c["outcome"] not in ("PROTECTED_SURGICAL", "PROTECTED_AUTH_GATE") or not _clean(p, r, cond):
                 continue
             g = c["gates"]
             muts = g.get("mutations") or {}
             lat = (g.get("latency_us") or {}).get("rule_only") or {}
             tb = g["twins_blocked"].split("/")
-            out.append(f"| {LABEL[p]} | {r['cve']} | {cond} | {c['explanation'].replace('|', '/')} | "
+            tag = "" if c["outcome"] == "PROTECTED_SURGICAL" else " **(auth gate)**"
+            out.append(f"| {LABEL[p]} | {r['cve']} | {cond}{tag} | {c['explanation'].replace('|', '/')} | "
                        f"{int(tb[1]) - int(tb[0])}/{tb[1]} | {sum(muts.values())}/{len(muts)} | "
                        f"{lat.get('p50', '—')} / {lat.get('p95', '—')} |")
     return out
@@ -151,7 +172,14 @@ def render() -> str:
            "[`EVALUATION.md`](EVALUATION.md). *Surgical* = the frozen rule blocks the hidden probe and all applicable",
            "mutations in Coraza, and blocks none of the frozen benign twins of the same endpoint.", "",
            "## Stock WAF baseline", "", *baseline(KILL + HELD), "",
-           "## Held-out A/B — pool C + live (headline)", "",
+           "## Agent v4 — held-out pool D + live (headline)", "",
+           "Agent v4 (E6: spec-first playbook, header-aware self-tests, 2-member ensemble), frozen before it touched",
+           "pool D, which was frozen before any v4 code. *Auth gate* = the patch blocks the probe and its mutations,",
+           "every authenticated twin passes and anonymous requests are blocked by design; only allowed when the",
+           "template's own metadata classes the CVE as missing/broken authentication (`tourniquet/classes.py`).", "",
+           *condition_table(HELD_V4, ["E1", "E3", "E6"]), "", *paired(HELD_V4, "E3", "E6"), "",
+           *forged(HELD_V4), "",
+           "## Earlier held-out A/B — pool C + live (agents v2 / v3)", "",
            "Agent v2 (E3: advisory + fix diff) versus agent v3 (E5: + read-only vendor code at the fix commit). Both",
            "frozen before these rows were touched; same model (`gemini-3.5-flash-lite`), same compiler.", "",
            *condition_table(HELD, ["E1", "E3", "E5"]), "", *paired(HELD, "E3", "E5"), "",
@@ -160,8 +188,8 @@ def render() -> str:
            *condition_table(KILL, ["E1", "E3"]), "",
            "The kill test failed (0 surgical). Pools A and B were then analysed and used to develop agent v3; v3 runs",
            "on them are development data and are not reported here.", "",
-           "## Every surgical rule", "", *surgical_rules(KILL + HELD, ["E3", "E5"]), "",
-           "## Controls", "", *controls(HELD, ["E3", "E5"]), ""]
+           "## Every protecting patch", "", *surgical_rules(KILL + HELD + ["pool-d"], ["E3", "E5", "E6"]), "",
+           "## Controls", "", *controls(HELD + ["pool-d"], ["E3", "E5", "E6"]), ""]
     return "\n".join(out)
 
 

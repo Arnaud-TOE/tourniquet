@@ -94,7 +94,7 @@ def build(data_dir: Path, pool: str = "pool") -> dict[str, Any]:
     for r in rows:
         for cond, c in (r.get("conditions") or {}).items():
             bc = by_condition.setdefault(cond, {"rows": 0, "headline_rows": 0, "outcomes": {},
-                                                "surgical_probe_withheld": 0})
+                                                "surgical_probe_withheld": 0, "auth_gate_probe_withheld": 0})
             bc["rows"] += 1
             bc["outcomes"][c["outcome"]] = bc["outcomes"].get(c["outcome"], 0) + 1
             bc["development_only"] = cond in exposed_conditions
@@ -103,6 +103,8 @@ def build(data_dir: Path, pool: str = "pool") -> dict[str, Any]:
                 bc["headline_rows"] += 1
                 if c["outcome"] == "PROTECTED_SURGICAL":
                     bc["surgical_probe_withheld"] += 1
+                if c["outcome"] == "PROTECTED_AUTH_GATE":
+                    bc["auth_gate_probe_withheld"] += 1
     summary: dict[str, Any] = {
         "pool_size": len(rows),
         "eligible": manifest.get("eligible_count"),

@@ -9,18 +9,33 @@ mutations in Coraza, and blocks none of the frozen benign twins of the same endp
 - 120 frozen CVE probes (nuclei templates first added 2026-11-01 → 2026-12-02); stock OWASP CRS v4 blocks **46** at PL1 (30–47%) and **61** at PL2.
 - 39 carry attacker input, are replayable and are missed by CRS PL1: they reach the agent.
 
-## Held-out A/B — pool C + live (headline)
+## Agent v4 — held-out pool D + live (headline)
+
+Agent v4 (E6: spec-first playbook, header-aware self-tests, 2-member ensemble), frozen before it touched
+pool D, which was frozen before any v4 code. *Auth gate* = the patch blocks the probe and its mutations,
+every authenticated twin passes and anonymous requests are blocked by design; only allowed when the
+template's own metadata classes the CVE as missing/broken authentication (`tourniquet/classes.py`).
+
+| Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 17 | **0** | **0** | 0–18% | 0 | 0 | 0 | 0 | 0 | 0 | 16 | 1 |
+| E3 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+
+Paired on the same 0 rows: E6 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 0. Exact sign test on discordant pairs: p = 1.00.
+
+
+## Earlier held-out A/B — pool C + live (agents v2 / v3)
 
 Agent v2 (E3: advisory + fix diff) versus agent v3 (E5: + read-only vendor code at the fix commit). Both
 frozen before these rows were touched; same model (`gemini-3.5-flash-lite`), same compiler.
 
-| Condition | rows | **surgical** | 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| E1 | 15 | **0** | 0–20% | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 1 |
-| E3 | 13 | **2** | 4–42% | 3 | 0 | 0 | 1 | 0 | 4 | 3 | 3 |
-| E5 | 13 | **2** | 4–42% | 5 | 1 | 1 | 1 | 0 | 3 | 1 | 4 |
+| Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 15 | **0** | **0** | 0–20% | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 1 |
+| E3 | 13 | **2** | **0** | 4–42% | 3 | 0 | 0 | 1 | 0 | 4 | 3 | 3 |
+| E5 | 13 | **2** | **0** | 4–42% | 5 | 1 | 1 | 1 | 0 | 3 | 1 | 4 |
 
-Paired on the same 13 rows: E5 surgical where E3 is not: **2** (CVE-2026-41327, CVE-2026-39938); the reverse: **2** (CVE-2026-133469, CVE-2026-53998); unchanged: 9. Exact sign test on discordant pairs: p = 1.00.
+Paired on the same 13 rows: E5 protects where E3 does not: **2** (CVE-2026-41327, CVE-2026-39938); the reverse: **2** (CVE-2026-133469, CVE-2026-53998); unchanged: 9. Exact sign test on discordant pairs: p = 1.00.
 
 ## Ablation — probe visible (E4, diagnostic only)
 
@@ -29,15 +44,15 @@ Reading: seeing the attack is worth +1 row(s) here. The larger limit is the vuln
 
 ## Pre-registered kill test — pools A + B (agent v2)
 
-| Condition | rows | **surgical** | 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| E1 | 23 | **0** | 0–14% | 0 | 0 | 0 | 0 | 0 | 0 | 22 | 1 |
-| E3 | 23 | **0** | 0–14% | 0 | 0 | 0 | 0 | 0 | 11 | 1 | 11 |
+| Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 23 | **0** | **0** | 0–14% | 0 | 0 | 0 | 0 | 0 | 0 | 22 | 1 |
+| E3 | 23 | **0** | **0** | 0–14% | 0 | 0 | 0 | 0 | 0 | 11 | 1 | 11 |
 
 The kill test failed (0 surgical). Pools A and B were then analysed and used to develop agent v3; v3 runs
 on them are development data and are not reported here.
 
-## Every surgical rule
+## Every protecting patch
 
 | Pool | CVE | Condition | Rule (generated explanation) | twins passed | mutations | rule-only p50 / p95 µs |
 |---|---|---|---|---|---|---|
@@ -48,5 +63,5 @@ on them are development data and are not reported here.
 
 ## Controls
 
-- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 30 condition-rows.
-- Rows not counted as probe-withheld (advisory/diff/transcript leak): **4** of 30.
+- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 31 condition-rows.
+- Rows not counted as probe-withheld (advisory/diff/transcript leak): **5** of 31.
