@@ -183,6 +183,13 @@ def cmd_demo(a: argparse.Namespace) -> None:
     print_summary(run(a.pool, a.cve, a.condition))
 
 
+def cmd_reevaluate(a: argparse.Namespace) -> None:
+    from .runner import reevaluate
+
+    for cve in a.cve:
+        print(cve, reevaluate(a.pool, cve, a.condition))
+
+
 def cmd_run(a: argparse.Namespace) -> None:
     from .runner import run  # imported lazily: only this command needs the model client
 
@@ -243,6 +250,12 @@ def main(argv: list[str] | None = None) -> None:
     dm.add_argument("--condition", default="E5")
     dm.set_defaults(func=cmd_demo)
 
+    rv = sub.add_parser("reevaluate", help="re-run only the evaluator on frozen candidates (no model call)")
+    rv.add_argument("--pool", required=True)
+    rv.add_argument("--cve", action="append", required=True)
+    rv.add_argument("--condition", required=True)
+    rv.set_defaults(func=cmd_reevaluate)
+
     rp = sub.add_parser("report", help="regenerate docs/RESULTS.md from committed run files")
     rp.set_defaults(func=cmd_report)
 
@@ -251,7 +264,7 @@ def main(argv: list[str] | None = None) -> None:
 
     rn = sub.add_parser("run", help="propose (probe withheld), freeze, then evaluate in a separate process")
     rn.add_argument("--pool", default="pool")
-    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5"])
+    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5", "E6"])
     rn.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite")
     rn.add_argument("--cve", action="append", help="restrict to this CVE (repeatable)")
     rn.add_argument("--limit", type=int)

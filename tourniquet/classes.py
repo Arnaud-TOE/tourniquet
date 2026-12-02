@@ -15,9 +15,9 @@ import yaml
 # Nuclei's "unauth" tag only says the *template* needs no account; it is not a vulnerability class, so it is excluded.
 AUTH_TAGS = {"auth-bypass", "missing-auth", "broken-access-control", "authorization-bypass",
              "improper-authentication", "improper-access-control"}
-AUTH_NAME = re.compile(r"(authentication bypass|authorization bypass|auth bypass|missing authentication|"
+AUTH_NAME = re.compile(r"\b(authentication bypass|authorization bypass|auth bypass|missing authentication|"
                        r"broken access control|improper access control|access control bypass|unauthenticated access|"
-                       r"unauthorized access|missing authorization)", re.I)
+                       r"unauthorized access|missing authorization)\b", re.I)
 
 
 def template_info(path: Path) -> tuple[str, set[str]]:

@@ -231,10 +231,17 @@ def _with_values(r: HttpRequest, value: str) -> HttpRequest | None:
     return r.model_copy(update={"id": f"{r.id}~{value[:8]}", "uri": uri, "body": body})
 
 
+_RULE_HINT = ("put 1-3 rule objects in the 'rules' array, each with methods, path_match, path, conditions and "
+              "rationale, e.g. rules=[{methods:[GET,POST], path_match:'route', path:'/api/x', conditions:[{target:"
+              "'ARGS:id', operator:'rx', value:'[^0-9]'}], rationale:'...'}]")
+
+
 def _rules(args: dict[str, Any]) -> list[RuleIR]:
     rules = args.get("rules") or []
     if isinstance(rules, dict):
         rules = [rules]
+    if not rules and args.get("path") and args.get("methods"):  # a single rule passed at top level
+        rules = [args]
     return [_rule_ir(x) for x in rules[:MAX_RULES]]
 
 
@@ -244,7 +251,7 @@ def run_patch_test(args: dict[str, Any], cve: str, judge: Judge) -> dict[str, An
     except ValidationError as e:
         return {"valid": False, "errors": _errors(e)}
     if not irs:
-        return {"valid": False, "errors": ["rules: at least one rule is required"]}
+        return {"valid": False, "errors": [f"rules is empty: {_RULE_HINT}"]}
     out: dict[str, Any] = {"valid": True, "rules": [
         {"explanation": explain(ir), "lint": lint(ir), "warnings": warnings(ir)} for ir in irs]}
     seclang = compile_patch(irs, cve)
@@ -344,7 +351,7 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
                 irs = _rules(args)
                 problems = [f"rule {i + 1}: {x}" for i, ir in enumerate(irs) for x in lint(ir)]
                 if not irs:
-                    problems = ["at least one rule is required"]
+                    problems = [f"rules is empty: {_RULE_HINT}"]
             except ValidationError as e:
                 problems = _errors(e)
             if not problems:
@@ -367,6 +374,31 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
 
 
 # --------------------------------------------------------------------------------------------- ensemble
+def _benign_examples(transcript: list[dict[str, Any]]) -> list[HttpRequest]:
+    out: list[HttpRequest] = []
+    for s in transcript:
+        c = s.get("call") or {}
+        if c.get("name") == "test_patch":
+            examples = ((c.get("args") or {}).get("benign_examples") or [])[:6]
+            out += [_example(e, i, f"b{len(out)}") for i, e in enumerate(examples)]
+    return out
+
+
+def benign_regression(rules: list[RuleIR], cve: str, benign: list[HttpRequest], judge: Judge) -> list[RuleIR]:
+    """Deterministic, probe-free filter before shipping: drop a rule that lets a benign example through in its normal
+    form but blocks the same request once a legitimate-but-tricky value (HARD_BENIGN) is substituted."""
+    kept = []
+    for ir in rules:
+        prof = Profile(crs=False, rules=compile_patch([ir], cve))
+        base = judge.evaluate(benign, prof) if benign else []
+        passing = [b for b, r in zip(benign, base, strict=True) if not r.interrupted]
+        tricky = [v for b in passing for v in [_with_values(b, x) for x in HARD_BENIGN] if v is not None]
+        if tricky and any(r.interrupted for r in judge.evaluate(tricky, prof)):
+            continue
+        kept.append(ir)
+    return kept
+
+
 def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Proposal:
     """Two members (advisory + diff; + repository). The patch is the union of their rules (deduplicated)."""
     members = [propose_member(cve, client, judge, use_repo=False), propose_member(cve, client, judge, use_repo=True)]
@@ -378,6 +410,9 @@ def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Pr
             if key not in seen:
                 seen.add(key)
                 rules.append(ir)
+    benign = [b for m, _ in members for b in _benign_examples(m.transcript)]
+    submitted = len(rules)
+    rules = benign_regression(rules, cve, benign, judge)
     first = members[0][0]
     p = Proposal(cve=cve, condition=condition, decision="ABSTAIN", model=client.model,
                  context_chars={"members": len(members), **first.context_chars})
@@ -388,7 +423,8 @@ def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Pr
         for k, v in m.tokens.items():
             p.tokens[k] = p.tokens.get(k, 0) + v
     p.transcript = [{"member": "no_repo", "transcript": members[0][0].transcript},
-                    {"member": "repo", "transcript": members[1][0].transcript}]
+                    {"member": "repo", "transcript": members[1][0].transcript},
+                    {"merge": {"rules_submitted": submitted, "rules_kept_after_benign_regression": len(rules)}}]
     if rules:
         p.decision = "RULE"
         p.ir = {"decision": "RULE", "rules": [r.model_dump() for r in rules]}

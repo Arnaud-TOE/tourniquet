@@ -156,6 +156,9 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
                         "mutations": gates["g3_mutations"],
                         "twins_blocked": f"{len(gates['g4_twins_blocked'])}/{gates['g4_twins']}",
                         "latency_us": gates["g5_latency_us"], "crs_interference": gates["g5_crs_interference"],
+                        "auth_twins_blocked": f"{len(gates.get('g4_auth_twins_blocked') or [])}/"
+                                              f"{gates.get('g4_auth_twins', 0)}",
+                        "forged_credentials_still_blocked": gates.get("forged_credentials_still_blocked"),
                     },
                     "memorization": gates.get("memo") or None,
                 }
@@ -173,3 +176,32 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
         if client:
             client.close()
     return summaries
+
+
+def reevaluate(pool: str, cve: str, condition: str) -> str:
+    """Re-run only the evaluator on an existing frozen candidate (no model call) and refresh its run record.
+
+    For evaluator fixes on development data; the candidate file and its hash are not touched.
+    """
+    cdir = DATA / pool / "runs" / cve
+    cand_path = cdir / f"{condition}.candidate.json"
+    proc = subprocess.run([sys.executable, "-m", "tourniquet.evaluator", str(cand_path)], cwd=ROOT,
+                          capture_output=True, text=True, timeout=600)
+    if proc.returncode != 0:
+        raise RuntimeError(f"evaluator failed for {cve}: {proc.stderr[-800:]}")
+    gates = json.loads((cdir / f"{condition}.gates.json").read_text(encoding="utf-8"))
+    rpath = DATA / pool / "runs" / f"{cve}.json"
+    rec = json.loads(rpath.read_text(encoding="utf-8"))
+    s = rec["conditions"][condition]
+    s["outcome"] = gates["outcome"]
+    s["gates"].update({
+        "probe_blocked": f"{len(gates['g2_blocked'])}/{gates['g2_probe_requests']}",
+        "mutations": gates["g3_mutations"],
+        "twins_blocked": f"{len(gates['g4_twins_blocked'])}/{gates['g4_twins']}",
+        "latency_us": gates["g5_latency_us"], "crs_interference": gates["g5_crs_interference"]})
+    if "g4_auth_twins" in gates:
+        s["gates"]["auth_twins_blocked"] = f"{len(gates['g4_auth_twins_blocked'])}/{gates['g4_auth_twins']}"
+        s["gates"]["forged_credentials_still_blocked"] = gates.get("forged_credentials_still_blocked")
+    s["reevaluated_at"] = _now()
+    rpath.write_text(json.dumps(rec, indent=1, ensure_ascii=False), encoding="utf-8")
+    return str(gates["outcome"])
