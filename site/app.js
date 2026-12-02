@@ -18,6 +18,7 @@
     "ABSTAIN:MUTATION_FAIL": ["bad", "abstain · mutation bypass", ""],
     "ABSTAIN:BENIGN_HIT": ["bad", "abstain · blocked benign twin", ""],
     "ABSTAIN:NO_BENIGN_EVIDENCE": ["abstain", "abstain · no benign twin", "The probe has no twin, so false positives cannot be checked."],
+    "ABSTAIN:BENIGN_SELF_CHECK": ["abstain", "abstain · failed own benign check", "Every rule the agent submitted blocked legitimate values in its own pre-shipping check, so nothing shipped."],
     "ABSTAIN:NO_DECISION": ["bad", "abstain · no decision", "The agent made no valid decision within 7 turns."],
     "ABSTAIN:HASH_MISMATCH": ["bad", "abstain · hash mismatch", "The rule text changed after it was frozen."],
     "PENDING:BASELINE": ["pending", "pending · baseline", ""],

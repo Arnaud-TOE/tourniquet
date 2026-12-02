@@ -78,10 +78,15 @@ def test_ensemble_unites_members_and_filters_tricky_benign_hits(inputs):
     spec = {"vuln_class": "ssrf", "capability": "fetch any URL", "invariant": "only image formats",
             "attacker_inputs": "ARGS:format", "legitimate_traffic": "format=png"}
     benign = [{"method": "GET", "target": "/api/image?format=png"}]
-    fake = FakeGemini([  # member 1 (no repo): test then submit; member 2 (repo): submit directly
-        ("test_patch", {"spec": spec, "rules": [ALLOW_LIST], "attack_examples": [
-            {"method": "GET", "target": "/api/image?format=http://x"}], "benign_examples": benign}),
+    attack = [{"method": "GET", "target": "/api/image?format=http://x"}]
+    fake = FakeGemini([
+        # member 1 (no repo): test, submit (rejected once by the self-check: the allow-list hits tricky values),
+        # submit again unchanged (accepted as is; the merge filter is the final guard)
+        ("test_patch", {"spec": spec, "rules": [ALLOW_LIST], "attack_examples": attack, "benign_examples": benign}),
         ("submit_patch", {"spec": spec, "rules": [ALLOW_LIST, XFF_RULE]}),
+        ("submit_patch", {"spec": spec, "rules": [ALLOW_LIST, XFF_RULE]}),
+        # member 2 (repo): test then submit a clean capability rule (accepted at once)
+        ("test_patch", {"spec": spec, "rules": [DENY_URL], "attack_examples": attack, "benign_examples": benign}),
         ("submit_patch", {"spec": spec, "rules": [DENY_URL]}),
     ])
     with Judge() as j:
@@ -91,3 +96,29 @@ def test_ensemble_unites_members_and_filters_tricky_benign_hits(inputs):
     assert "REQUEST_HEADERS:X-Forwarded-For" in kinds and kinds.count("ARGS:format") == 1  # allow-list dropped
     assert p.transcript[-1]["merge"] == {"rules_submitted": 3, "rules_kept_after_benign_regression": 2}
     assert p.seclang.count("SecRule REQUEST_METHOD") == 2
+
+
+def test_submit_without_test_is_sent_back_once(inputs):
+    spec = {"vuln_class": "trust_header_spoofing", "capability": "c", "invariant": "i", "attacker_inputs": "a",
+            "legitimate_traffic": "l"}
+    fake = FakeGemini([("submit_patch", {"spec": spec, "rules": [XFF_RULE]}),
+                       ("test_patch", {"spec": spec, "rules": [XFF_RULE], "attack_examples": [
+                           {"method": "GET", "target": "/admin", "headers": [
+                               {"name": "X-Forwarded-For", "value": "127.0.0.1"}]}],
+                           "benign_examples": [{"method": "GET", "target": "/admin"}]}),
+                       ("submit_patch", {"spec": spec, "rules": [XFF_RULE]})])
+    with Judge() as j:
+        p, irs = agent_v4.propose_member("CVE-2099-0102", fake, j, use_repo=False)  # type: ignore[arg-type]
+    assert p.decision == "RULE" and len(irs) == 1
+    assert "run test_patch at least once" in p.transcript[0]["result"]["problems"][0]
+
+
+def test_route_hints_find_routes_and_parameters():
+    diff = """+@routes.get("/v2/manager/queue/history")
++    history_id = request.rel_url.query["id"]
++    app.post('/api/v1/jobs', handler)
++    url = "/static/app.js"
+"""
+    routes, params = agent_v4.route_hints(diff)
+    assert "/v2/manager/queue/history" in routes and "/api/v1/jobs" in routes and "/static/app.js" not in routes
+    assert params == ["id"]

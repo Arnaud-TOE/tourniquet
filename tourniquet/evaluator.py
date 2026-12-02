@@ -23,7 +23,7 @@ from .mutations import mutate
 from .nuclei import load_probe
 from .rules import rule_sha256
 from .sources import leak
-from .twins import TwinSet
+from .twins import GENERIC_BENIGN, TwinSet
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -60,6 +60,7 @@ class GateReport(BaseModel):
     g4_auth_twins: int = 0
     g4_auth_twins_blocked: list[str] = Field(default_factory=list)
     forged_credentials_still_blocked: bool | None = None  # auth gates only; measured, never gating
+    g4_generic_blocked: list[str] = Field(default_factory=list)  # twins v3 (E6+): anonymous generic traffic
     memo: dict[str, Any] = Field(default_factory=dict)
     transcript_leak: dict[str, Any] = Field(default_factory=dict)
 
@@ -133,6 +134,12 @@ def evaluate(c: Candidate, judge: Judge) -> GateReport:
         rep.g5_crs_interference = [t.id for t, x, y in zip(twins.twins, a, b, strict=True)
                                    if x.interrupted != y.interrupted]
 
+    if c.twins_version >= 3:
+        # Anonymous traffic to common endpoints (home, login, search, API, download, static) must never be blocked:
+        # catches over-broad auth gates and site-wide rules that endpoint twins cannot see.
+        gres = judge.evaluate(GENERIC_BENIGN, rule_only)
+        rep.g4_generic_blocked = [g.id for g, x in zip(GENERIC_BENIGN, gres, strict=True) if x.interrupted]
+
     auth_ids = {t.id for t in twins.twins if t.headers.get("Authorization") and "+auth" in t.id}
     rep.g4_auth_twins = len(auth_ids)
     rep.g4_auth_twins_blocked = [i for i in rep.g4_twins_blocked if i in auth_ids]
@@ -148,6 +155,8 @@ def evaluate(c: Candidate, judge: Judge) -> GateReport:
     # Outcome, in pre-registered priority order.
     if not blocked:
         rep.outcome = "ABSTAIN:PROBE_NOT_BLOCKED"
+    elif rep.g4_generic_blocked:
+        rep.outcome = "ABSTAIN:BENIGN_HIT"
     elif gate_shape and rep.g3_mutations and not all(rep.g3_mutations.values()):
         rep.outcome = "ABSTAIN:MUTATION_FAIL"
     elif gate_shape:

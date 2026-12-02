@@ -18,6 +18,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 import sys
 import urllib.parse
 from typing import Any
@@ -39,6 +40,7 @@ DEFAULT_MODEL = "gemini-3.5-flash-lite"
 MAX_TESTS = 4
 MAX_REPO_CALLS = 12
 MAX_TURNS = 22
+MAX_TURNS_NO_REPO = 10  # tests + submit/repair only: no repository calls to make
 MAX_RULES = 3
 
 # Self-test benign corpus. Deliberately disjoint from the twins' values (twins.BENIGN_VALUES) so that G4 stays an
@@ -128,6 +130,9 @@ SYSTEM = f"""You write virtual patches: narrow WAF rules (Coraza / ModSecurity s
 web vulnerability at the HTTP edge until the vendor fix is deployed. You see the public advisory and the vendor's \
 fix diff{{repo}}. You never see an exploit, and nobody will tell you how the patch is judged.
 
+A hints section lists route-like strings and parameter reads that code found in the fix (and, when you have the \
+repository, in the changed files): use them to locate the attack surface, but verify them.
+
 Work spec-first. Before writing rules, state the security spec: the vulnerable capability, the invariant the fix \
 enforces, the exact attacker-controlled inputs (routes, methods, parameter/header/cookie names and where the code \
 reads them) and the legitimate traffic that must keep working. Then derive 1-{MAX_RULES} rules from that spec.
@@ -165,8 +170,8 @@ need) and benign examples (authenticated when legitimate users are). Fix every r
 benign hit, then submit_patch.
 Abstain NOT_WAF_PATCHABLE only when the malicious request is indistinguishable from a legitimate one even in \
 principle (e.g. a valid id the attacker may legitimately request, race conditions, a cryptographic signature the \
-WAF cannot verify, a flaw visible only in responses). Abstain ADVISORY_TOO_THIN only when neither the advisory, \
-the fix{{repo_short}} identifies the route or the input. A wrong patch is worse than an honest abstention, but most \
+WAF cannot verify, a flaw visible only in responses). Abstain ADVISORY_TOO_THIN only when neither the advisory\
+{{repo_short}} identifies the route or the input. A wrong patch is worse than an honest abstention, but most \
 published web vulnerabilities can be virtually patched."""
 
 
@@ -175,15 +180,16 @@ def system(use_repo: bool) -> str:
         return SYSTEM.replace("{repo}", ", and you can read the vendor repository at the fixed commit (list_files, "
                                         f"grep, read_file; at most {MAX_REPO_CALLS} calls; tests and docs removed): "
                                         "verify routes, methods and input names in the code").replace(
-                                            "{repo_short}", " nor the code")
-    return SYSTEM.replace("{repo}", "").replace("{repo_short}", "")
+                                            "{repo_short}", ", the fix nor the code")
+    return SYSTEM.replace("{repo}", "").replace("{repo_short}", " nor the fix")
 
 
 def config_sha256(model: str, thinking_level: str | None) -> str:
     from . import agent, memo
 
     blob = json.dumps({"version": VERSION, "system": [system(False), system(True)], "tools": CORE_TOOLS + REPO_TOOLS,
-                       "limits": [MAX_TESTS, MAX_REPO_CALLS, MAX_TURNS, MAX_RULES], "hard_benign": HARD_BENIGN,
+                       "limits": [MAX_TESTS, MAX_REPO_CALLS, MAX_TURNS, MAX_TURNS_NO_REPO, MAX_RULES],
+                       "hard_benign": HARD_BENIGN,
                        "max_advisory_chars": agent.MAX_ADVISORY_CHARS, "max_diff_chars": agent.MAX_DIFF_CHARS,
                        "memo_system": memo.SYSTEM, "memo_tool": memo.TOOL, "model": model,
                        "thinking_level": thinking_level, "ensemble": ["no_repo", "repo"]},
@@ -245,13 +251,33 @@ def _rules(args: dict[str, Any]) -> list[RuleIR]:
     return [_rule_ir(x) for x in rules[:MAX_RULES]]
 
 
+_URL_SAMPLES = ("http://attacker.example/x", "https://attacker.example/x", "//attacker.example/x")
+
+
+def _matches_url(c: Any) -> bool:
+    """Does this condition fire on an absolute URL to an arbitrary external host?"""
+    if c.negate or c.operator not in ("rx", "contains", "beginsWith", "streq", "pm"):
+        return False
+    def fires(v: str) -> bool:
+        if c.operator == "rx":
+            try:
+                return re.search(c.value, v) is not None
+            except re.error:
+                return False
+        if c.operator == "pm":
+            return any(w in v for w in c.value.split())
+        return {"contains": c.value in v, "beginsWith": v.startswith(c.value), "streq": v == c.value}[c.operator]
+
+    return any(fires(u.lower() if "lowercase" in c.transforms else u) for u in _URL_SAMPLES)
+
+
 def _class_warnings(args: dict[str, Any], ir: RuleIR) -> list[str]:
     """Playbook reminders triggered by the agent's own spec (never by the probe)."""
     vclass = str((args.get("spec") or {}).get("vuln_class") or "")
-    values = " ".join(c.value for c in ir.conditions)
-    if vclass in ("ssrf", "open_redirect") and not any(x in values for x in (":", "//", "http")):
-        return [f"spec says {vclass}: denying internal addresses or specific hosts misses attacker-controlled external "
-                f"hosts; deny any absolute URL (scheme 'xxx:' or a leading '//') in the input instead"]
+    if vclass in ("ssrf", "open_redirect") and not any(_matches_url(c) for c in ir.conditions):
+        return [f"spec says {vclass}: this rule does not fire on an absolute URL to an arbitrary external host "
+                f"(e.g. http://attacker.example/x); denying internal addresses only misses attacker-controlled "
+                f"hosts - deny any absolute URL (a scheme 'xxx:' or a leading '//') in the input instead"]
     return []
 
 
@@ -298,6 +324,77 @@ def run_patch_test(args: dict[str, Any], cve: str, judge: Judge) -> dict[str, An
     return out
 
 
+# --------------------------------------------------------------------------------------------- hints
+_SEG = r"[A-Za-z0-9_.~{}:<>*$-]"
+_PATHLIKE = re.compile(r"""['"`](/(?:""" + _SEG + r"""+/)*""" + _SEG + r"""*[A-Za-z]""" + _SEG + r"""*/?)['"`]""")
+_STATIC = re.compile(r"\.(js|css|png|jpe?g|gif|svg|ico|woff2?|map|md|txt|ya?ml|json|lock)$", re.I)
+
+
+def route_hints(text: str, limit: int = 25) -> tuple[list[str], list[str]]:
+    """Route-like strings and parameter reads found by code (no model) in a diff or source text."""
+    from .heuristic import _PARAM, _ROUTE
+
+    routes: list[str] = []
+    params: list[str] = []
+    for line in text.splitlines():
+        for rx in _ROUTE:
+            routes += [m.group(1) for m in rx.finditer(line)]
+        routes += [m.group(1) for m in _PATHLIKE.finditer(line) if not _STATIC.search(m.group(1))]
+        for rx in _PARAM:
+            params += [m.group(1) for m in rx.finditer(line)]
+    uniq = lambda xs: list(dict.fromkeys(x for x in xs if len(x) > 1))[:limit]  # noqa: E731
+    return uniq(routes), uniq(params)
+
+
+def _hints_block(cve: str, repo: Repo | None) -> str:
+    from .agent import DATA
+
+    diff_path = DATA / "inputs" / cve / "fix.diff"
+    diff = diff_path.read_text(encoding="utf-8", errors="replace") if diff_path.exists() else ""
+    routes, params = route_hints(diff)
+    lines = ["", "=== Hints extracted by code (not by a model; may be incomplete or noisy) ===",
+             f"Route-like strings in the fix diff: {', '.join(routes) or 'none found'}",
+             f"Parameter reads in the fix diff: {', '.join(params) or 'none found'}"]
+    if repo is not None:
+        meta_path = DATA / "inputs" / cve / "fix_meta.json"
+        changed = json.loads(meta_path.read_text(encoding="utf-8")).get("kept_paths", []) if meta_path.exists() else []
+        texts = []
+        for f in changed:
+            if f in repo.files:
+                texts.append((repo.root / f).read_text(encoding="utf-8", errors="replace"))
+        r2, p2 = route_hints("\n".join(texts), limit=40)
+        lines += [f"Route registrations in the files changed by the fix (repository): {', '.join(r2) or 'none found'}",
+                  f"Parameter reads in those files: {', '.join(p2) or 'none found'}"]
+    return "\n".join(lines)
+
+
+def self_check(irs: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benign: list[dict[str, Any]],
+               judge: Judge, tested: bool) -> list[str]:
+    """Problems of the final patch on the agent's own examples (all of its tests), or [] if clean."""
+    if not tested:
+        return ["run test_patch at least once (attack examples with the headers they need, benign examples) before "
+                "submitting"]
+    out = run_patch_test({"rules": [ir.model_dump() for ir in irs], "attack_examples": attacks[:6],
+                          "benign_examples": benign[:6]}, cve, judge)
+    probs = []
+    missed = [i for i, b in enumerate(out.get("attack_examples_blocked") or []) if not b]
+    if missed:
+        probs.append(f"your own attack examples {missed} are not blocked by the final patch")
+    if out.get("mutations_that_slip_through") not in (None, "none"):
+        probs.append(f"mutations slip through: {out['mutations_that_slip_through']}")
+    hit = [i for i, b in enumerate(out.get("benign_examples_blocked") or []) if b]
+    if hit:
+        probs.append(f"your own benign examples {hit} are blocked")
+    if out.get("tricky_legitimate_values_blocked") not in (None, "none"):
+        probs.append(f"legitimate values are blocked: {out['tricky_legitimate_values_blocked']} - deny the attack "
+                     f"syntax rather than allow-listing a format, unless the code enforces that format")
+    if out.get("generic_benign_blocked") not in (None, "none"):
+        probs.append(f"generic benign traffic is blocked: {out['generic_benign_blocked']}")
+    if probs:
+        probs.append("fix these and submit again (a second submission is accepted as is)")
+    return probs
+
+
 # --------------------------------------------------------------------------------------------- one member
 def _repo_call(repo: Repo, name: str, args: dict[str, Any]) -> str:
     if name == "list_files":
@@ -314,13 +411,17 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
     if use_repo:
         context += ("\n\n=== Repository ===\n" + (f"Snapshot at the fix commit: {len(repo.files)} source files."
                                                    if has_repo else "No repository snapshot is available."))
+    context += _hints_block(cve, repo if has_repo else None)
     sizes["repo_files"] = len(repo.files) if has_repo else 0
     p = Proposal(cve=cve, condition="E6", decision="ABSTAIN", model=client.model, context_chars=sizes)
     contents: list[dict[str, Any]] = [{"role": "user", "parts": [{"text": context}]}]
     tools = CORE_TOOLS + (REPO_TOOLS if has_repo else [])
     sysmsg = system(has_repo)
     repo_calls = 0
-    for turn in range(MAX_TURNS):
+    own_attacks: list[dict[str, Any]] = []
+    own_benign: list[dict[str, Any]] = []
+    rejected_once = False
+    for turn in range(MAX_TURNS if has_repo else MAX_TURNS_NO_REPO):
         allowed = ["submit_patch", "abstain"] + (["test_patch"] if p.tests_used < MAX_TESTS else [])
         if has_repo and repo_calls < MAX_REPO_CALLS:
             allowed += ["list_files", "grep", "read_file"]
@@ -346,6 +447,8 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
             result = {"output": _repo_call(repo, name, args), "repo_calls_left": MAX_REPO_CALLS - repo_calls}
         elif name == "test_patch" and p.tests_used < MAX_TESTS:
             p.tests_used += 1
+            own_attacks += list((args.get("attack_examples") or [])[:6])
+            own_benign += list((args.get("benign_examples") or [])[:6])
             result = run_patch_test(args, cve, judge)
             result["tests_left"] = MAX_TESTS - p.tests_used
         elif name == "abstain":
@@ -368,6 +471,10 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
             if not problems:
                 err = judge.compile(compile_patch(irs, cve))
                 problems = [f"compile error: {err[:600]}"] if err else []
+            if not problems and not rejected_once:
+                # One repair chance: replay everything the agent itself proposed (never the probe) on the final patch.
+                problems = self_check(irs, cve, own_attacks, own_benign, judge, tested=p.tests_used > 0)
+                rejected_once = bool(problems)
             if not problems:
                 p.decision = "RULE"
                 p.transcript.append({"turn": p.turns, "call": {"name": name, "args": args}, "result": "final"})
@@ -442,10 +549,15 @@ def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Pr
         p.seclang = compile_patch(rules, cve)
         p.seclang_sha256 = rule_sha256(p.seclang)
         p.explanation = " OR ".join(explain(r).rstrip(".") for r in rules) + "."
+    elif submitted:
+        p.abstain_reason = "BENIGN_SELF_CHECK"  # every submitted rule failed the agent's own benign regression
     else:
         reasons = [m.abstain_reason for m, _ in members]
         p.abstain_reason = "NOT_WAF_PATCHABLE" if "NOT_WAF_PATCHABLE" in reasons else (reasons[0] or "NO_DECISION")
+    if not rules:
         ir = RuleIR(decision="ABSTAIN", abstain_reason=(p.abstain_reason if p.abstain_reason in  # type: ignore[arg-type]
                     ("ADVISORY_TOO_THIN", "NOT_WAF_PATCHABLE") else "ADVISORY_TOO_THIN"))
         p.ir, p.explanation = ir.model_dump(), explain(ir)
+        if p.abstain_reason == "BENIGN_SELF_CHECK":
+            p.explanation = "No patch: every submitted rule blocked legitimate values in the agent's own benign check."
     return p

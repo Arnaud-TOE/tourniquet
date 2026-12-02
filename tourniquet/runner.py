@@ -114,6 +114,11 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
                 cand_path = cdir / f"{condition}.candidate.json"
                 if cand_path.exists() and not force:
                     continue
+                if condition == "E6" and ((leaks.get(cve) or {}).get("advisory_plus_fix") or {}).get("leaked"):
+                    # Never counted as probe-withheld anyway; skipped to fit the 500 requests/day free tier.
+                    print(json.dumps({"cve": cve, "condition": condition, "skipped": "leak-flagged inputs"}),
+                          flush=True)
+                    continue
                 cdir.mkdir(parents=True, exist_ok=True)
                 memo_path = cdir / "memo.json"
                 if client is not None and not memo_path.exists():  # memorization control, asked once per row
