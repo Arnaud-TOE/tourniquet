@@ -1,38 +1,65 @@
-# Tourniquet — probe-withheld virtual patching
+# Tourniquet — probe-withheld, evidence-driven virtual patching
 
-> **Contract.** A rule marked `PROTECTED` blocks the hidden nuclei probe for that CVE under pinned
-> Coraza + OWASP CRS versions, with zero false positives on frozen same-endpoint benign twins.
-> It does **not** prove the vulnerability is fixed. Rules ship in count mode first.
+> **The AI proposes. The WAF decides. When in doubt, nothing ships.**
+> A rule marked `PROTECTED_SURGICAL` blocks the hidden nuclei probe for that CVE and all 8 pre-registered
+> mutations under pinned Coraza + OWASP CRS versions, and blocks **none** of the frozen benign twins of the same
+> endpoint. It does **not** prove the vulnerability is fixed. Rules ship in count mode first.
 
-When a CVE is published, teams often wait weeks before they can deploy the patch, and stock WAF rules miss most new
-attacks: on 90 CVE-2026 nuclei probes, OWASP CRS v4 at paranoia level 1 blocked 35 (39%); on logic-flaw CVEs,
-15 of 47. Tourniquet drafts a temporary virtual patch **from the advisory and the fix diff only — the attack probe is
-withheld** — then lets a deterministic WAF engine decide whether it may ship. **The AI proposes. The WAF decides.**
+When a CVE is published, teams often wait days or weeks before they can deploy the vendor fix, and stock WAF rules
+miss most fresh attacks. Tourniquet asks a precise question: **can an AI agent write a safe, surgical virtual patch
+from the public advisory and the fix diff alone — without ever seeing the attack?** The attack (a nuclei probe) is
+withheld from the agent; the rule is hashed before a separate evaluator reveals the probe; Coraza alone decides.
 
-*Status (Dec 1, 2026 — Zyrelyx Global AI Hackathon, Dec 1–7):*
+## Results (Dec 2, 2026 — all pre-registered, all reproducible: [`docs/RESULTS.md`](docs/RESULTS.md))
 
-| What | Result |
+| | |
 |---|---|
-| Stock OWASP CRS v4 PL1 on 114 frozen fresh-CVE probes | blocks 44 (39%) |
-| **Pre-registered kill test** — frozen agent v2, advisory + fix diff, probe withheld, pools A+B | **0 / 23** `PROTECTED_SURGICAL` (12 honest abstentions, 11 rules missed the hidden probe, **0 false positives**; 1 dev-exposed row reported apart) |
-| No-model heuristic (E1) on the same rows | 0 / 23 |
-| Agent v3 (reads the vendor code at the fix commit) vs v2 on held-out pool C + live | pending — gate: ≥ 3 surgical by Dec 3 18:00 UTC |
+| Fresh CVE probes (nuclei templates added Nov 1 → Dec 2, 2026) | **120**; stock OWASP CRS v4 PL1 blocks **46 (38%)** |
+| CRS gaps that reach the agent (replayable, carry attacker input, missed by CRS) | 39 |
+| **Held-out A/B** (pool C + live, 13 probe-withheld CVEs, both agents frozen first) | agent v2 **2/13** surgical · agent v3 (+ reads the vendor code) **2/13** — on *different* CVEs |
+| Pre-registered kill test (agent v2, pools A + B) | **0/23** — failed, reported as such |
+| No-model heuristic baseline | 0/38 |
+| Flawed drafts rejected by Coraza before shipping (missed probe, mutation bypass, benign hit, lockdown) | **22** |
+| False positives shipped | **0** |
+| Memorization control (model asked with no document) | 0/30 routes recalled |
+| Every surgical patch, served by a real proxy | count mode: 100% of traffic passes · block mode: probe + all mutations 403, benign twins 200 · rule-only latency 30–60 µs p50 |
 
-The kill test failed and is reported as such; every number above links to committed evidence
-([`docs/EVALUATION.md`](docs/EVALUATION.md) changelog). Failure analysis: wrong or too-narrow routes, wrong parameter
-names, and two Coraza/SecLang traps (a negated test never fires on an absent header; `REQUEST_BODY` is empty for
-JSON bodies) — fixed in the compiler, and the agent now verifies routes and parameters in the source code.
+**Honest reading.** A free-tier model, without seeing the attack, produced a surgical patch for 2 of 13 fresh
+held-out CVEs that stock CRS misses (15%, 95% CI 4–42%), with either agent version. Agent v3, which reads the vendor repository, did not beat v2 on
+held-out data, so the pre-registered continuation gate failed and agent tuning stopped. What holds is the system
+around the model: every draft is compiled from a constrained IR, linted, frozen, attacked with mutations and checked
+against benign traffic by a deterministic WAF — and none of the 22 flawed drafts would have shipped.
+
+## Deployment demo
+
+```bash
+make demo   # or: python -m tourniquet.cli demo --pool pool-c --cve CVE-2026-39938 --condition E5
+```
+
+The `gate` reverse proxy (Coraza + OWASP CRS v4, `judge/gate`) loads the frozen patch in **count mode** in front of a
+stand-in application on 127.0.0.1, real HTTP traffic is replayed (benign twins, hidden probe, mutations), then the
+patch is flipped to **block mode** by hot reload — no restart:
+
+```
+CVE-2026-39938 · E5 · frozen rule sha256 15ccad3a367fe8ac…
+  Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graph_image.php` or `/graph_json.php`
+  or `/remote_agent.php` when parameter `graph_theme` matches the pattern `(\.\.|[/\\])`.
+  COUNT mode : benign 200 9/9 · attacks still 200 8/8 · patch hits logged 8
+  BLOCK mode : benign 200 9/9 · probe 403 1/1 · mutations 403 7/7
+```
 
 ## How it works
 
 ```
 nuclei template ──► deterministic renderer ──► stock CRS PL1/PL2 baseline ──► gap?
-advisory + fix diff (scrubbed, leak-checked) ──► agent drafts a constrained rule (JSON IR) ──► compiled to SecLang ──► hash frozen
-                                                     separate evaluator: hidden probe · 8 mutations · frozen twins ──► Coraza decides
+advisory + fix diff (+ vendor repo, v3) — scrubbed, leak-checked ──► agent fills a constrained rule IR (Gemini function calling)
+      ──► lint ──► deterministic SecLang compiler ──► SHA-256 frozen ──► separate evaluator process reveals the probe:
+          G1 compile · G2 probe blocked · G3 8 mutations · G4 frozen benign twins · G5 latency ──► Coraza decides
 ```
 
-Outcomes are decided by gates, never by the model: `PROTECTED_SURGICAL`, `PROTECTED_LOCKDOWN` (count mode only,
-not counted as success) or `ABSTAIN:<reason>`.
+Outcomes are decided by gates, never by the model: `PROTECTED_SURGICAL`, `PROTECTED_LOCKDOWN` (count mode only, not
+a success) or `ABSTAIN:<reason>`. The proposer process cannot load a probe (`nuclei.withhold_probes()`); every text
+the model saw is re-checked against the probe's attacker values after the fact.
 
 ## Reproduce
 
@@ -66,6 +93,10 @@ python -m tourniquet.cli agent-hash   # must match the hash recorded in docs/EVA
 | `tourniquet/evaluator.py`, `mutations.py` | separate-process evaluator: hash check, gates G1–G5, 8 mutations |
 | `tourniquet/memo.py` | memorization control (model asked with no document; compared with the probe by the evaluator) |
 | `tourniquet/runner.py` | propose → freeze → evaluate, one condition at a time |
+| `tourniquet/agent_v3.py`, `sources/repo.py` | agent v3: read-only, scrubbed vendor repository at the fix commit |
+| `tourniquet/report.py` | `docs/RESULTS.md` from committed files (Wilson intervals, paired sign test) |
+| `judge/gate/` | deployment shape: Coraza + CRS reverse proxy, hot-reloaded patches, JSON hit log |
+| `tourniquet/demo.py` | count mode → block mode demo over real HTTP on 127.0.0.1 |
 | `tourniquet/ledger.py` | public ledger built from committed files only |
 | `data/` | frozen pools, inputs, twins, baselines, runs (candidates, gates, transcripts, `freeze.log`) |
 | `data/dev/` | development pool (the agent is tuned here only; never reported as results) |
