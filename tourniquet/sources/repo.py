@@ -154,6 +154,8 @@ class Repo:
             except OSError:
                 continue
             for i, line in enumerate(text.splitlines(), 1):
+                if len(line) > 1000:  # minified/generated lines: skip (slow regexes, useless hits)
+                    continue
                 if rx.search(line):
                     out.append(f"{f}:{i}: {line.strip()[:200]}")
                     if len(out) >= limit:
