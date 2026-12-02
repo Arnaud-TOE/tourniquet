@@ -183,7 +183,7 @@ def warnings(ir: RuleIR) -> list[str]:
     for i, c in enumerate(ir.conditions):
         cased = c.operator in ("rx", "contains", "streq", "pm", "beginsWith", "endsWith")
         insensitive = "(?i)" in c.value or "lowercase" in c.transforms
-        if cased and not insensitive and re.search(r"[A-Za-z]", c.value):
+        if cased and not insensitive and re.search(r"[A-Za-z]", re.sub(r"\\.", "", c.value)):  # ignore \r, \n…
             out.append(f"condition {i + 1}: matching is case-sensitive; add t:lowercase (and lowercase the value) "
                        f"or (?i) if the application accepts any case")
     for i, c in enumerate(ir.conditions):
@@ -191,6 +191,12 @@ def warnings(ir: RuleIR) -> list[str]:
             out.append(f"condition {i + 1}: JSON bodies are inspected field by field (each value and each name), not "
                        f"as raw text, so a pattern spanning several JSON fields never matches; use one "
                        f"ARGS:json.<field> condition per field instead")
+    if ir.scope is not None and ir.scope.path.match in ("route", "suffix", "exact", "prefix"):
+        for v in ir.scope.path.all_values():
+            segs = [x for x in v.split("/") if x]
+            if len(segs) > 1 and re.fullmatch(r"v\d+(\.\d+)?", segs[0], re.I):
+                out.append(f"path {v!r} starts with a version segment; if the handler is also mounted without it "
+                           f"(legacy routes) or under other versions, use {'/' + '/'.join(segs[1:])!r} instead")
     for i, c in enumerate(ir.conditions):
         if c.target == "QUERY_STRING":
             out.append(f"condition {i + 1}: QUERY_STRING is the raw query only: double encoding and moving the "

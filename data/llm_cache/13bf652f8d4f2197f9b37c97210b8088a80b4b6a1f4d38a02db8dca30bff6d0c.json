@@ -1,0 +1,106 @@
+{
+ "request_sha256": "13bf652f8d4f2197f9b37c97210b8088a80b4b6a1f4d38a02db8dca30bff6d0c",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "rule": {
+          "rationale": "Block unauthenticated requests (spectators without session cookie or authorization header) from requesting include_custom_profile_fields on the users endpoint (CVE-2026-115574).",
+          "path_match": "route",
+          "conditions": [
+           {
+            "value": "^(?:true|1)$",
+            "transforms": [
+             "lowercase",
+             "urlDecodeUni"
+            ],
+            "operator": "rx",
+            "target": "ARGS:include_custom_profile_fields"
+           },
+           {
+            "operator": "absent",
+            "target": "REQUEST_COOKIES:__Host-sessionid"
+           },
+           {
+            "operator": "absent",
+            "target": "REQUEST_HEADERS:Authorization"
+           }
+          ],
+          "path": "users",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ]
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/json/users"
+          },
+          {
+           "target": "/json/users?include_custom_profile_fields=true",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "__Host-sessionid=abc123xyz",
+           "target": "/api/v1/users?include_custom_profile_fields=true"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/json/users?include_custom_profile_fields=true",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v1/users?include_custom_profile_fields=1",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_5154625090863332491"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21351,
+   "candidatesTokenCount": 348,
+   "totalTokenCount": 22341,
+   "cachedContentTokenCount": 18260,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 21351
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18260
+    }
+   ],
+   "thoughtsTokenCount": 642,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "9RsPa6SECdWgkdUPwqLCuQs"
+ }
+}

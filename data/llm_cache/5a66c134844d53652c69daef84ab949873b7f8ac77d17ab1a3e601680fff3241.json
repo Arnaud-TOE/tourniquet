@@ -1,0 +1,96 @@
+{
+ "request_sha256": "5a66c134844d53652c69daef84ab949873b7f8ac77d17ab1a3e601680fff3241",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/api/search/searchEmbedBlock",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"embedBlockID\": \"20230101000000-abc\", \"stmt\": \"SELECT * FROM blocks WHERE type='d';\"}"
+          },
+          {
+           "body": "{\"embedBlockID\": \"20230101000000-abc\", \"stmt\": \"SELECT id, content FROM blocks WHERE content LIKE '%select%'\"}",
+           "target": "/api/search/searchEmbedBlock",
+           "content_type": "application/json",
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/search/searchEmbedBlock",
+           "body": "{\"embedBlockID\": \"20230101000000-abc\", \"stmt\": \"SELECT * FROM blocks; DROP TABLE blocks;\"}"
+          },
+          {
+           "body": "{\"embedBlockID\": \"20230101000000-abc\", \"stmt\": \"UPDATE blocks SET content='hacked'\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/search/searchEmbedBlock"
+          }
+         ],
+         "rule": {
+          "path": "/api/search/searchEmbedBlock",
+          "methods": [
+           "POST"
+          ],
+          "rationale": "Block stacked SQL statements (semicolon followed by another statement) or write/DDL/attach operations in searchEmbedBlock.",
+          "path_match": "route",
+          "conditions": [
+           {
+            "target": "ARGS:json.stmt",
+            "operator": "rx",
+            "value": "(;\\\\s*\\\\S|\\\\b(insert|update|delete|drop|alter|create|replace|attach|detach)\\\\b)",
+            "transforms": [
+             "lowercase",
+             "urlDecodeUni"
+            ]
+           }
+          ]
+         }
+        },
+        "id": "call_11368869700026188465"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13505,
+   "candidatesTokenCount": 436,
+   "totalTokenCount": 14475,
+   "cachedContentTokenCount": 10187,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13505
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10187
+    }
+   ],
+   "thoughtsTokenCount": 534,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "OxQPa_-hJtekkdUPqKCamQo"
+ }
+}

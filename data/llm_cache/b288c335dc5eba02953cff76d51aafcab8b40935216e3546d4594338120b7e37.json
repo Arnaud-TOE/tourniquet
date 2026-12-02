@@ -1,0 +1,106 @@
+{
+ "request_sha256": "b288c335dc5eba02953cff76d51aafcab8b40935216e3546d4594338120b7e37",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "rule": {
+          "path": "app/resource-js",
+          "rationale": "Block resource-js requests where the url parameter is an absolute or protocol-relative URL (https?:// or //) which enables SSRF via Host header manipulation.",
+          "path_match": "route",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "conditions": [
+           {
+            "value": "^(https?:)?//",
+            "operator": "rx",
+            "target": "ARGS:url",
+            "transforms": [
+             "urlDecodeUni",
+             "lowercase"
+            ]
+           }
+          ]
+         },
+         "attack_examples": [
+          {
+           "target": "/actions/app/resource-js?url=http://169.254.169.254/latest/meta-data/",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "GET",
+           "body": "url=http://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "method": "GET",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/actions/app/resource-js?url=https://evil.com/malicious.js",
+           "body": "url=https://evil.com/malicious.js"
+          },
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/actions/app/resource-js?url=%68%74%74%70://evil.com/malicious.js",
+           "method": "GET",
+           "body": "url=%68%74%74%70://evil.com/malicious.js"
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "url=/cpassets/abc12345/js/script.js",
+           "method": "GET",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/actions/app/resource-js?url=/cpassets/abc12345/js/script.js"
+          },
+          {
+           "body": "url=cpassets/abc12345/js/script.js?v=123",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/actions/app/resource-js?url=cpassets/abc12345/js/script.js?v=123",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_17394418544050901425"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20083,
+   "candidatesTokenCount": 552,
+   "totalTokenCount": 21048,
+   "cachedContentTokenCount": 16395,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20083
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16395
+    }
+   ],
+   "thoughtsTokenCount": 413,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "9QEQa8PGMd6mxN8P3LShiQs"
+ }
+}
