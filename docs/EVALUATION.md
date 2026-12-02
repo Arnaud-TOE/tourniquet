@@ -244,4 +244,21 @@ pools.
   self-tests, merge filter and evaluator included), model `gemini-3.5-flash-lite`, thinking `high`. Scheduled
   run after the quota reset (~08:00 UTC, 2026-12-03): two development rows as a crash check (not reported), then
   **E6 on pool D and live** (headline), then E3 (agent v2) on pool D as the same-rows baseline.
+- 2026-12-02 ~16:45 UTC — **v4.1 supersedes the 15:20 freeze before any pool-D run** (pool D still untouched).
+  A line-by-line review, prompted by the owner, found: the SSRF self-test warning went silent on any regex
+  containing "(?:"; the merge step mislabelled an all-rules-dropped case as NO_DECISION; and a measurement gap —
+  bare probe requests of the authentication class only get authenticated twins, so an over-broad auth gate could
+  block anonymous visitors unseen. Changes: (1) evaluator, twins v3 only: the six generic anonymous requests
+  (home, search, login, API, download, static) must pass, else `ABSTAIN:BENIGN_HIT` — strictly harder; (2) agent:
+  the final patch is replayed on every example the agent itself proposed (+ mutations, tricky legitimate values,
+  generic traffic) and sent back once with the problems, a self-test is required before submitting, and code-found
+  route/parameter hints from the fix diff (and, for the repository member, from the changed files) are added to
+  the context; (3) runner: leak-flagged rows (never counted) are skipped in E6, the no-repository member is capped
+  at 10 turns. A real-model dry run was attempted with `gemini-3.5-flash` (separate quota) but it returned 503 on
+  every long request; unit tests with a scripted model cover the new paths.
+- 2026-12-02 16:48 UTC — **agent v4.1 frozen**: `agent_v4.config_sha256` =
+  `526f6700443c2b49fc61821c94a16a33c19c8bb4d4979743c44531e2eb42f965`, code at commit `ee204cb`, model
+  `gemini-3.5-flash-lite`, thinking `high`. Scheduled after the quota reset (08:10 UTC, 2026-12-03): one
+  development row (pool C CVE-2026-35672) as a crash check, then **E6 on pool D and live**, then E3 (agent v2) on
+  pool D as the same-rows baseline; the chain stops at the first error.
 
