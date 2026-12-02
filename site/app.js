@@ -60,7 +60,11 @@
     $("#kpis").innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   }
 
+  const leakTag = (c) => c && c.probe_withheld === false
+    ? ' <span class="tag dim" title="probe values appear in what the agent saw: not counted">leak · not counted</span>' : "";
+
   function rows(led) {
+    const devOnly = led.summary.development_conditions || {};
     const q = ($("#q").value || "").toLowerCase();
     const onlyAgent = $("#only-agent").checked;
     const list = led.rows.filter((r) => {
@@ -76,7 +80,8 @@
         <td>${yn(r.baseline.pl1, true)}</td>
         <td>${yn(r.baseline.pl2, true)}</td>
         <td>${r.twins || '<span class="na">0</span>'}</td>
-        <td>${pill(r.outcome)}</td>
+        <td>${pill((r.conditions.E3 || {}).outcome || r.outcome)}${leakTag(r.conditions.E3)}</td>
+        <td>${r.conditions.E5 && !devOnly.E5 ? pill(r.conditions.E5.outcome) + leakTag(r.conditions.E5) : r.conditions.E5 ? '<span class="na" title="development run, not a result">dev only</span>' : (r.conditions.E3 ? '<span class="na">—</span>' : pill(r.outcome))}</td>
       </tr>`).join("");
     $("#rows").querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => detail(led, tr.dataset.cve)));
   }
@@ -145,5 +150,5 @@
       $("#q").addEventListener("input", show);
       $("#only-agent").addEventListener("change", show);
     })
-    .catch((e) => { $("#rows").innerHTML = `<tr><td colspan="7">Could not load the ledgers: ${esc(e)}</td></tr>`; });
+    .catch((e) => { $("#rows").innerHTML = `<tr><td colspan="8">Could not load the ledgers: ${esc(e)}</td></tr>`; });
 })();

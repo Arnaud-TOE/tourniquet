@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tourniquet — probe-withheld virtual patching</title>
   <meta name="description" content="An AI agent drafts WAF rules from vulnerability advisories and fix diffs without seeing the exploit probe. Coraza + OWASP CRS decides.">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261202b">
 </head>
 <body>
   <header class="top">
@@ -19,6 +19,7 @@
       </div>
       <nav>
         <a href="#ledger">Ledger</a>
+        <a href="#deploy">Deployment</a>
         <a href="#protocol">Protocol</a>
         <a href="#limits">Limits</a>
         <a id="repo-link" href="#" rel="noopener">Source</a>
@@ -34,9 +35,15 @@
         It does <strong>not</strong> prove the vulnerability is fixed. Rules ship in count mode first.
       </p>
       <p class="lede">
-        When a CVE is published, teams wait weeks for a patch. Default WAF rules let most new attacks through.
-        Tourniquet drafts a temporary virtual patch from the <strong>advisory and the fix diff only</strong> —
-        the attack probe is withheld — then lets a deterministic WAF engine decide whether it may ship.
+        When a CVE is published, teams wait days or weeks for the vendor fix, and stock WAF rules miss most fresh
+        attacks. Tourniquet asks one precise question: <strong>can an AI agent write a safe, surgical virtual patch from
+        the advisory and the fix diff alone — without ever seeing the attack?</strong> The probe is withheld, the rule
+        is hashed before a separate evaluator reveals it, and only Coraza decides. When in doubt, nothing ships.
+      </p>
+      <p class="reading">
+        <b>Honest reading.</b> On held-out CVEs a free-tier model produced a surgical patch for 2 of 13 (with either agent
+        version, on different CVEs). The pre-registered kill test (0/23) and the continuation gate failed and are shown
+        as such. What held: 22 flawed drafts were rejected by the WAF before shipping, and no false positive shipped.
       </p>
       <div class="kpis" id="kpis"><!-- filled by app.js --></div>
       <p class="meta" id="meta"></p>
@@ -56,7 +63,7 @@
           <thead>
             <tr>
               <th>CVE</th><th>What</th><th>Class</th><th title="Stock OWASP CRS v4, paranoia level 1">CRS PL1</th>
-              <th title="Stock OWASP CRS v4, paranoia level 2">CRS PL2</th><th>Twins</th><th>Outcome</th>
+              <th title="Stock OWASP CRS v4, paranoia level 2">CRS PL2</th><th>Twins</th><th title="advisory + fix diff">Agent v2 (E3)</th><th title="advisory + fix diff + vendor code">Agent v3 (E5)</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -67,11 +74,26 @@
 
     <section id="detail" class="detail hidden" aria-live="polite"></section>
 
+    <section id="deploy">
+      <h2>Deployment: count mode, then block mode</h2>
+      <p>The <code>gate</code> reverse proxy (Coraza + OWASP CRS v4) serves a frozen held-out patch in front of a stand-in
+        application on 127.0.0.1. Real HTTP traffic is replayed — benign twins, hidden probe, mutations — then the patch
+        is flipped to block mode by hot reload, without a restart (<code>make demo</code>).</p>
+      <pre class="term">CVE-2026-39938 · E5 · frozen rule sha256 15ccad3a367fe8ac…
+  Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graph_image.php`
+  or `/graph_json.php` or `/remote_agent.php` when parameter `graph_theme` matches `(\.\.|[/\\])`.
+  COUNT mode : benign 200 9/9 · attacks still 200 8/8 · patch hits logged 8
+  BLOCK mode : benign 200 9/9 · probe 403 1/1 · mutations 403 7/7</pre>
+      <p class="note">All four held-out surgical patches behave in deployment exactly as the evaluator predicted
+        (<code>data/demo/</code>). Rule-only latency of the surgical patches: 33–59 µs p50.</p>
+    </section>
+
     <section id="protocol">
       <h2>Protocol: probe withheld</h2>
       <ol class="steps">
-        <li><b>Freeze.</b> The pool (40 CVEs whose nuclei templates were added after the model cutoff, disjoint from the
-          90 development CVEs) and the benign twins are hashed and committed <em>before any model call</em>.</li>
+        <li><b>Freeze.</b> Four pools of fresh CVEs (nuclei templates first added from 2026-11-01, disjoint from the 90
+          development CVEs) and their benign twins are hashed and committed <em>before any model call</em>. Pools A and B
+          carried the kill test; pool C and the live pool were held out for the agent v2 / v3 comparison.</li>
         <li><b>See only the advisory and the fix.</b> The agent reads the NVD/GitHub advisory and a fix diff with tests,
           fixtures and proof-of-concept sections removed. A leak log checks that no attacker value from the hidden probe
           appears in what it saw.</li>
@@ -80,8 +102,9 @@
         <li><b>Reveal.</b> A separate evaluator replays the hidden probe, 8 named mutations and the frozen twins through
           Coraza. Only Coraza decides. Otherwise Tourniquet abstains and says why.</li>
       </ol>
-      <p class="note">Conditions reported side by side: E0 stock CRS · E1 no-model heuristic from the diff · E2 advisory only ·
-        E3 advisory + fix (headline) · E4 probe visible (ablation ceiling).</p>
+      <p class="note">Conditions: E0 stock CRS · E1 no-model heuristic from the diff · E3 advisory + fix (agent v2) ·
+        E5 advisory + fix + read-only vendor code at the fix commit (agent v3). Every amendment is dated in
+        <code>docs/EVALUATION.md</code>.</p>
     </section>
 
     <section id="limits">
@@ -92,7 +115,11 @@
         <li>Blocking a nuclei probe is not proof that every exploit variant is blocked. Mutation results are reported
           separately from exact-probe results.</li>
         <li>Benign twins are generated by code from the probe's endpoint; they are not production traffic.</li>
-        <li>Small n. Every rate on this page shows its denominator.</li>
+        <li>Small n. Every rate on this page shows its denominator; 95% intervals are wide (2/13 → 4–42%).</li>
+        <li>One free-tier model (<code>gemini-3.5-flash-lite</code>); stronger free models were unavailable (HTTP 503).
+          Google publishes no training cutoff for it; a memorization control recalled 0 of 30 routes.</li>
+        <li>Agent v3 (code reading) did not beat v2 on held-out data. The pre-registered gate failed and agent tuning
+          stopped.</li>
         <li>Not affiliated with OWASP, Coraza or ProjectDiscovery.</li>
       </ul>
     </section>
@@ -104,6 +131,6 @@
       <a href="https://coraza.io" rel="noopener">OWASP Coraza</a> (Apache-2.0) · NVD · GitHub Advisory Database (CC-BY-4.0).
       This page is static: it reads the committed ledgers in <code>data/</code> and calls no model.</p>
   </footer>
-  <script src="app.js"></script>
+  <script src="app.js?v=20261202b"></script>
 </body>
 </html>
