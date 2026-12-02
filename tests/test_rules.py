@@ -176,3 +176,23 @@ def test_body_conditions_see_form_json_and_text_bodies():
         "match": "route", "value": "/options/set"}},
         "conditions": [{"target": "ARGS", "operator": "rx", "value": "noauth"}]})
     assert any("case-sensitive" in w for w in warnings(cs))
+
+
+@pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+def test_any_path_scope_only_for_specific_headers():
+    def site_wide(cond):
+        return RuleIR.model_validate({"decision": "RULE", "scope": {"methods": ["GET"], "path": {
+            "match": "any", "value": "/"}}, "conditions": [cond]})
+
+    ok = site_wide({"target": "REQUEST_HEADERS:X-Original-URI", "operator": "present"})
+    assert lint(ok) == [] and "to any path" in explain(ok)
+    assert any("site-wide" in p for p in lint(site_wide({"target": "ARGS", "operator": "rx", "value": r"\.\./"})))
+    ua = site_wide({"target": "REQUEST_HEADERS:User-Agent", "operator": "contains", "value": "curl"})
+    assert any("site-wide" in p for p in lint(ua))
+    rule = compile_rule(ok, "CVE-2099-0008")
+    assert "REQUEST_FILENAME" not in rule
+    reqs = [HttpRequest(id="spoof", uri="/", headers={**H, "X-Original-URI": ["/.well-known/x"]}),
+            HttpRequest(id="plain", uri="/", headers=dict(H))]
+    with Judge() as j:
+        assert j.compile(rule) is None
+        assert [r.interrupted for r in j.evaluate(reqs, Profile(crs=False, rules=rule))] == [True, False]

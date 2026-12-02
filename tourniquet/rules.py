@@ -37,7 +37,7 @@ def _clean_path(v: str) -> str:
 
 
 class PathScope(BaseModel):
-    match: Literal["exact", "prefix", "suffix", "route", "regex"]
+    match: Literal["exact", "prefix", "suffix", "route", "regex", "any"]
     value: str = Field(min_length=1, max_length=256)
     alternatives: list[str] = Field(default_factory=list, max_length=3)  # more routes, same match kind
 
@@ -53,8 +53,8 @@ class PathScope(BaseModel):
 
     @model_validator(mode="after")
     def _no_regex_alts(self) -> PathScope:
-        if self.match == "regex" and self.alternatives:
-            raise ValueError("alternatives are not allowed with a regex path")
+        if self.match in ("regex", "any") and self.alternatives:
+            raise ValueError(f"alternatives are not allowed with a {self.match} path")
         return self
 
     def all_values(self) -> list[str]:
@@ -129,6 +129,12 @@ def lint(ir: RuleIR) -> list[str]:
     if ir.decision != "RULE" or ir.scope is None:
         return problems
     p = ir.scope.path
+    if p.match == "any":
+        if not any(c.target.lower().startswith("request_headers:") and c.target.split(":", 1)[1].lower()
+                   not in _COMMON_HEADERS and not c.negate and c.operator != "absent" for c in ir.conditions):
+            problems.append("a site-wide scope ('any') is only allowed with a positive condition on a specific "
+                            "non-standard request header (e.g. a spoofed proxy or routing header)")
+        return problems + _condition_lint(ir)
     for v in p.all_values():
         if v.strip() in _BROAD_PATHS:
             problems.append("path scope covers the whole site")
@@ -147,6 +153,15 @@ def lint(ir: RuleIR) -> list[str]:
         else:
             if all(rx.search(x) for x in ("/", "/index.html", "/a/b/c", "/static/app.js")):
                 problems.append("path regex matches unrelated paths (too broad)")
+    return problems + _condition_lint(ir)
+
+
+_COMMON_HEADERS = {"host", "user-agent", "accept", "accept-language", "accept-encoding", "connection", "cookie",
+                   "authorization", "content-type", "content-length", "referer", "origin", "cache-control"}
+
+
+def _condition_lint(ir: RuleIR) -> list[str]:
+    problems: list[str] = []
     for i, c in enumerate(ir.conditions):
         if c.operator == "rx":
             rx = re.compile(c.value)
@@ -176,6 +191,10 @@ def warnings(ir: RuleIR) -> list[str]:
             out.append(f"condition {i + 1}: JSON bodies are inspected field by field (each value and each name), not "
                        f"as raw text, so a pattern spanning several JSON fields never matches; use one "
                        f"ARGS:json.<field> condition per field instead")
+    for i, c in enumerate(ir.conditions):
+        if c.target == "QUERY_STRING":
+            out.append(f"condition {i + 1}: QUERY_STRING is the raw query only: double encoding and moving the "
+                       f"parameter to the body (GET->POST) bypass it; prefer ARGS or ARGS:<name>")
     if ir.scope is not None and ir.scope.path.match == "regex":
         out.append("regex paths are not tolerant to '//', '/./' or case tricks; prefer suffix or route")
     return out
@@ -238,14 +257,18 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
     methods = "|".join(sorted(set(ir.scope.methods)))
     head = (f'SecRule REQUEST_METHOD "@rx ^(?:{methods})$" '
             f'"id:{rid},phase:2,{action},log,msg:\'{msg}\',tag:\'tourniquet\',tag:\'{cve}\',chain"')
-    op, val = _path_condition(ir.scope.path)
+    site_wide = ir.scope.path.match == "any"
+    op, val = ("@unconditionalMatch", "") if site_wide else _path_condition(ir.scope.path)
     prelude: list[str] = []
-    if any(c.target == "REQUEST_BODY" for c in ir.conditions):
+    if site_wide and any(c.target == "REQUEST_BODY" for c in ir.conditions):
+        prelude.append(f'SecAction "id:{rule_id(cve, "body")},phase:1,pass,nolog,ctl:forceRequestBodyVariable=On"')
+    elif any(c.target == "REQUEST_BODY" for c in ir.conditions):
         # Coraza fills REQUEST_BODY only for form bodies. The patch carries its own phase-1 switch (scoped to the
         # route) so raw text/XML bodies are visible too, and also inspects parsed body fields (JSON) and their names.
         prelude.append(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "id:{rule_id(cve, "body")},phase:1,pass,nolog,'
                        f't:none,t:urlDecodeUni,ctl:forceRequestBodyVariable=On"')
-    links = [(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "t:none,t:urlDecodeUni', bool(ir.conditions))]
+    links = [] if site_wide else [(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "t:none,t:urlDecodeUni',
+                                    bool(ir.conditions))]
     for i, c in enumerate(ir.conditions):
         if c.operator in _COUNT_OPS:
             links.append((f'SecRule &{c.target} "{_COUNT_OPS[c.operator]}" "t:none', i < len(ir.conditions) - 1))
@@ -255,6 +278,8 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
         operand = f"@{c.operator}" + (f" {_esc(c.value)}" if c.value and c.operator not in _NO_VALUE_OPS else "")
         tf = "".join(f",t:{t}" for t in c.transforms)
         links.append((f'SecRule {target} "{neg}{operand}" "t:none{tf}', i < len(ir.conditions) - 1))
+    if not links:  # site-wide rule without conditions cannot pass lint; keep the SecLang well-formed anyway
+        head = head.replace(",chain\"", "\"")
     lines = prelude + [head]
     for text, more in links:
         lines.append("  " + text + (',chain"' if more else '"'))
@@ -301,6 +326,7 @@ def explain(ir: RuleIR) -> str:
     vals = " or ".join(f"`{v}`" for v in p.all_values())
     where = {"exact": f"to {vals}", "prefix": f"to paths starting with {vals}",
              "suffix": f"to paths ending with {vals}", "route": f"to paths containing the route {vals}",
+             "any": "to any path",
              "regex": f"to paths matching {vals}"}[p.match]
     if not ir.conditions:
         return f"Blocks every {m} request {where} (endpoint lockdown)."

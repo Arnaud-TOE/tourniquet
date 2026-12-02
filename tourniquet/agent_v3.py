@@ -30,10 +30,11 @@ MAX_TURNS = 20
 
 _RULE_V3: dict[str, Any] = copy.deepcopy(_RULE)
 _props = _RULE_V3["properties"]
-_props["path_match"]["enum"] = ["route", "suffix", "exact", "prefix", "regex"]
+_props["path_match"]["enum"] = ["route", "suffix", "exact", "prefix", "regex", "any"]
 _props["path_match"]["description"] = ("'route': the route's segments anywhere in the path, sub-paths included "
                                        "(use for routes with path parameters or sub-resources); 'suffix': the "
-                                       "path ends with the route; avoid 'regex'.")
+                                       "path ends with the route; 'any': every path, only for attacks carried by "
+                                       "a specific non-standard request header; avoid 'regex'.")
 _cond = _props["conditions"]["items"]["properties"]
 _cond["operator"]["enum"] = _cond["operator"]["enum"] + ["present", "absent"]
 _cond["operator"]["description"] = ("'present'/'absent' test whether a named field (REQUEST_HEADERS:Name, "
@@ -92,12 +93,18 @@ and the diff: file paths, handler names and framework conventions usually reveal
 the endpoint and the input are identifiable instead of abstaining.
 3. Scope: use path_match="route" with the route's literal segments (it also matches sub-paths, e.g. route \
 "/api/v4/image" matches "/api/v4/image/abc.jpg", and ignores an unknown mount prefix); use "suffix" only for a \
-complete fixed path. List extra routes in more_paths. Methods: list GET, POST, PUT, PATCH and DELETE even if the \
-code registers fewer — method overrides and framework fallbacks make method-restricted patches easy to bypass.
+complete fixed path. Use the shortest distinctive segments, so that every API version and legacy mount is \
+covered (route "/manager/db_mode" covers both "/v2/manager/db_mode" and "/manager/db_mode"); list unrelated extra \
+routes in more_paths. If the attack is carried by a request header that legitimate clients never send (e.g. a \
+spoofed proxy, routing or internal header) and works on any URL, use path_match="any" with a condition on that \
+header. Methods: list GET, POST, PUT, PATCH and DELETE even if the code registers fewer — method overrides and \
+framework fallbacks make method-restricted patches easy to bypass.
 4. Conditions (1-3, all must hold): deny exactly what the fix starts rejecting (e.g. CR/LF, "../", shell \
 metacharacters, template delimiters, SQL comment or quoting syntax, a forged header); use an allow-list \
 (rx + negate=true) only when the fixed code enforces a strict format. If you cannot confirm the parameter name \
-or where it is read, target ARGS (every parameter). To require that a header, cookie or parameter be missing, use \
+or where it is read, target ARGS (every parameter). Prefer ARGS or ARGS:<name> over QUERY_STRING: arguments are \
+decoded and cover both the query and the body, so the patch survives encoding tricks and GET->POST. \
+To require that a header, cookie or parameter be missing, use \
 operator "absent" (a negated regex never fires on a missing field). JSON bodies are inspected field by field: \
 target ARGS:json.<field> (nested: json.a.b), one condition per field, never a raw-body regex spanning fields. \
 Values are URL-decoded once before matching; \
