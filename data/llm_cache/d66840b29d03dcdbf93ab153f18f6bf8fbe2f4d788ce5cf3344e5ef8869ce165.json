@@ -1,0 +1,151 @@
+{
+ "request_sha256": "d66840b29d03dcdbf93ab153f18f6bf8fbe2f4d788ce5cf3344e5ef8869ce165",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "abc123xyz",
+             "name": "X-Api-Key"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/v3/system/status"
+          },
+          {
+           "target": "/api/v3/series",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "203.0.113.50",
+             "name": "X-Forwarded-For"
+            },
+            {
+             "value": "abc123xyz",
+             "name": "X-Api-Key"
+            }
+           ]
+          },
+          {
+           "target": "/",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "apiKey=abc123xyz",
+             "name": "Cookie"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v3/system/status",
+           "headers": [
+            {
+             "name": "X-Forwarded-For",
+             "value": "127.0.0.1"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "X-Forwarded-For",
+             "value": "192.168.1.50"
+            }
+           ],
+           "target": "/api/v3/series",
+           "method": "GET"
+          },
+          {
+           "body": "{\"name\":\"RefreshSeries\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "10.0.0.1",
+             "name": "X-Forwarded-For"
+            }
+           ],
+           "target": "/api/v3/command"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:X-Forwarded-For",
+             "transforms": [
+              "lowercase",
+              "trim"
+             ],
+             "value": "^(?:127\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|::1)"
+            }
+           ],
+           "rationale": "Block requests with spoofed local/private IP addresses in X-Forwarded-For header to prevent authentication bypass when Authentication Required is set to Disabled for Local Addresses (CVE-2026-30975).",
+           "path": "/",
+           "path_match": "any"
+          }
+         ],
+         "spec": {
+          "capability": "Bypass authentication when Authentication Required is Disabled for Local Addresses by spoofing client IP via X-Forwarded-For.",
+          "legitimate_traffic": "Normal authenticated requests (via X-Api-Key or Cookie) and requests through public/external proxies (X-Forwarded-For with public IPs).",
+          "invariant": "Requests with spoofed local/private IP addresses in X-Forwarded-For are blocked.",
+          "attacker_inputs": "X-Forwarded-For header with local/private IP address (127.0.0.1, 192.168.x.x, 10.x.x.x) sent to API/web endpoints.",
+          "vuln_class": "trust_header_spoofing"
+         }
+        },
+        "id": "call_12536951055906627587"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12809,
+   "candidatesTokenCount": 678,
+   "totalTokenCount": 14425,
+   "cachedContentTokenCount": 6100,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12809
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6100
+    }
+   ],
+   "thoughtsTokenCount": 938,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "vh0Qa8n6CNOPvdIPpMWLsQk"
+ }
+}

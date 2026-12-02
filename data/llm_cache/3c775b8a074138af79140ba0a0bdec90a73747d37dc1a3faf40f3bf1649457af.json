@@ -1,0 +1,96 @@
+{
+ "request_sha256": "3c775b8a074138af79140ba0a0bdec90a73747d37dc1a3faf40f3bf1649457af",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/api/trpc/widget.rssFeed.getFeeds",
+           "method": "POST",
+           "body": "{\"urls\":[\"https://blog.example.com/rss.xml\"],\"maximumAmountPosts\":5}}",
+           "headers": [
+            {
+             "value": "authjs.session-token=valid-session-token",
+             "name": "Cookie"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Authenticated users or dashboard clients requesting public RSS feed URLs",
+          "invariant": "Requests to widget.rssFeed.getFeeds cannot target internal, loopback, or private IP ranges via RSS feed URLs",
+          "capability": "Force the server to perform arbitrary outbound HTTP requests to internal network, loopback, or private ranges (SSRF)",
+          "attacker_inputs": "widget.rssFeed.getFeeds tRPC procedure, urls parameter in request body/ARGS",
+          "vuln_class": "ssrf"
+         },
+         "rules": [
+          {
+           "path": "widget.rssFeed.getFeeds",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS",
+             "value": "(?:127\\.0\\.0\\.1|localhost|169\\.254\\.169\\.254|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|0\\.0\\.0\\.0|\\[::1\\])"
+            }
+           ],
+           "rationale": "Block SSRF attempts targeting loopback, private, or link-local IP ranges via RSS feed URLs in widget.rssFeed.getFeeds.",
+           "methods": [
+            "POST",
+            "GET"
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/trpc/widget.rssFeed.getFeeds",
+           "body": "{\"0\":{\"urls\":[\"http://127.0.0.1:8080/admin\"],\"maximumAmountPosts\":10}}"
+          }
+         ]
+        },
+        "id": "call_17819549377447160075"
+       },
+       "thoughtSignature": "Ep8JCpwJAVjVB3uDug0WwZ3V+CJi3+mLHCJyb5wVqvr5K1r0k/KUhVFv58V8n/OcANAXhF0iSVR66xbFJ0rwd2FS9iZaYGieo+kH7azv9fpImJAd/yghImwLxJNdaN1pDt8TZiUuXKPzeSBM2CfmIn60jlafzHhPkUKUaI8fOGFEFCcYYSGpJ5Tgvjm+2+eHOtnCgOaDFAs4nGQQ7hXOUsllbJJg7Virzmt4dw2KYuGLO90OWcTcfPyIN0fX84vUW30CMX0/cwtB0O3+mQyBTIjzWLb3fk7XikWXmkcpQ8dfvmxm+T4utM0zKLRVgfc9NQWn7nGf09bIJI4odwXBaY5QOjAQfTSKVbyZ4lpTAP90jGumqUeXEzrrNYKmmWSlMxHlt2BtQZMwvNzkPoYUhmrDH7Vvndmn69C8H4vVsoXAgyMCY9NwRt8H2odhpFA2A5E7hw+HH8OVEkHOL0oaRhYkg6LT+97ip98S+R/mYjuYW2l6E0ADLiPZvKElasgPgZAD8n4SR2UNBG2oJd1DZZEibuw6wYES2Ty9ZT3Be3n6HgV/jpHUifyaoeUSvjKlrbK7OQt/38Ibe0WysV1jQhtG4BV1Da4cRBp+dc6nnUPlzN8LYJjfSzqNwLl1sAn+1I8gUEAjg7HM4BI21AdtfCJwEXoD5TMTInmxOQyas9sPbglq3ejt8/ZCXRtyNPEwUsmBz1dAh0740p41RjJjbHaKzlxA9SRKP0xQbvzEjZ4ghUwkxpmY3S/Zvpg9Y5psQZnYsM1ke2GcPp06UYyvMd6eq/mudXTu7PLUzO4iPez4gtBdFHOH545zRUCNskupQ+H72CO8cYU6qP2pUQ6GXEQ3RQRMagAt1y0ev6DLvPdrPM+d37hTZnhM9tWTTcW1mzcXIcUh3yXczn3udDllkmmbLGavP5+MQMRehk2hCcV3OPTPM0nP22MjowXSODIYCzXOzovYvu9NH1YgIkIemYl+/SrJWjZxMzZ+JGDXCBrD/TdJQOMQ1InCloEFJTyL8EC564SnQACVqiU7X0IpYr1RsfSnjviIJ/HpRXkgVhyQvPsvoTXx3QzCKHSM4TOQDOQZIGCW0f8rpvMFMTx4Fsao7cSnmRisfmWXc4UZ290QzTrVXzm5OsYKbkCwePeUjU6BtjtZ9ueI4DWeVEAtEefvvYj2XsP+onIAz2EDAayVkvG9gL9AMwqqhwGBfTXdpJ45bGNX1WnDnjVx1HBj71M9KH0+XRhYr3SBO5pKMk6ZlYYiO6UXqTiFhGfkQnP+9KMxV86rtKM/kTwFH2tcsiaO4KXLAdkmkvL2d9rJ9rXP/wqAdFXeoMmljzL7F0aYiWG4Uz4fStYcpRn0aOn986Aly8wq5fKrlOUOSpZKfKPXVmGyIeUbnQCAt0ccI4kQrAJyFk+yXIRD1pKGcrh5PkXk3z2eP4H/fCYXSVXz0NaefAq8RLsJF6G/W0bjxJzSPKBI3av1lb4pmJweUkT1dWl3iMl7+oAR0mz8wK/kpsTQ7kD7UkOjApiq5SGF/UnKYrj6nV8Zk0GcZ11m4g+uAMyX9EWMeNl7FJXdeOSUEKvfYg=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 19817,
+   "candidatesTokenCount": 464,
+   "totalTokenCount": 20593,
+   "cachedContentTokenCount": 16243,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 19817
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16243
+    }
+   ],
+   "thoughtsTokenCount": 312,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "dR0Qa9OZLPWJxN8Ptc7FyAo"
+ }
+}

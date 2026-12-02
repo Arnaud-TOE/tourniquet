@@ -1,0 +1,168 @@
+{
+ "request_sha256": "1ed5123931b6be4a0fc2e763bed0717815c5eaf3bc3ed6f6d5bcf47b813e4e64",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [],
+           "path_match": "route",
+           "path": "/server/specs/graphql",
+           "rationale": "Block access to the REST GraphQL specification SDL endpoint which bypasses introspection controls.",
+           "methods": [
+            "GET",
+            "POST"
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "target": "ARGS:query",
+             "operator": "contains",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "removeWhitespace"
+             ],
+             "value": "server_specs_graphql"
+            }
+           ],
+           "rationale": "Block GraphQL queries requesting server_specs_graphql in the query parameter.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path": "/graphql",
+           "path_match": "route"
+          },
+          {
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path": "/graphql",
+           "rationale": "Block GraphQL queries requesting server_specs_graphql in the json body query field.",
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "ARGS:json.query",
+             "operator": "contains",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "removeWhitespace"
+             ],
+             "value": "server_specs_graphql"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/graphql",
+           "body": "{\"query\": \"{ articles { id title } }\"}",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "target": "/graphql/system",
+           "content_type": "application/json",
+           "body": "{\"query\": \"{ users_items { id email } }\"}"
+          },
+          {
+           "target": "/items/articles",
+           "method": "GET"
+          },
+          {
+           "target": "/server/info",
+           "method": "GET"
+          },
+          {
+           "target": "/graphql?query=%7Barticles%7Btitle%7D%7D",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Normal GraphQL data queries, item/collection CRUD operations, and system info requests.",
+          "capability": "Attacker can bypass GraphQL introspection restrictions to retrieve schema SDL structure via server_specs_graphql.",
+          "vuln_class": "graphql_access_control",
+          "attacker_inputs": "GraphQL query containing server_specs_graphql sent to /graphql or /graphql/system, or HTTP GET to /server/specs/graphql or /server/specs/graphql/system.",
+          "invariant": "Requests attempting to access schema SDL via server_specs_graphql or /server/specs/graphql are blocked."
+         },
+         "attack_examples": [
+          {
+           "target": "/graphql",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"query\": \"{ server_specs_graphql }\"}"
+          },
+          {
+           "method": "POST",
+           "body": "{\"query\": \"{ server_specs_graphql(scope: system) }\"}",
+           "target": "/graphql/system",
+           "content_type": "application/json"
+          },
+          {
+           "method": "GET",
+           "target": "/server/specs/graphql"
+          },
+          {
+           "target": "/server/specs/graphql/system",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/graphql?query=%7Bserver_specs_graphql%7D"
+          },
+          {
+           "method": "POST",
+           "body": "{query: \"{   \\n  server_specs_graphql \\n}\"}",
+           "target": "/graphql",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_1592527032216952372"
+       },
+       "thoughtSignature": "EvIGCu8GAVjVB3vZIt4ew44usVQm+2SDIOyvlaBgGfP4cXnZVtezNpYQH7+cwT5jIm5kz5GFRrcTgnRl/ytGSrB5rQuf6AIAIimaIen1f5WPl7GyurGyc+lpdy7gHkGaUcoAx1kqqaUY0HnhhgjgmOuJz96RUOAQO6nz9WGUCVFx4SbBJsYs+9NrEVRYoZX4h/1cItIOvQEQu+7LiQETtQ2WgyGqD82LXif4dMaqP/Go429WCtH4Mp1VfuC74Sk93Qw5JZY2p0WdpIWC7Avi2DkQWLI7feYPvbCdtpX1VNk4oDJUxEfHlVCZK5mqx0IVFscaravdOnDRaQ7+LgLoFqajXReA/c8DWsFAD58ShlsLIwiRDECvRQo3aNMwWs7oSJuR/obmCHvjygk7/thmBNth/dKnm584pAnvot7Mzl2u7DsHz2JfO+kFlVeuuZjlqMOQ9DUa7Nhj0RE0TeTclq36OwBnHksSKIJtimH/uD2Q26W49KWXnhfug2oRo/NCtLbjpAN+jKh608W8GQrhzWcpfGogAZClG/4RiPaP3hI5jylEaBAXX5kY1rfn+Rkye0DeeOHuUuj839l1O40yQxSSBP5FkDrBGfBJ4vjPsmOstGtdco/Rt3AvOt8cjmskJ12ykTnPxt4LV0aYI3g1aAxS9BJ3DzUeSjWA7rgT9b8svjWgh/gwWOd1t3Y9WX9LUWnQrCynzhR7U0Zyiq/H3gDRH8qYRDa4/Pha7NCDkjrQxOC3rvofvesHjOr+41niWL3rT6u1Y833t3ro+mdCSs+nBgrOd462X4DSTxYc46v2dq2KFsL6cAGUAdGWN0uOu6ZX9CfRsoyzY8FCQWGBv8z4c31dvSnHbvKrKfSlaZiu8VAYu1gK71FiyUsK60kep5TuB67G3CryMb7zpqmlmGeuAan3Jn3+ylmdiSTCRE/g2f1t3utMjAcme/zr7cKibVtOEQ6oLZcUw8ZrruwExyAu1KxuTcwBHm9X9ugff42SmdZwLgLFOj2RI0Ztz1FwLbg7jst19rzFlWBkEr0eKuctBvoXphpSS2IMnVA4tvMAtUnsJ8TzD9jS3Bns9IRlo2WagTQJO/dcNuBKerSPZHw2VJ1yHe0ylilvPwR7VPKojCQBPRKcMf78ECam54gL+5nEoqiZWfKByn35K7sqfjsyQZUa"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20731,
+   "candidatesTokenCount": 727,
+   "totalTokenCount": 21667,
+   "cachedContentTokenCount": 18263,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20731
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18263
+    }
+   ],
+   "thoughtsTokenCount": 209,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "HR4Qa_TZOoCynsEPkOjOkA0"
+ }
+}

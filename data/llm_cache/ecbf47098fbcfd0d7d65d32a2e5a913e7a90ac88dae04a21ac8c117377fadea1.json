@@ -1,0 +1,123 @@
+{
+ "request_sha256": "ecbf47098fbcfd0d7d65d32a2e5a913e7a90ac88dae04a21ac8c117377fadea1",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "HTTP requests to /api/v1/jobs and /api/v1/jobs/:id (GET, POST, PATCH, DELETE) without authentication credentials.",
+          "legitimate_traffic": "Authenticated users accessing jobs with valid Authorization headers, jwt cookies, or token query parameters.",
+          "invariant": "Requests to /api/v1/jobs endpoints must include valid authentication credentials (JWT cookie, Authorization header, or token parameter).",
+          "capability": "Unauthenticated users can view, create, update, and delete jobs via the Manager API.",
+          "vuln_class": "missing_authentication"
+         },
+         "rules": [
+          {
+           "path": "/api/v1/jobs",
+           "rationale": "Block unauthenticated access to /api/v1/jobs endpoints by requiring JWT cookie, Authorization header, or token query parameter, matching the authentication fix in CVE-2026-24124.",
+           "conditions": [
+            {
+             "target": "REQUEST_COOKIES:jwt",
+             "operator": "absent"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            },
+            {
+             "operator": "absent",
+             "target": "ARGS:token"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer eyJhbGciOi..."
+            }
+           ],
+           "target": "/api/v1/jobs"
+          },
+          {
+           "target": "/api/v1/jobs/123",
+           "headers": [
+            {
+             "value": "jwt=some-session-token",
+             "name": "Cookie"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "target": "/api/v1/jobs?token=secrettoken",
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/jobs"
+          },
+          {
+           "target": "/api/v1/jobs",
+           "method": "POST"
+          },
+          {
+           "target": "/api/v1/jobs/123",
+           "method": "DELETE"
+          }
+         ]
+        },
+        "id": "call_5248767370105536716"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13354,
+   "candidatesTokenCount": 461,
+   "totalTokenCount": 14774,
+   "cachedContentTokenCount": 10148,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13354
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10148
+    }
+   ],
+   "thoughtsTokenCount": 959,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Dx0Qa5vpLpi9vdIPvc-2wA0"
+ }
+}

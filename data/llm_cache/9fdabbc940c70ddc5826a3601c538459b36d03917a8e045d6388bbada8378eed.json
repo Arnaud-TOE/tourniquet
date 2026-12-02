@@ -1,0 +1,111 @@
+{
+ "request_sha256": "9fdabbc940c70ddc5826a3601c538459b36d03917a8e045d6388bbada8378eed",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block format/file_type query parameters containing non-alphanumeric characters (such as query injection delimiters like ? or &) to prevent SSRF via pict-rs parameter injection.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "present",
+             "target": "ARGS:format"
+            },
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS:format",
+             "value": "[^a-zA-Z0-9]",
+             "operator": "rx"
+            }
+           ],
+           "more_paths": [
+            "/api/v3/image_proxy"
+           ],
+           "path": "/pictrs/image/",
+           "path_match": "route"
+          },
+          {
+           "more_paths": [
+            "/api/v3/image_proxy"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:file_type",
+             "operator": "present"
+            },
+            {
+             "value": "[^a-zA-Z0-9]",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "target": "ARGS:file_type"
+            }
+           ],
+           "rationale": "Block format/file_type query parameters containing non-alphanumeric characters (such as query injection delimiters like ? or &) to prevent SSRF via pict-rs parameter injection.",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/pictrs/image/"
+          }
+         ],
+         "spec": {
+          "invariant": "The format and file_type query parameters must be purely alphanumeric (valid image formats) and free of query delimiters or injection vectors.",
+          "vuln_class": "ssrf",
+          "legitimate_traffic": "GET requests to image endpoints with valid format/file_type parameters (e.g. format=jpg, format=png, format=webp) or without parameters.",
+          "capability": "Unauthenticated SSRF via parameter injection into pict-rs requests (e.g. injecting ?proxy=...)",
+          "attacker_inputs": "GET /pictrs/image/{filename} and GET /api/v3/image_proxy via format or file_type query parameters"
+         }
+        },
+        "id": "call_6548875839189350776"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21837,
+   "candidatesTokenCount": 482,
+   "totalTokenCount": 23071,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 21837
+    }
+   ],
+   "thoughtsTokenCount": 752,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "tRwQa6iPI_brvdIP4cPgSQ"
+ }
+}

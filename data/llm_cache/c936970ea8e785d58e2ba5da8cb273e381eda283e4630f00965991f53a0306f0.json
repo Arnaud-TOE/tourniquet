@@ -1,0 +1,109 @@
+{
+ "request_sha256": "c936970ea8e785d58e2ba5da8cb273e381eda283e4630f00965991f53a0306f0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "capability": "Unauthenticated SSRF via rssFeed.getFeeds",
+          "attacker_inputs": "GET/POST /api/trpc/rssFeed.getFeeds with arbitrary cookies without session token",
+          "vuln_class": "ssrf",
+          "invariant": "Unauthenticated requests to rssFeed.getFeeds are blocked",
+          "legitimate_traffic": "Authenticated users accessing rssFeed.getFeeds with Cookie or Authorization header"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "foo=bar",
+             "name": "Cookie"
+            },
+            {
+             "name": "Host",
+             "value": "localhost:3000"
+            }
+           ],
+           "target": "/api/trpc/rssFeed.getFeeds?input=%7B%22json%22%3A%7B%22urls%22%3A%5B%22http%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data%2F%22%5D%2C%22maximumAmountPosts%22%3A5%7D%7D"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "rationale": "Block requests to rssFeed.getFeeds where both Cookie and Authorization headers are absent (unauthenticated requests).",
+           "path_match": "route",
+           "path": "rssFeed.getFeeds",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Cookie",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/trpc/rssFeed.getFeeds?input=%7B%22json%22%3A%7B%22urls%22%3A%5B%22https%3A%2F%2Fgithub.com%2Fhomarr-labs%2Fhomarr%2Freleases.atom%22%5D%2C%22maximumAmountPosts%22%3A5%7D%7D",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "better-auth.session_token=valid_session",
+             "name": "Cookie"
+            },
+            {
+             "name": "Host",
+             "value": "localhost:3000"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_5750777628652566507"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11311,
+   "candidatesTokenCount": 528,
+   "totalTokenCount": 12297,
+   "cachedContentTokenCount": 8135,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11311
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8135
+    }
+   ],
+   "thoughtsTokenCount": 458,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "LR0Qa5y3K9XrkdUP7O3n-AU"
+ }
+}

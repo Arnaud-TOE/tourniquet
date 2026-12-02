@@ -1,0 +1,140 @@
+{
+ "request_sha256": "901f03ce45c7cd2336bbbe6716c332c3d689932feba918cb1ada9fe891469f7e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "REQUEST_HEADERS:X-Forwarded-For set to local/loopback/private IP addresses (127.0.0.1, 192.168.1.100, ::1, 203.0.113.50, 127.0.0.1).",
+          "vuln_class": "trust_header_spoofing",
+          "capability": "Bypass authentication by spoofing the client IP address to a local address via X-Forwarded-For.",
+          "legitimate_traffic": "Normal HTTP requests without X-Forwarded-For, or with public client IP addresses forwarded by a proxy (203.0.113.50).",
+          "invariant": "Prevent spoofed local/private IP addresses in forwarded headers (X-Forwarded-For)."
+         },
+         "rules": [
+          {
+           "path_match": "any",
+           "path": "/",
+           "rationale": "Block requests with X-Forwarded-For header containing local, loopback, or private network IP addresses (127.0.0.1, 10.x, 192.168.x, 172.16-31.x, ::1, localhost) to prevent authentication bypass via trust header spoofing (CVE-2026-30975).",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-Forwarded-For",
+             "value": "^(?:127\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|::1|localhost)",
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/v3/system/status",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v3/system/status",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "203.0.113.50",
+             "name": "X-Forwarded-For"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v3/command",
+           "headers": [
+            {
+             "name": "X-Forwarded-For",
+             "value": "203.0.113.50, 198.51.100.25"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "value": "203.0.113.50, 127.0.0.1",
+             "name": "X-Forwarded-For"
+            }
+           ],
+           "target": "/api/v3/system/status",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v3/system/status",
+           "headers": [
+            {
+             "value": "127.0.0.1",
+             "name": "X-Forwarded-For"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "X-Forwarded-For",
+             "value": "192.168.1.100"
+            }
+           ],
+           "target": "/api/v3/queue",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_8027133648299896140"
+       },
+       "thoughtSignature": "Et0KCtoKAVjVB3vId496F27ps36bKQBkhaAx97SAcKJGkx4NtqU2uqBKXElEfP+Z0HWJPuV+fewprT/F9NTgxMvc8kkYEtK8sJ2PFnt580o0EFKk8aYaJOdj03davtnZ2rRerZ6JzxJBCfT3KruIHpGijzCiCbM537uPooNTPyo6HoD8Godbka+ALpU+AZZhaZXcHFXCx9JLM6OPFOEI0W+24jynFCuFQShGvxq/5pBGlDfHvKiaj1WNZ68AKHB75tIEFk2RWlc7Upp7nWGJ+dLrtKUFEFEjgzFyq2sQg8Yfb7StVP1LNBPhtF3GFTIVYRC2+fdYCCTqzvFc5ioxDKYY/Raq0QA/sEaTItX4lZlh4+6/F8FqhSJJfgKCXLfDoz65x9jsv5VEcE5GDpAI6V/NFBqg5urlMIqKrdWZoikYlO/oPflet6koKJZg7QqXIjI1Mja0UjPyOGAy8eby+oErwaBGFfey1BpbNgy62jx5FtvMefjCcvwUTX2LES2KQp5jkZ/+T+9a6usihv7vofxqTO4TwGjjNg6RxZx3yH+e2V/zONi7x8qhxsSNKClacQcBcBTk25ZsY78GMkDvVwMBpbMYlVe0Pe+mK81Jj6AsIdjQ94YwPD7tm/EjrKL4mHVt5sMQZhh6hFWmuneDDb6FFc5QRM+rD0OzS1rx7CU5jtR+vPX9cPOg5dL4XAYAm3y/dMjEatAToy3UPLGjUa6JbW0bjPWhN7tQrmgUdKqQfVqIXOmj5IUNHV0bKFqnr7MGP4Yp4jo6MZMmSJcH7H0FosCZSeRzkU6y3NEqFzqJq8SZ08yAaEnJRfRttpgyyZVFrE3YP+WD0i+5VkKVaAiaddw2Ng0fx6n1RgTXX/5ktVjTeFvjd/1SCeZ7oclSJjpcH5Kl0PAFPO2EOBbCgi01i0MPgUB4rjhKiT/Z+HKTWx1LVtQuGSS6dZDrWq6ZfrYgdCy16Ipcu5iYWBy1aMu8/MXka2X43ne50cN5k7XMAUw4xulgWE2ruaAsLD8OVdhHx6RnCdzL17tSfpw8xgn6EUmi1zHl1XZiSj4HmnEf1mlHRBrvr57KRU9my/edcduIbS27BZUKesJGeufKElLoGbFyEt6ht740zDZoNeTpHir3nPYMHDqCdpm9atMVCA12mFcaEWUBAbN9WfeOE4910mLu972vk65fOXBhfBZBTNc7qAzZUgIc0g8Y9EsWrCO9iSrREUxU3Ro9GfdClu64iDAJGF3YQvLcbXbc6Qjt5t13tKUzyq6X0HkU6GFGwbpBsjIbbCyVimeXy3+hmAWhnmFoYCnMqpT7j0OX9P+KblP9D2yumwS3Zqvy+cen6lVPQ1cmOcGImwXxd+rErOz9dLj1OkvCRMmUPoGRE4Pbs+Km8qvAGZoytme5u61I/Zoj8/8L7hGs8cElU/n4WD/O3+Z85tzRw8bpHWrU+oL73P/dg8tiM6ykvjqJKoyRG2HyhFqJzF5nUUa1FA81lzejSdPju+uLTqAqvT9HVygx/ZYTCH+7ZIG8PNsoGsvAvQfX7Gh6nO+20jgnfynXPxqbsuUIbHGEKENigHEX6JsUnS+K7XMhlgS4q9K5PxQTfO7BppqPTqUfT5yET0oOMT8iFb5ITZJMe4A7MHmUT1S+4n8WavmPk/ZtBQl2IU40mHPGfsRn8BpCHUiZ63i92BhKpN2HV9c5DfzhWG0Jz2RiRXJNiM7iGJIMQf/zxg7SN/Fvpie4pPq0c8jgxjZDzCp8VGtJS8qcFgpMMnCCkGs6uOGY5OR6AzOG7N9e5gzuNy4Ah5NVyei1yuBOq9RrKPUR/GnN9FoxDrzbLKQhwOg="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8511,
+   "candidatesTokenCount": 737,
+   "totalTokenCount": 9704,
+   "cachedContentTokenCount": 4067,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8511
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4067
+    }
+   ],
+   "thoughtsTokenCount": 456,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "nB0Qa9KNF_frkdUPw5bT8Qs"
+ }
+}

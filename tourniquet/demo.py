@@ -25,10 +25,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from .classes import is_auth_class, template_info
 from .models import HttpRequest
 from .mutations import mutate
 from .nuclei import load_probe
-from .rules import RuleIR, compile_rule, rule_sha256
+from .rules import RuleIR, compile_patch, compile_rule, rule_sha256
 from .twins import TwinSet
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -99,19 +100,28 @@ def run(pool: str, cve: str, condition: str) -> dict[str, Any]:
     cand = json.loads((DATA / pool / "runs" / cve / f"{condition}.candidate.json").read_text(encoding="utf-8"))
     if cand["decision"] != "RULE":
         raise ValueError(f"{cve} {condition}: the agent abstained, there is no patch to deploy")
-    ir = RuleIR.model_validate(cand["ir"])
-    block = compile_rule(ir, cve, mode="block")
+    if "rules" in (cand["ir"] or {}):  # agent v4 patches: several independent rules
+        irs = [RuleIR.model_validate(x) for x in cand["ir"]["rules"]]
+        block, count = compile_patch(irs, cve, "block"), compile_patch(irs, cve, "count")
+    else:
+        ir = RuleIR.model_validate(cand["ir"])
+        block, count = compile_rule(ir, cve, mode="block"), compile_rule(ir, cve, mode="count")
     if rule_sha256(block) != cand["seclang_sha256"]:
         raise ValueError("compiled rule does not match the frozen hash")
-    count = compile_rule(ir, cve, mode="count")
 
     manifest = json.loads((DATA / pool / "manifest.json").read_text(encoding="utf-8"))
     entry = next(e for e in manifest["entries"] if e["cve"] == cve)
-    probe = [r for r in load_probe(DATA / pool / "templates" / Path(entry["template_path"]).name).requests
-             if r.has_input()]
-    twins = TwinSet.model_validate_json((DATA / pool / "twins" / f"{cve}.json").read_text(encoding="utf-8")).twins
+    tpl = DATA / pool / "templates" / Path(entry["template_path"]).name
+    tv = int(cand.get("twins_version") or 2)
+    auth_class = tv >= 3 and is_auth_class(*template_info(tpl))
+    probe = [r for r in load_probe(tpl).requests if r.has_input() or auth_class]
+    twins_dir = "twins" if tv < 3 else f"twins_v{tv}"
+    twins = TwinSet.model_validate_json((DATA / pool / twins_dir / f"{cve}.json").read_text(encoding="utf-8")).twins
     muts = [m for r in probe for m in mutate(r).values()]
-    traffic = [("benign twin", t) for t in twins] + [("probe", r) for r in probe] + [("mutation", m) for m in muts]
+    def twin_kind(t: HttpRequest) -> str:
+        return "benign (auth)" if "+auth" in t.id or t.id.endswith(".authenticated") else "benign (anon)"
+
+    traffic = [(twin_kind(t), t) for t in twins] + [("probe", r) for r in probe] + [("mutation", m) for m in muts]
 
     app_port, gate_port = _free_port(), _free_port()
     app = ThreadingHTTPServer(("127.0.0.1", app_port), _Stub)
@@ -151,10 +161,10 @@ def run(pool: str, cve: str, condition: str) -> dict[str, Any]:
             before = len(events())
             rows: list[dict[str, Any]] = []
             times: list[float] = []
-            for kind, r in traffic:
+            for label, r in traffic:
                 status, ms = _send(gate_port, r)
                 times.append(ms)
-                rows.append({"kind": kind, "id": r.id, "method": r.method,
+                rows.append({"kind": label, "id": r.id, "method": r.method,
                              "path": r.uri.split("?", 1)[0][:80], "status": status, "ms": round(ms, 2)})
             time.sleep(0.3)
             hits = [e for e in events()[before:] if e["kind"] == "patch_hit"]
@@ -165,16 +175,28 @@ def run(pool: str, cve: str, condition: str) -> dict[str, Any]:
         app.shutdown()
 
     def tally(mode: str, kind: str, code: int) -> str:
-        rs = [x for x in phases[mode]["requests"] if x["kind"] == kind]
+        rs = [x for x in phases[mode]["requests"] if x["kind"].startswith(kind)]
         return f"{sum(1 for x in rs if x['status'] == code)}/{len(rs)}"
+
+    # As in the evaluator: mutations count only for probe requests the patch blocks (a probe may include a harmless
+    # preliminary request, e.g. fetching the home page).
+    blocked_probe = {x["id"] for x in phases["block"]["requests"] if x["kind"] == "probe" and x["status"] == 403}
+    rel = [x for x in phases["block"]["requests"] if x["kind"] == "mutation" and x["id"].split("~")[0] in blocked_probe]
+    gates_path = DATA / pool / "runs" / cve / f"{condition}.gates.json"
+    outcome = json.loads(gates_path.read_text(encoding="utf-8"))["outcome"] if gates_path.exists() else ""
 
     summary = {
         "pool": pool, "cve": cve, "condition": condition, "seclang_sha256": cand["seclang_sha256"],
         "count_mode_sha256": rule_sha256(count), "explanation": cand["explanation"],
-        "count_mode": {"benign_200": tally("count", "benign twin", 200), "attack_200": f"{sum(1 for x in phases['count']['requests'] if x['kind'] != 'benign twin' and x['status'] == 200)}/{len(probe) + len(muts)}",  # noqa: E501
+        "auth_class": auth_class, "outcome": outcome,
+        "count_mode": {"benign_200": tally("count", "benign", 200), "attack_200": f"{sum(1 for x in phases['count']['requests'] if not x['kind'].startswith('benign') and x['status'] == 200)}/{len(probe) + len(muts)}",  # noqa: E501
                        "patch_hits_logged": phases["count"]["patch_hits"], "median_ms": phases["count"]["median_ms"]},
-        "block_mode": {"benign_200": tally("block", "benign twin", 200), "probe_403": tally("block", "probe", 403),
-                       "mutations_403": tally("block", "mutation", 403), "median_ms": phases["block"]["median_ms"]},
+        "block_mode": {"benign_200": tally("block", "benign", 200),
+                       "benign_auth_200": tally("block", "benign (auth)", 200),
+                       "benign_anon_403": tally("block", "benign (anon)", 403),
+                       "probe_403": tally("block", "probe", 403),
+                       "mutations_403": f"{sum(1 for x in rel if x['status'] == 403)}/{len(rel)}",
+                       "median_ms": phases["block"]["median_ms"]},
         "phases": phases,
     }
     out = DATA / "demo" / f"{cve}.{condition}.json"
@@ -189,7 +211,11 @@ def print_summary(s: dict[str, Any]) -> None:
     c, b = s["count_mode"], s["block_mode"]
     print(f"  COUNT mode : benign 200 {c['benign_200']} · attacks still 200 {c['attack_200']} · "
           f"patch hits logged {c['patch_hits_logged']} · median {c['median_ms']} ms")
-    print(f"  BLOCK mode : benign 200 {b['benign_200']} · probe 403 {b['probe_403']} · mutations 403 "
-          f"{b['mutations_403']} · median {b['median_ms']} ms")
+    if s.get("outcome") == "PROTECTED_AUTH_GATE":
+        print(f"  BLOCK mode : authenticated 200 {b['benign_auth_200']} · anonymous 403 {b['benign_anon_403']} · "
+              f"probe 403 {b['probe_403']} · mutations 403 {b['mutations_403']} · median {b['median_ms']} ms")
+    else:
+        print(f"  BLOCK mode : benign 200 {b['benign_200']} · probe 403 {b['probe_403']} · mutations 403 "
+              f"{b['mutations_403']} · median {b['median_ms']} ms")
     for r in s["phases"]["block"]["requests"]:
-        print(f"    {r['status']}  {r['kind']:<11} {r['method']:<6} {r['path']}")
+        print(f"    {r['status']}  {r['kind']:<13} {r['method']:<6} {r['path']}")

@@ -1,0 +1,120 @@
+{
+ "request_sha256": "b22fe045f9f53b268deb1a540d5c0b36cdd250418664ee8bd4645357f8e143ad",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "body": "{\"0\":{\"urls\":[\"http://127.0.0.1:8080/admin\"],\"maximumAmountPosts\":10}}",
+           "method": "POST",
+           "target": "/api/trpc/widget.rssFeed.getFeeds",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"urls\":[\"http://localhost:3000/internal\"],\"maximumAmountPosts\":10}}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/trpc/widget.rssFeed.getFeeds"
+          },
+          {
+           "body": "{\"0\":{\"urls\":[\"http://169.254.169.254/latest/meta-data/\"],\"maximumAmountPosts\":5}}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/trpc/widget.rssFeed.getFeeds"
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"0\":{\"urls\":[\"https://github.com/homarr-labs/homarr/releases.atom\"],\"maximumAmountPosts\":10}}",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "authjs.session-token=valid-session-token",
+             "name": "Cookie"
+            }
+           ],
+           "target": "/api/trpc/widget.rssFeed.getFeeds"
+          },
+          {
+           "target": "/api/trpc/widget.rssFeed.getFeeds",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "authjs.session-token=valid-session-token",
+             "name": "Cookie"
+            }
+           ],
+           "body": "{\"urls\":[\"https://blog.example.com/rss.xml\"],\"maximumAmountPosts\":5}}",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Force the server to perform arbitrary outbound HTTP requests to internal network, loopback, or private ranges (SSRF)",
+          "attacker_inputs": "widget.rssFeed.getFeeds tRPC procedure, urls parameter in request body/ARGS",
+          "legitimate_traffic": "Authenticated users or dashboard clients requesting public RSS feed URLs",
+          "invariant": "Requests to widget.rssFeed.getFeeds cannot target internal, loopback, or private IP ranges via RSS feed URLs"
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS",
+             "value": "(?:127\\.0\\.0\\.1|localhost|169\\.254\\.169\\.254|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|0\\.0\\.0\\.0|\\[::1\\])"
+            }
+           ],
+           "path": "widget.rssFeed.getFeeds",
+           "rationale": "Block SSRF attempts targeting loopback, private, or link-local IP ranges via RSS feed URLs in widget.rssFeed.getFeeds.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_3440098886696758511"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18321,
+   "candidatesTokenCount": 697,
+   "totalTokenCount": 19570,
+   "cachedContentTokenCount": 14211,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18321
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14211
+    }
+   ],
+   "thoughtsTokenCount": 552,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "cB0Qa5hAnYKR1Q-ap8fACg"
+ }
+}

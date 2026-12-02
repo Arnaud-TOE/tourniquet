@@ -1,0 +1,115 @@
+{
+ "request_sha256": "c4921d9f8125006367fb1d18c463fa066e21f1cf74089dbbaaca6a0ac7f90490",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "path": "/signin",
+           "rationale": "Block open redirect via rd parameter by disallowing absolute URLs, protocol-relative URLs, or leading control/whitespace characters (including tabs) that bypass same-site validation.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:rd",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//|[\\x00-\\x20])"
+            }
+           ],
+           "more_paths": [
+            "/signout",
+            "/login",
+            "/logout"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/signin?rd=/chat"
+          },
+          {
+           "target": "/signin?rd=/settings?tab=general",
+           "method": "GET"
+          },
+          {
+           "target": "/signout?rd=/",
+           "method": "GET"
+          },
+          {
+           "target": "/signin?rd=/dashboard",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "invariant": "The rd parameter must only contain relative paths starting with a slash and must not contain protocol schemes, //, or leading whitespace/control characters.",
+          "capability": "Unauthenticated attackers can craft sign-in or sign-out links that redirect victims to external phishing sites by bypassing same-site validation using tab characters or absolute URLs in the rd parameter.",
+          "legitimate_traffic": "Users navigating back to internal pages after sign-in/sign-out via relative paths like /chat, /settings, or /dashboard.",
+          "vuln_class": "open_redirect",
+          "attacker_inputs": "rd parameter in query string of signin/signout endpoints (ARGS:rd) containing absolute URLs, protocol-relative URLs, or tab/whitespace-prefixed external URLs."
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/signin?rd=https://evil.com"
+          },
+          {
+           "method": "GET",
+           "target": "/signin?rd=%09https://evil.com"
+          },
+          {
+           "target": "/signin?rd=//evil.com",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/signout?rd=https://phishing.com"
+          }
+         ]
+        },
+        "id": "call_17760564347449177560"
+       },
+       "thoughtSignature": "EsAICr0IAVjVB3ufFMPulHHI+cPNGR8dEXW2bTAt2fWJu/kqWHfX4jx+FNZ6aSnQfMtK00KJ7HpsqOazBpYzauHGjAgAvj1fGnhXnXnc9CQ+bb08F+BLWby6kuXbhCSPtZOdpnZ1P8OytninAfoArOSs9rCcwK8BtyTqXA854SuDEbXdcWEudIkWdebK2MnwUrqn2e8Q/lU1oiBr/Vxm5b9mRYEM0d2+jg7lJyV7bNpuKZKbto2QCVHQfGpRIa7AvNlQwpcI1fsf1u5e3mZ3tOcVN78DxWaByJ8ae3C3EtU6+y/GggjVEQzc7OaCmIOzX39UsvMvLcM/qNLkPxFEl+7hI3FQS0Mt4gkH8uGpH1uehevLVCo4dR/kW7uiX5rKGuC6qzEHU8aosjOQyikiSDffzHObNE9RwlBS78HhC3nvlFd6V/2zUQrWfiA/94GQ9oHJ+nP6Nr45nr7lbdYe2iDnIXaIfrBlwYg2T1Y5uCjWcBouIGcuaeS8XuTorZv+N2welkRr231aQP2BZoZkCo+OTSFDuki/GuMZLBWLhzQpEttIBJqH9n686rkAjAnWlPEAhh34RbykoU+Gv4QY09+G0aG5uyoC+9FYNxRs2LN5AU/6DMmmERwLhMXZbwtpwq79MlspoO9xB193hgL9FHb29bBs7hdi69fZNFQx2yFm1uooq4dJox+sGsT3KV9AY4lUlTxrV0/ZzcNoBcUa4leKipUKEwFRitwJjutijxtn6gLVPPn7CY89kq0s+FtcdiSa1E8TIWTjUAS4htuR3qwUk+aKIiD+usLjQO+euda0odgQH4urdiNLPrn3neDWKl4ICrwLl/t6YjEAYHuu9UOyG1IJyFCUrAv6dqKBxKGu4g9zBDrQyM4u2lmWy5Q+mMWD/ssleucY0PyuPe2QYQD97OD48h8uYnv6CgzM1ZbJi7Uyyc4iyYAqWloKIgk/J0P30BeYz/OKEikYFAzo3fDyHHxDFH2Q2Tl9xcBBznh0CON4I2Pn1lIMJFtVzMKQai4N/tHcFgdJEqXT7y24Tx0Ycm4k9IPff4z+h7rlPrtHWEzDaQ+4fqyQaO1I4QPx1Ypg1SXKN4gFhQQGKjKwTzrcVZgXEqUEDA7jwnoG8GrcBR6A1QaeZRiLcNFEWd1Q1g6t0sG6gT6iLoKlcDw9B8yXZcOlUzkiphA5DPoo1ohRZw8F0Z6cs8wxUdWQ20rpjyFsws0VrcW3k7x6Sr8+rJWgteRFtYI0yELjtmRJRXqgG5HMif9TXgkzkqHruDlKsTXY7IgIvqNbvYN+lJDhiKbnVc2JsXPBfJT+dZs4Y41YcBaVMLkww+zuzhV12+0i5u8IqM/j1nJ4yJr60XWpMApiEYneFdeE8do7MMUKohyyMbdIFMggvurXbNsDXpjWLqmQAoG8rJb9XDwIrusRtlgdth16a843gqW51BG7bOXvfbo="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6292,
+   "candidatesTokenCount": 509,
+   "totalTokenCount": 7076,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6292
+    }
+   ],
+   "thoughtsTokenCount": 275,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "xBwQa6rLD9KlkdUP1ZiX6Ao"
+ }
+}

@@ -1,0 +1,105 @@
+{
+ "request_sha256": "f6f6d7244ab97331ff59b2d9b51e739a787dc0d6818dec5518bde38f3ccadc65",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/wiki/Special:Ask?q=Test&cursor=eyJ2IjoxLCJzb3J0X3Byb3AiOiI8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQifQ==",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=Test&p[cursor]=eyJ2IjoxLCJzb3J0X3Byb3AiOiI8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQifQ=="
+          }
+         ],
+         "spec": {
+          "invariant": "Cursor parameters must not contain executable script or XSS payloads",
+          "legitimate_traffic": "Legitimate requests to Special:Ask with valid cursors or no cursor",
+          "capability": "Reflected XSS via forged cursor pagination token in Special:Ask",
+          "attacker_inputs": "Special:Ask query parameter cursor or p[cursor] containing base64url encoded JSON with XSS payload",
+          "vuln_class": "xss"
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path": "/Special:Ask",
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "base64Decode"
+             ],
+             "target": "ARGS:cursor",
+             "operator": "detectXSS"
+            },
+            {
+             "operator": "detectXSS",
+             "transforms": [
+              "urlDecodeUni",
+              "base64Decode"
+             ],
+             "target": "ARGS:p"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block XSS payloads inside base64-encoded cursor parameters on Special:Ask"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=Test"
+          },
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=Test&cursor=eyJ2IjoxLCJzb3J0X3Byb3AiOiJNb2RpZmljYXRpb24gZGF0ZSJ9"
+          }
+         ]
+        },
+        "id": "call_10313487922025605815"
+       },
+       "thoughtSignature": "Eo4TCosTAVjVB3udZLlsYltETKCu0/GfndzMEVgk2COpeacP4z6lrR4J+xgRTpNRCOfmmhrJke1JbcR5PasJxbjEvZbqO4Ts4w/uRz13hle4cbxObCyXkR3nJkErqa02aHgklFD+rKxiC3pdLXS3fsPziFQ3KcQzydSFayNfUy/Ax6QXDk868pwyAAq6n1kzk+js/8muqSstRveSGkb08khTXR8xVlk6WRidMnRkDmyRgE10FzwBptxDvzjC1azjpuC2yWLeiVYqNZPghgxLdRqC7RwwkpD2erek0OVpi9XmtOucubdV4ZTXmlUyiczw7HvVW3FpaEGgb1jH0+wlIPeKxZTpYQQ9vnpi0CSFnKt4S6lVvg60nGi88/6wl/6DwgTM5elJcDx75cfqh5JKyeI/MaLdP4E+/59p81BNZE2M9RH9cel41u+Y0/ao/SnBSEzkEYjkrPWJQxLRoYSos1C8TSZocw9qZ1VTqEHGEwr1KsAWSfqFk4QeWeH1EUIrA+cCnbL/jTArKl5aSs/0lxy7pMqQxS8+xI/K9MrUUklCKDnmLlysPmn5D53TC72drOC+LY43AchqP4gF27sLnAdNm5/MvHeivT76vePov6mv71JEPW3l3ywHpv9mqPgoctX5kYTpj/efsKHrqcOj8vpZOVEKAUWrT/n/XiHTFkHy2irlMtY4oDObRUvcn8Whnmqpl7fNrYbPED/ljG/RxN8OmEh/HWigFw3BXxjcJeEobYGVK9CQSfbsT8Ce9H+uzvJW+x34gRH0zrATmMxdTpu+25LwoM3iikJIILbWMBWrMmyofTUBOUEJvNVTx+pW5N1xAPITuzhgGV7ATUhhRQ4DKriKb31D8Ts+GcOaotB7B1VWcoF84hr2oGn9+lZp1FWZE8D2UQxuEyX6tbFxe9WeY/BsHhJqfqWtWRLjiF1q9wCIHUb94i/c1oZa+je/BXWfuJRFvSZ7j/5ZjjM7auCrEl319TG836TphptkWoMJLDHsv8c0JG9TfFYVTjHvlk86K0gCl96MASsW7Ry+b38taBWDr9z2Khrdky63uzxslzLW0FQhhSwbvN3GGYFVipkEPbP/W1G6JiIk6P49pWY3GAB2brwjhMu5bgsEY2ztPdKol8+q8Ht/36dojaOTv7f5bkkGvlLQpYdSDlORk59pGe7u3Mne44dVNx3Lw4PYiq2ZLWhPJbjU/TeCvvFyDc3Ti0uozEUcHbZmOamHzgHW/Bn5VKIHA3WJc6OJ1ilxydWFTF3i7GrKRpR9U6KbgvN+Dk60OKIlx+O6zHx4t007XtltF8H/1e6lBhWKwFeo4XZHey+8ZSoP1e53h3MbpGMvc2+nenLpnA+G+iwBAvnxJ/x3dchtN6NfLr/vKcaM05UnVDv3G7TjW5IWxLMCW+YJyeU0CUr0Kvq58klwxGz9ni6KRiAt5l3OOn1uzg91pEhnBR2Et0aCX/kPi0S82U+VOY8lI+ZzM1tuXYHFZSXeEuiA76IN8ZRc0QwxYTgcD1J8gQnW/HfZ+Hq4EWwLNvCl/wADrD+KUmxLbJfbUeWit1IChTXAzsKSA+WCDlfQUStMr+08XHNjrNmr0KR5D18WfAfz5hI9bPRD3mUUBudZ4Vc7OX62cl3ZWMjxZNlveBhLpiUu1/C3VkFGZSOK+xAeDtKenKvwEXXiL3ChyserNkXKhJ5QBdKKBTkJsKotGG2BOEjm+n6gWaf9dqODXDEITAcnVgIOLE/tcbJEuHjQEM2+1P/7qruDq91pUDTwTpi3pPyiLOnD2DtWpiBbBecMtYhiYmG/g5LbkcJKDKAehyF8/c3dsdA+88NH8eLnfbbGOLiPxPu4Md41mDUMqOMKPVNchxFtWCcltmFoCzb/z7/sgIO9sYy92F6ewWnNnm0g+FI9M5kJ/YbeyDzlA7JhPIRDxgX7Q1XmQh/Xya4wcvnK5Tgb2bfTNUdcsD2+12uhVE1YxLBCsnc7w1NMqmSWq36wUF3AhQPlqVXS9SLGpI+PlS7Kv0q0a9Y10iahsx9jlFSmlsffhGKQMAgX4qxqLWwkY9wKP6ODxIvvsj6mW9JKyAQpRksYmeq0MjTc7dQ148O8qEq6kJi3L9yhyS3zAMRBxrqM8Ab3espy+HMj8hHjwIE56SbMcTDHfTt9djNBpacanJZmEdx5tbdpfOZEa6MImuXw36SLBBHSLwT3DpZRQ1OUYbrfokqxXgGnMikkDvnCqJ/qVIQ1LSRv43wf+Pl/aCgwhqWgyC0cShvExa+epYF66HFrSTRYGHiQ8x7CTAwxa4nfvA1gsFCr1J6WydbrDMJ23OeHMIWvbXfZPdrPG5NwnoM22mSNNXIrSm0KLps1BIOtYfzx8PaoLTfDKMpcn7E/+xs7jdjROeWT88W0jmrOFih2qSOCn+UgScrmzoSNM9Hi/wiz7fmjA3XIuSYNjHPMx3SXiCkU26VfdaYVrSw1nsyB6U71g++2WHM9cGlZGHPzEBcHgZFYP4BptoD7bfG0NWKJCKkNOqTWLxXqfX6CSGwuK1q1t3jZlcWkjPe9g5+0u/sw9HRHU6ab86rlhG7iui6i8xbakFBrUazXDWoz9DfhVOZ2t2IzCx6wJZZ/niiaQ0tg71GhhVuNftDIcCvC1f+DLwkSl3KTe4EvgxxW3ak/ShzMyjL74D2UYvHhByPkOxJSYEh0OvbLn3kZa2QLLxLfrFolQTME9vOTDVAuzFaMJGE3IcKSNY4SuS8RbajIxytdVFZsDvP1HWeGSrJNEbmebNFcd3E/cV4FAXQEYBzMcmflm4uqM3tn4HoTkTxwt33d6sNKigcsdJo+FA/8PER+407jhOSjRpg56ZqaVGmUJcXbv2QW2niqr90/L03IsAOF9YOdTeivzGgmR/FLKt83oXtRyLx7Ol3Hhu2LlGo65A9wcVGMvh2lqBzcaL6e1E5dAPpHQdYxuV2CIvMLaOaIrir9C0jbwlb8PZfzlZ//L3bdgkXc+cCKtkU5mSL2zM+Q0/z3TFTslSGQXjSfarIfq3WHQUI3b8ZlStmZmP2Vj49DxeH3VeUnRLDXBIx3AFPUDPVUYaCNWyKxdH8jEBkBSxtPYQuZapxipaLWGWp/Tv604eJPnJ2WfHkO0zI2QyF2WvD+ClFQ+0P4/OUXunMTTStsHRMfHS0KW1Q+csZZbPXGfhNmisLZLiHdIudPxycRNBRXprJ3G/i4ezuG5jx4+LZS6A9Lz9ile/pZ7cra3YOBCqTj1SLtJeb/4zSal/6t1fB5Zg=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9564,
+   "candidatesTokenCount": 454,
+   "totalTokenCount": 10733,
+   "cachedContentTokenCount": 4070,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9564
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4070
+    }
+   ],
+   "thoughtsTokenCount": 715,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Nh4Qa9r1NY-Gxs0Pv7WJqQk"
+ }
+}

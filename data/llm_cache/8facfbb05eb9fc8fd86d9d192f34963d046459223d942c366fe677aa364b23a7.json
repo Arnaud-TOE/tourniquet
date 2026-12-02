@@ -1,0 +1,110 @@
+{
+ "request_sha256": "8facfbb05eb9fc8fd86d9d192f34963d046459223d942c366fe677aa364b23a7",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/graphql",
+           "method": "POST",
+           "body": "{ \"query\": \"{ items_collection(limit: 10) { id name } }\" }"
+          },
+          {
+           "method": "GET",
+           "target": "/items/articles"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/graphql",
+           "body": "{ \"query\": \"{ server_specs_graphql(scope: system) }\" }"
+          },
+          {
+           "method": "GET",
+           "target": "/specs/graphql/system"
+          },
+          {
+           "method": "GET",
+           "target": "/specs/graphql/items"
+          }
+         ],
+         "spec": {
+          "invariant": "The server does not expose schema SDL via server_specs_graphql or /specs/graphql when introspection is disabled.",
+          "capability": "Bypassing GraphQL introspection configuration settings to extract the full schema SDL structure (collections, fields, types, relationships).",
+          "legitimate_traffic": "Normal GraphQL queries fetching items, collections, or system data without requesting server_specs_graphql, and standard API requests.",
+          "attacker_inputs": "GET requests to /specs/graphql/:scope? and POST requests to /graphql or /graphql/system containing the server_specs_graphql query field.",
+          "vuln_class": "graphql_access_control"
+         },
+         "rules": [
+          {
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block access to specs/graphql endpoint which exposes GraphQL SDL schema when introspection is disabled.",
+           "conditions": [],
+           "path": "/specs/graphql"
+          },
+          {
+           "conditions": [
+            {
+             "operator": "contains",
+             "transforms": [
+              "lowercase"
+             ],
+             "target": "REQUEST_BODY",
+             "value": "server_specs_graphql"
+            }
+           ],
+           "path": "/graphql",
+           "rationale": "Block GraphQL queries requesting server_specs_graphql field when introspection is disabled.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_14015639673328378979"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8467,
+   "candidatesTokenCount": 448,
+   "totalTokenCount": 9964,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8467
+    }
+   ],
+   "thoughtsTokenCount": 1049,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "yB0Qa6WuKNzQvdIP5ZrCQQ"
+ }
+}

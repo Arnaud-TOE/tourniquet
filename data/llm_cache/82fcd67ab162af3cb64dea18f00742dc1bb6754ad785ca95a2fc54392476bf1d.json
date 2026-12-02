@@ -1,0 +1,122 @@
+{
+ "request_sha256": "82fcd67ab162af3cb64dea18f00742dc1bb6754ad785ca95a2fc54392476bf1d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block Special:Ask requests with script tags in cursor parameter.",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path": "/Special:Ask",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "<script",
+             "target": "ARGS:cursor",
+             "transforms": [
+              "base64Decode",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block Special:Ask requests with script tags in p[cursor] parameter.",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "transforms": [
+              "base64Decode",
+              "lowercase"
+             ],
+             "target": "ARGS:p.cursor",
+             "value": "<script"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path": "/Special:Ask"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&cursor=eyJ2IjoxLCJzb3J0IjoiSGFzIG1vZGlmaWNhdGlvbiBkYXRlIiwiaWQiOjEyM30%3D"
+          },
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&p%5Bcursor%5D=eyJ2IjoxLCJzb3J0IjoiUGVyc29uIiwiaWQiOjQ1Nn0%3D"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&cursor=eyJ2IjoxLCJzb3J0X3Byb3AiOiI8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ-In0%3D"
+          },
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&p%5Bcursor%5D=eyJ2IjoxLCJzb3J0X3Byb3AiOiI8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ-In0%3D"
+          }
+         ],
+         "spec": {
+          "vuln_class": "xss",
+          "capability": "Reflected XSS via forged cursor pagination token in Special:Ask.",
+          "legitimate_traffic": "Legitimate Special:Ask requests without cursor or with valid system-minted cursor tokens.",
+          "attacker_inputs": "Special:Ask query parameter cursor or p[cursor] containing a base64url-encoded JSON blob with script tags in sort_prop or sort_order.",
+          "invariant": "Cursor tokens passed to Special:Ask must not decode to payloads containing script tags or malicious HTML markup."
+         }
+        },
+        "id": "call_9442046022587320257"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16802,
+   "candidatesTokenCount": 687,
+   "totalTokenCount": 18305,
+   "cachedContentTokenCount": 12164,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16802
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12164
+    }
+   ],
+   "thoughtsTokenCount": 816,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "ih4Qa_qiD7yf28oPwIXs2Qg"
+ }
+}

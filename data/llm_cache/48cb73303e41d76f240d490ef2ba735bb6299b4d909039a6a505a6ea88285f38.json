@@ -1,0 +1,147 @@
+{
+ "request_sha256": "48cb73303e41d76f240d490ef2ba735bb6299b4d909039a6a505a6ea88285f38",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "GraphQL query containing server_specs_graphql sent to /graphql or /graphql/system, or HTTP GET to /server/specs/graphql or /server/specs/graphql/system.",
+          "legitimate_traffic": "Normal GraphQL data queries, item/collection CRUD operations, and system info requests.",
+          "capability": "Attacker can bypass GraphQL introspection restrictions to retrieve schema SDL structure via server_specs_graphql.",
+          "vuln_class": "graphql_access_control",
+          "invariant": "Requests attempting to access schema SDL via server_specs_graphql or /server/specs/graphql are blocked."
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "rationale": "Block access to the REST GraphQL specification SDL endpoint which bypasses introspection controls.",
+           "path": "/server/specs/graphql",
+           "path_match": "route",
+           "conditions": []
+          },
+          {
+           "path": "/graphql",
+           "rationale": "Block GraphQL queries requesting server_specs_graphql which exposes schema SDL and bypasses introspection controls.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "removeWhitespace"
+             ],
+             "operator": "contains",
+             "value": "server_specs_graphql",
+             "target": "REQUEST_BODY"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/graphql",
+           "method": "POST",
+           "body": "{\"query\": \"{ articles { id title } }\"}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"query\": \"{ users_items { id email } }\"}",
+           "method": "POST",
+           "target": "/graphql/system"
+          },
+          {
+           "method": "GET",
+           "target": "/items/articles"
+          },
+          {
+           "target": "/server/info",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/graphql?query=%7Barticles%7Btitle%7D%7D"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/graphql",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"query\": \"{ server_specs_graphql }\"}"
+          },
+          {
+           "target": "/graphql/system",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"query\": \"{ server_specs_graphql(scope: system) }\"}"
+          },
+          {
+           "target": "/server/specs/graphql",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/server/specs/graphql/system"
+          },
+          {
+           "target": "/graphql?query=%7Bserver_specs_graphql%7D",
+           "method": "GET"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/graphql",
+           "body": "{query: \"{   \\n  server_specs_graphql \\n}\"}"
+          }
+         ]
+        },
+        "id": "call_12775684424306416469"
+       },
+       "thoughtSignature": "EqwICqkIAVjVB3t40V5mwIY3DemILh/lkCNaVB9O3Un25+/U5khohMbGlUwUOleYYl68xBqOblJLY9neytNuPPYXwr4SPoLNqNYkWSjjW79U2wMhZ5xhJKva6q3sR2qg1XD58SosGu2tBXwLp8/jO3Jh1i/cNJJsM2PRauxyHBM4u2UDQvsDAXHW1KWU5ep40156NuCOx4ySWh2iIGrCr4WPpA/mZCvRVsdU2H8mYyq8iLmvDAjURhFzDDhzC7oh9P/DcIzWk1KBVzD6S5BuvTX0fOIbIn4XveUFWgGVJTawT4Yb+kbYUNf/gZ7+gzdRQcjJNorbztayP+4xdwfDGjRoEe5apypkY76IP6RiTvAM8LnKCYyHQ0zBf0yH82d+elYAeTwe2iahiixm8L8EFoQQraaeeGDPwGeMYsiaqHKvsSAvqNl+3mg02t4MzDFvb4/lgQyICeqZuj4oQRGmYJzMCHERZSx4GRB3GfcYCtM2zwC37u0/fzapcS4zzQT5p1o9jnmOJAqLegkxt3Z05zFE02d3wAfJNErENCuruUcPXRad/v9RuiHeC5+AtTBO3fUgfLgUQIi8LpeNb3ImqiA1FdW5wCDhNwYXEShNP/Xhjx+ox/K36L08WscDotQihxub6eXiDFQNe1gY5KAJ461F9gWkM8oHGDvRCzBEupS4B25d29vpFfrcTxp2Td9agyqivNRuIHAe1KGCr3JOPYpn6wox+p0z+zVuUDEfBunf/NV9AeReKzwfeC+K69CYp1aTA8MC0lfl1Od5h5f+9khu7WPr2GTotnghirlskRYHESBM5iKKXqw+8F4iL01bAqGEgvbPMc9NivHY2aN8V93ZuIPNzwaDGvD79mNL5WhhZX+hy+0m5lFIg3oqP0zMkxtRHsx41zjELhPCMPCy7BBr8K7zfAtgUAZjZBZ+qO6gMPoHBf771NMKd3c606JjH87MtL935wu2/x+gVkW8diuli8YGVy4iRfN9w02CLAvND0BDNh3mpJaBYIQzfS+F8YJgJoRRKQwHQAWcvc03j2D9XygQHWH/q1G/VTqk2ida61fDFcdI5xawBMnltUY8ZaoOPOFl+0Mwk68og1suZnwywsmd8bPmEbnBIoQNyT1crzaHWz9U8dpA3s2nCGK4JLoiEZTnbV1jTmCLs57pgNcKsH1BPhNhbAK6Q90ZzDb5XAO3MW2tsqL7JNpUP1mk9gUHzaE9CWg++8ynmWfaSN0YToRvIV90/RvipluVEE2B63KgNT4pZ7UWgEVGRH190WELn1WdL3XbnnQwiOqCo5R+zIv7K+PUxpR/qH4NQOPdwhQYOY3hh7ccJoV+z706Y3hXa/JDzafvuhw7x8vA1MNka13N+ChOhmFuQEBt4FG2U/mylrh6HE6XT8UF0sQgmZaEK+ZjhpkW4RByC7F/"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17420,
+   "candidatesTokenCount": 639,
+   "totalTokenCount": 18300,
+   "cachedContentTokenCount": 14196,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17420
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14196
+    }
+   ],
+   "thoughtsTokenCount": 241,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Eh4Qa9G5BJqd3boP8beHoQw"
+ }
+}

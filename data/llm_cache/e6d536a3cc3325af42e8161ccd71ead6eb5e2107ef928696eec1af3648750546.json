@@ -1,0 +1,130 @@
+{
+ "request_sha256": "e6d536a3cc3325af42e8161ccd71ead6eb5e2107ef928696eec1af3648750546",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "invariant": "The rd parameter must only contain relative paths starting with a slash and must not contain protocol schemes, //, or leading whitespace/control characters.",
+          "attacker_inputs": "rd parameter in query string of signin/signout endpoints (ARGS:rd) containing absolute URLs, protocol-relative URLs, or tab/whitespace-prefixed external URLs.",
+          "vuln_class": "open_redirect",
+          "capability": "Unauthenticated attackers can craft sign-in or sign-out links that redirect victims to external phishing sites by bypassing same-site validation using tab characters or absolute URLs in the rd parameter.",
+          "legitimate_traffic": "Users navigating back to internal pages after sign-in/sign-out via relative paths like /chat, /settings, or /dashboard."
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/signin?rd=https://evil.com"
+          },
+          {
+           "target": "/signin?rd=%09https://evil.com",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/signin?rd=//evil.com"
+          },
+          {
+           "target": "/signin?rd=/\\thttps://evil.com",
+           "method": "GET"
+          },
+          {
+           "target": "/signin?rd=/\\\\evil.com",
+           "method": "GET"
+          },
+          {
+           "target": "/signin?rd=javascript:alert(1)",
+           "method": "GET"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/signin",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//|[\\x00-\\x20]|/\\\\|/[^\\x00-\\x7f]*[\\x00-\\x20])",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS:rd"
+            }
+           ],
+           "more_paths": [
+            "/signout",
+            "/login",
+            "/logout"
+           ],
+           "rationale": "Block open redirect via rd parameter by disallowing absolute URLs, protocol-relative URLs, leading control/whitespace characters (including tabs), backslash bypasses, and whitespace after initial slash.",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/signin?rd=/chat",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/signin?rd=/settings?tab=user%20profile"
+          },
+          {
+           "target": "/signout?rd=/chat/123-abc_def.ghi?foo=bar#baz",
+           "method": "GET"
+          },
+          {
+           "target": "/signin?rd=/dashboard?q=hello+world",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_17014361432466815227"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8745,
+   "candidatesTokenCount": 603,
+   "totalTokenCount": 9908,
+   "cachedContentTokenCount": 6088,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8745
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6088
+    }
+   ],
+   "thoughtsTokenCount": 560,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "zRwQa_rYFeyN7M8P98zuuAk"
+ }
+}

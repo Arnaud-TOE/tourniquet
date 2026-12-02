@@ -1,0 +1,122 @@
+{
+ "request_sha256": "5cc55fe76b8b1ea47394c73fbbf380405733a4aa09166dc3703ffbfe3ff4d62d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D"
+          },
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&cursor=eyJ2IjoxLCJzb3J0IjoiSGFzIG1vZGlmaWNhdGlvbiBkYXRlIiwiaWQiOjEyM30"
+          },
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&p%5Bcursor%5D=eyJ2IjoxLCJzb3J0IjoiUGVyc29uIiwiaWQiOjQ1Nn0"
+          }
+         ],
+         "spec": {
+          "invariant": "Cursor tokens passed to Special:Ask must not decode to payloads containing XSS vectors.",
+          "capability": "Reflected XSS via forged cursor pagination token in Special:Ask.",
+          "legitimate_traffic": "Legitimate Special:Ask requests without cursor or with valid system-minted cursor tokens.",
+          "attacker_inputs": "Special:Ask query parameter cursor or p[cursor] containing a base64url-encoded JSON blob with XSS vectors.",
+          "vuln_class": "xss"
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:cursor",
+             "transforms": [
+              "base64Decode",
+              "lowercase"
+             ],
+             "value": "(?:<script|javascript:|onerror=|onload=|eval\\(|expression\\(|vbscript:|<img|<svg|iframe)"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block Special:Ask cursor parameter containing XSS vectors after base64 decoding.",
+           "path": "/Special:Ask",
+           "methods": [
+            "GET",
+            "POST"
+           ]
+          },
+          {
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "rationale": "Block Special:Ask p[cursor] parameter containing XSS vectors after base64 decoding.",
+           "conditions": [
+            {
+             "target": "ARGS:p.cursor",
+             "transforms": [
+              "base64Decode",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "value": "(?:<script|javascript:|onerror=|onload=|eval\\(|expression\\(|vbscript:|<img|<svg|iframe)"
+            }
+           ],
+           "path": "/Special:Ask"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&cursor=eyJ2IjoxLCJzb3J0X3Byb3AiOiI8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQifQ"
+          },
+          {
+           "target": "/wiki/Special:Ask?q=%5B%5BCategory%3AUser%5D%5D&p%5Bcursor%5D=eyJ2IjoxLCJzb3J0X3Byb3AiOiI8c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQifQ",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_4960255380131374600"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21095,
+   "candidatesTokenCount": 719,
+   "totalTokenCount": 22645,
+   "cachedContentTokenCount": 18266,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 21095
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18266
+    }
+   ],
+   "thoughtsTokenCount": 831,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "mB4Qa56eHdHjnsEP7M266A0"
+ }
+}

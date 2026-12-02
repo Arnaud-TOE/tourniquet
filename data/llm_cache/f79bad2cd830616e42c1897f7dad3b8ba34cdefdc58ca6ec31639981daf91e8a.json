@@ -1,0 +1,106 @@
+{
+ "request_sha256": "f79bad2cd830616e42c1897f7dad3b8ba34cdefdc58ca6ec31639981daf91e8a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "GET /api/v4/image/{filename} with query parameters file_type or format containing non-alphanumeric characters (e.g., query delimiters like ? and &) that inject parameters into pict-rs.",
+          "vuln_class": "ssrf",
+          "invariant": "The file_type and format query parameters must contain only alphanumeric characters, rejecting any query string injection or special characters.",
+          "capability": "An unauthenticated attacker can inject arbitrary query parameters (such as proxy) into the internal request to pict-rs via the file_type or format query parameters, leading to SSRF.",
+          "legitimate_traffic": "Legitimate requests to GET /api/v4/image/{filename} without query parameters or with clean alphanumeric file_type / format values (e.g., jpg, png, WEbP) and other query parameters like max_size."
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "rationale": "Block unauthenticated SSRF via file_type query parameter injection in image endpoint by ensuring file_type only contains alphanumeric characters.",
+           "path_match": "route",
+           "path": "/api/v4/image",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "[^a-zA-Z0-9]",
+             "transforms": [
+              "urlDecodeUni"
+             ],
+             "target": "ARGS:file_type"
+            }
+           ]
+          },
+          {
+           "path_match": "route",
+           "conditions": [
+            {
+             "value": "[^a-zA-Z0-9]",
+             "target": "ARGS:format",
+             "transforms": [
+              "urlDecodeUni"
+             ],
+             "operator": "rx"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path": "/api/v4/image",
+           "rationale": "Block unauthenticated SSRF via format query parameter injection in image endpoint by ensuring format only contains alphanumeric characters."
+          }
+         ]
+        },
+        "id": "call_688439663003523934"
+       },
+       "thoughtSignature": "ErYJCrMJAVjVB3tuGuAst3iVqNovfPdxemoxj/HBnKJ8PE/Gb9FuAKNWSkjoJ0aiCST1J1Z9N0WG9EJ2UdWs4rnFM/NiMCYsOGnrfTqFtnVbTernH6blZS+L7UqfoMFvEOZrUSnZDawXdY9/xgIrepid/qpsuPLlEEijl0EdHltvxWQArT3to8qBtjHmdkREGfSBgjDEKM9mSMlz6W6V44cfb4uG9iOPSQ76uMN4KrE5yU5OnndaJGCYeVDZFaBYDrDBxZtULMEAhSXI9uhXnEmSoWmojiufZzv2STLxo8L+Coukh3+eq+6epi3oiQR/T9Bu+lUn02MSB8lIwhwoj2sUJ+x7SaBebMocMYS5f5i+QDi86D3SE4RZ70m+5YU6gxMAkPGMpRJebgyYzGIumi/u9VIvcFrClYD30UIez+Mw9fsiVEJ2FkwOBFjxwxsytzbl+XM8H8+0S/saK5tfui2bUugsaNhVoNNndZqBmIxFsDveSlJZQbH7NY3mXCacy4kqYVl45xRh19FfnO6JWG+iuQo1k/KufxNSeRfBwnqJbxaxsdaEM1czsjEPGIcYxMHZfupcOGncfTExH/0dFjOkGxYvebLSpQDYwou9l/6ddLHaaNSYsCIWqqGRtoO72uYxU3d3t1S1RQa2xVRocdWLe1ChosEc35/Aelgq/P0jVWKS1+yGW9633P/w38kpzMTulaFMzH6DR09bkowv4apyTKdzxpXOSpVd9aiMj7KyAXurGCbWgiWwTTQ8xxfIljtnLRC3DKpBsXtta3dodkUlKBnQsfdPiN235J7/51XLMWeZO1eetYiImh/qyL1kAa6E5qXu3OSELFsKZZVoOpGgsu6ic+YWcmG7aeWznFltd6oXoY0wQbVwZGSyUWGrTsL/gsc8wQH7O6+0T/zPfxJz3MSMxPYDjwb57XLs+YhslvhFGpN9Esf97wjINuKqUCDpn+dVrq3rejcn6J6Cybb3fe7VRx5yVV+hduARG2RLYlEy0Iat316zp43hyHV8eIz5rvwB00GC6n6XLPygb9Ci0mOkJr56jo0qQc4hJNShEab5NdIyHGrNTiatuohQzsXQMnYUnqGdPLzZWB0+uqRK6Vf00EYuSHh4lNaubaQVzl6BNgaZG8EW16UUBivuoEN2LI4OiSYXY8Mz0jNGCM5pI13V6XwOewzi+KPZ5nx4YDmmmSTX/RxxTs724LDszxY1GKexaF8MtENlkumNewKnhgrSg2G4285hQqjNXWaymse65QKZaWry4YZIP31p3u+cV/jMQ3PujZJ26+jGbSy2diXX/8reRjQV0MhgagbNYiEWZHp4Ddm/jwXoxMqvhrpoPeCx40Oi12GLMgN76sGqasR7cV82EGOjeiy5BFdLo1vK6MEo0oKSmPmn5N9+wB6/yh3Mn6LOBmMDDLpV+BNFRb6fixCxHsKSnLEmB162ZNMR0Pg0lT2vnTs8+9NY3r6zHXon9tuS0sbRnXuATpgBglDJ9qZVODRJWH+53wSyCvl1JfRpcWbJfw923xrLfv5ZYFSV6ckvPSj1Cl8Qp7QBm2HVnLo9AqeQoZqtNfssIHsZNfZz5KZhhUSlD84Rnc1G/ztkcDMg"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14646,
+   "candidatesTokenCount": 445,
+   "totalTokenCount": 15386,
+   "cachedContentTokenCount": 10191,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14646
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10191
+    }
+   ],
+   "thoughtsTokenCount": 295,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "UhwQa87zNIG_vdIP3rzr6Aw"
+ }
+}

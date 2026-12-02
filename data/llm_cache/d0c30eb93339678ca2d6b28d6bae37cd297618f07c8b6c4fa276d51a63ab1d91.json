@@ -1,0 +1,102 @@
+{
+ "request_sha256": "d0c30eb93339678ca2d6b28d6bae37cd297618f07c8b6c4fa276d51a63ab1d91",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block SSRF attempts targeting loopback, private, or link-local IP ranges via RSS feed URLs in widget.rssFeed.getFeeds.",
+           "conditions": [
+            {
+             "value": "(?:127\\.0\\.0\\.1|localhost|169\\.254\\.169\\.254|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|0\\.0\\.0\\.0|\\[::1\\])",
+             "operator": "rx",
+             "target": "ARGS:urls"
+            }
+           ],
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "widget.rssFeed.getFeeds"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/trpc/widget.rssFeed.getFeeds",
+           "content_type": "application/json",
+           "body": "{\"urls\":[\"https://blog.example.com/rss.xml\"],\"maximumAmountPosts\":5}}",
+           "headers": [
+            {
+             "value": "authjs.session-token=valid-session-token",
+             "name": "Cookie"
+            }
+           ],
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"0\":{\"urls\":[\"http://127.0.0.1:8080/admin\"],\"maximumAmountPosts\":10}}",
+           "target": "/api/trpc/widget.rssFeed.getFeeds"
+          },
+          {
+           "target": "/api/trpc/widget.rssFeed.getFeeds",
+           "body": "{\"urls\":[\"http://localhost:3000/internal\"],\"maximumAmountPosts\":10}}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Force the server to perform arbitrary outbound HTTP requests to internal network, loopback, or private ranges (SSRF)",
+          "legitimate_traffic": "Authenticated users or dashboard clients requesting public RSS feed URLs",
+          "invariant": "Requests to widget.rssFeed.getFeeds cannot target internal, loopback, or private IP ranges via RSS feed URLs",
+          "attacker_inputs": "widget.rssFeed.getFeeds tRPC procedure, urls parameter in request body/ARGS"
+         }
+        },
+        "id": "call_16456954575826086574"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20820,
+   "candidatesTokenCount": 527,
+   "totalTokenCount": 21838,
+   "cachedContentTokenCount": 18273,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20820
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18273
+    }
+   ],
+   "thoughtsTokenCount": 491,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "eh0Qa8utC-uSvdIP0Iv1gAc"
+ }
+}
