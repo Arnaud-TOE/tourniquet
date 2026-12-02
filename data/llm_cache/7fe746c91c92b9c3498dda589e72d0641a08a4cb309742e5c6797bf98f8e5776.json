@@ -1,0 +1,101 @@
+{
+ "request_sha256": "7fe746c91c92b9c3498dda589e72d0641a08a4cb309742e5c6797bf98f8e5776",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "rule": {
+          "methods": [
+           "POST"
+          ],
+          "path_match": "suffix",
+          "rationale": "Block applyChatTemplate GraphQL queries attempting template injection via private/dunder attribute or key traversal (starting with underscore), preventing exposure of sensitive environment variables and internal module state as described in CVE-2026-53998.",
+          "path": "/graphql",
+          "conditions": [
+           {
+            "value": "applyChatTemplate",
+            "operator": "contains",
+            "target": "REQUEST_BODY"
+           },
+           {
+            "transforms": [
+             "urlDecodeUni",
+             "lowercase"
+            ],
+            "operator": "rx",
+            "target": "REQUEST_BODY",
+            "value": "(\\.__|\\[\\s*['\"]?_)"
+           }
+          ]
+         },
+         "benign_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"query\": \"mutation { applyChatTemplate(template: \\\"Hello {user.name}, welcome to {app.name}\\\") { result } }\"}",
+           "target": "/graphql"
+          },
+          {
+           "target": "/graphql",
+           "body": "{\"query\": \"{ __typename }\"}",
+           "content_type": "application/json",
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"query\": \"mutation { applyChatTemplate(template: \\\"{user.__class__.__init__.__globals__}\\\") { result } }\"}",
+           "target": "/graphql",
+           "method": "POST"
+          },
+          {
+           "target": "/graphql",
+           "body": "{\"query\": \"{ applyChatTemplate(template: \\\"{data[\\\"__globals__\\\"]}\\\") }\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_5201293329783237692"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 5716,
+   "candidatesTokenCount": 372,
+   "totalTokenCount": 6857,
+   "cachedContentTokenCount": 2027,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 5716
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 2027
+    }
+   ],
+   "thoughtsTokenCount": 769,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "5QYQa7DFEYG_vdIP3rzr6Aw"
+ }
+}

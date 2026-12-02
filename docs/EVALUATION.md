@@ -188,4 +188,15 @@ pools.
   not compilers. **Held-out A/B starts now**: E3 (v2) then E5 (v3) on `pool-c` (13 rows reach the agent) and `live`
   (2 rows). Gate unchanged: E5 ≥ 3 `PROTECTED_SURGICAL`, more than E3 on the same rows, 0 `BENIGN_HIT` on reported
   rules, 0 transcript leaks.
+- 2026-12-02 12:20 UTC — **held-out A/B result** (`pool-c` + `live`, 15 rows reach the agent; 2 rows are not
+  probe-withheld because the advisory + diff leak probe values — CVE-2026-129243, CVE-2026-77616 — so the
+  pre-registered count is over 13 rows): **E3 (agent v2) 2/13 `PROTECTED_SURGICAL`, E5 (agent v3) 2/13**, on
+  different CVEs (v3 only: CVE-2026-41327, CVE-2026-39938; v2 only: CVE-2026-133469, CVE-2026-53998). E5 also has
+  1 `BENIGN_HIT` (rule rejected by the evaluator, never shipped) and 1 `PROTECTED_LOCKDOWN` (live CVE-2026-41473,
+  count mode only). E1 (no model): 0/15. Memorization control: 0 of 30 condition-rows recalled the route.
+  All rows, leaks included: E3 3/15, E5 3/15.
+- 2026-12-02 12:30 UTC — **continuation gate: FAILED** (E5 2 < 3; E5 does not beat E3; 1 `BENIGN_HIT`). As
+  pre-registered, agent tuning stops. No further agent version is evaluated; the submission reports the
+  benchmark, the kill test, the held-out A/B and their negative result. The pipeline keeps running unchanged
+  (frozen v2 and v3) on CVEs published during the hackathon week (`live`), reported as they come.
 

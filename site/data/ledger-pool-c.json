@@ -1,6 +1,6 @@
 {
   "schema": "tourniquet.ledger/v1",
-  "generated_at": "2026-12-02T11:48:21+00:00",
+  "generated_at": "2026-12-02T12:26:55+00:00",
   "pool": "pool-c",
   "manifest_sha256": "1b432d5c50d6d0ae23d1c7a40c005227cf43c4acb3254946e19460ef11e005fb",
   "nuclei_commit": "c6db874bf0862f4ea7b5c55f09e66c92a6f376d3",
@@ -30,14 +30,56 @@
     "crs_pl2_blocked": 18,
     "baseline_measured": 34,
     "outcomes": {
-      "PENDING:AGENT": 13,
+      "ABSTAIN:PROBE_NOT_BLOCKED": 4,
+      "PROTECTED_LOCKDOWN": 1,
       "ABSTAIN:COVERED_BY_CRS_PL1": 9,
+      "ABSTAIN:NOT_WAF_PATCHABLE": 2,
+      "ABSTAIN:ADVISORY_TOO_THIN": 3,
       "ABSTAIN:UNSUPPORTED_TEMPLATE": 8,
-      "ABSTAIN:RESPONSE_ONLY": 4
+      "ABSTAIN:RESPONSE_ONLY": 4,
+      "PROTECTED_SURGICAL": 3
     },
     "dev_exposed": 0,
     "agent_stage": 13,
-    "by_condition": {},
+    "by_condition": {
+      "E3": {
+        "rows": 13,
+        "headline_rows": 11,
+        "outcomes": {
+          "ABSTAIN:PROBE_NOT_BLOCKED": 4,
+          "PROTECTED_LOCKDOWN": 1,
+          "ABSTAIN:NOT_WAF_PATCHABLE": 2,
+          "ABSTAIN:ADVISORY_TOO_THIN": 3,
+          "PROTECTED_SURGICAL": 3
+        },
+        "surgical_probe_withheld": 2,
+        "development_only": false
+      },
+      "E5": {
+        "rows": 13,
+        "headline_rows": 11,
+        "outcomes": {
+          "ABSTAIN:PROBE_NOT_BLOCKED": 5,
+          "ABSTAIN:MUTATION_FAIL": 1,
+          "ABSTAIN:NOT_WAF_PATCHABLE": 2,
+          "ABSTAIN:ADVISORY_TOO_THIN": 1,
+          "PROTECTED_SURGICAL": 3,
+          "ABSTAIN:BENIGN_HIT": 1
+        },
+        "surgical_probe_withheld": 2,
+        "development_only": false
+      },
+      "E1": {
+        "rows": 13,
+        "headline_rows": 13,
+        "outcomes": {
+          "ABSTAIN:ADVISORY_TOO_THIN": 12,
+          "ABSTAIN:PROBE_NOT_BLOCKED": 1
+        },
+        "surgical_probe_withheld": 0,
+        "development_only": false
+      }
+    },
     "development_conditions": {}
   },
   "rows": [
@@ -75,9 +117,153 @@
       },
       "twins": 18,
       "twins_sha256": "b9781255142a1f463b6046b11efd0b87f8a5c680935b75ae1329cd38129adf6c",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST requests to paths ending with `/Special:Ask` when parameter `cursor` matches the pattern `(<script|javascript:|onerror|onload|<(img|svg|iframe|body|object|embed|link|meta))`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:GET|POST)$\" \"id:1298745,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-77616',tag:'tourniquet',tag:'CVE-2026-77616',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*Special:Ask/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:cursor \"@rx (<script|javascript:|onerror|onload|<(img|svg|iframe|body|object|embed|link|meta))\" \"t:none,t:urlDecodeUni,t:base64Decode,t:lowercase\"",
+          "seclang_sha256": "a7259ebd6dc6eea2a9f0394e2836abd66526a13ced993224a0d3156c39dd7920",
+          "frozen_at": "2026-12-02T11:49:53Z",
+          "probe_withheld": false,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 5,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 42571,
+            "output_tokens": 1048,
+            "thinking_tokens": 14106
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/2",
+            "mutations": {},
+            "twins_blocked": "0/18",
+            "latency_us": {
+              "crs_only": {
+                "p50": 1634.6,
+                "p95": 3210.2,
+                "p99": 3469.8,
+                "mean": 1827.4,
+                "n": 20.0
+              },
+              "rule_only": {
+                "p50": 11.7,
+                "p95": 14.9,
+                "p99": 17.5,
+                "mean": 11.8,
+                "n": 20.0
+              },
+              "crs_plus_rule": {
+                "p50": 1742.7,
+                "p95": 2391.8,
+                "p99": 2840.4,
+                "mean": 1700.9,
+                "n": 20.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/Special:Ask` when any parameter looks like cross-site scripting (libinjection).",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1298745,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-77616',tag:'tourniquet',tag:'CVE-2026-77616',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*Special:Ask(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS \"@detectXSS\" \"t:none,t:base64Decode,t:urlDecodeUni\"",
+          "seclang_sha256": "fa29f968c15fdf54f6ffb66d21a8b1f5b6db4ef665b7e11b2e936159b75428bf",
+          "frozen_at": "2026-12-02T11:57:45Z",
+          "probe_withheld": false,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 18,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 198113,
+            "output_tokens": 1566,
+            "thinking_tokens": 8532
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/2",
+            "mutations": {},
+            "twins_blocked": "0/18",
+            "latency_us": {
+              "crs_only": {
+                "p50": 3564.0,
+                "p95": 4538.4,
+                "p99": 5238.2,
+                "mean": 3384.6,
+                "n": 20.0
+              },
+              "rule_only": {
+                "p50": 25.2,
+                "p95": 32.4,
+                "p99": 32.9,
+                "mean": 26.1,
+                "n": 20.0
+              },
+              "crs_plus_rule": {
+                "p50": 3818.6,
+                "p95": 4880.5,
+                "p99": 5355.6,
+                "mean": 3563.3,
+                "n": 20.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:13Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:PROBE_NOT_BLOCKED"
     },
     {
       "cve": "CVE-2026-44478",
@@ -115,9 +301,180 @@
       },
       "twins": 18,
       "twins_sha256": "b9bd1f7c64fbb4e39658413599c833aedc51679346b566f6d258894e6501f0b9",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "PROTECTED_LOCKDOWN",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET requests to paths ending with `/v1/onboarding/config` when parameter `token` does not match the pattern `\\\\S`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:GET)$\" \"id:1267583,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-44478',tag:'tourniquet',tag:'CVE-2026-44478',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*v1/+(?:\\./+)*onboarding/+(?:\\./+)*config/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:token \"!@rx \\\\S\" \"t:none\"",
+          "seclang_sha256": "93de2f51fa7905a3298a002bf3fe3395aebd9607ef93f1a77a75170d1d336035",
+          "frozen_at": "2026-12-02T11:50:24Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 24964,
+            "output_tokens": 717,
+            "thinking_tokens": 3623
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "2/2",
+            "mutations": {
+              "M5_param_pollution": true,
+              "M7_get_to_post": false,
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "18/18",
+            "latency_us": {
+              "crs_only": {
+                "p50": 1064.2,
+                "p95": 1354.0,
+                "p99": 1585.0,
+                "mean": 1085.6,
+                "n": 20.0
+              },
+              "rule_only": {
+                "p50": 22.3,
+                "p95": 31.1,
+                "p99": 43.3,
+                "mean": 23.5,
+                "n": 20.0
+              },
+              "crs_plus_rule": {
+                "p50": 268.1,
+                "p95": 302.0,
+                "p99": 305.3,
+                "mean": 261.4,
+                "n": 20.0
+              }
+            },
+            "crs_interference": [
+              "CVE-2026-44478#twin2.numeric",
+              "CVE-2026-44478#twin2.word",
+              "CVE-2026-44478#twin2.alnum",
+              "CVE-2026-44478#twin2.apostrophe",
+              "CVE-2026-44478#twin2.filename",
+              "CVE-2026-44478#twin2.unicode",
+              "CVE-2026-44478#twin2.email",
+              "CVE-2026-44478#twin2.sentence",
+              "CVE-2026-44478#twin2.authenticated",
+              "CVE-2026-44478#twin3.numeric",
+              "CVE-2026-44478#twin3.word",
+              "CVE-2026-44478#twin3.alnum",
+              "CVE-2026-44478#twin3.apostrophe",
+              "CVE-2026-44478#twin3.filename",
+              "CVE-2026-44478#twin3.unicode",
+              "CVE-2026-44478#twin3.email",
+              "CVE-2026-44478#twin3.sentence",
+              "CVE-2026-44478#twin3.authenticated"
+            ]
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "low"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:MUTATION_FAIL",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET requests to paths containing the route `/onboarding/config` when parameter `token` equals the number `0`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:GET)$\" \"id:1267583,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-44478',tag:'tourniquet',tag:'CVE-2026-44478',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*onboarding/+(?:\\./+)*config(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:token \"@eq 0\" \"t:none,t:trim,t:length\"",
+          "seclang_sha256": "42979aabf559249ad8f572b704ee29268e84fea222cb4deef7608c35aca8640a",
+          "frozen_at": "2026-12-02T12:00:16Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 16,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 182040,
+            "output_tokens": 1192,
+            "thinking_tokens": 12543
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "2/2",
+            "mutations": {
+              "M5_param_pollution": true,
+              "M7_get_to_post": false,
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/18",
+            "latency_us": {
+              "crs_only": {
+                "p50": 2209.0,
+                "p95": 3039.3,
+                "p99": 3119.4,
+                "mean": 2350.6,
+                "n": 20.0
+              },
+              "rule_only": {
+                "p50": 29.5,
+                "p95": 46.7,
+                "p99": 47.8,
+                "mean": 32.3,
+                "n": 20.0
+              },
+              "crs_plus_rule": {
+                "p50": 2198.4,
+                "p95": 3005.9,
+                "p99": 3123.1,
+                "mean": 2101.2,
+                "n": 20.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "low"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:15Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "low"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "PROTECTED_LOCKDOWN"
     },
     {
       "cve": "CVE-2026-77318",
@@ -190,9 +547,109 @@
       },
       "twins": 9,
       "twins_sha256": "be06354c4a5b58b873e18f6f68803b1472a835f4e239b3cc99d5b110b541d7c0",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:NOT_WAF_PATCHABLE",
+          "decision": "ABSTAIN",
+          "abstain_reason": "NOT_WAF_PATCHABLE",
+          "explanation": "No rule: the exploit cannot be told apart from legitimate traffic at the edge.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T11:50:37Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 1,
+          "tests_used": 0,
+          "tokens": {
+            "prompt_tokens": 3081,
+            "output_tokens": 122,
+            "thinking_tokens": 1640
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:NOT_WAF_PATCHABLE",
+          "decision": "ABSTAIN",
+          "abstain_reason": "NOT_WAF_PATCHABLE",
+          "explanation": "No rule: the exploit cannot be told apart from legitimate traffic at the edge.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:02:12Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 0,
+          "tokens": {
+            "prompt_tokens": 20133,
+            "output_tokens": 213,
+            "thinking_tokens": 2283
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:16Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:NOT_WAF_PATCHABLE"
     },
     {
       "cve": "CVE-2026-129448",
@@ -262,9 +719,109 @@
       },
       "twins": 9,
       "twins_sha256": "c4edeb5648460dd82a43ba73cbf1543e99eb18c856f4871cbdd2216f9263647f",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T11:50:49Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 1,
+          "tests_used": 0,
+          "tokens": {
+            "prompt_tokens": 2308,
+            "output_tokens": 87,
+            "thinking_tokens": 912
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:NOT_WAF_PATCHABLE",
+          "decision": "ABSTAIN",
+          "abstain_reason": "NOT_WAF_PATCHABLE",
+          "explanation": "No rule: the exploit cannot be told apart from legitimate traffic at the edge.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:02:18Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 1,
+          "tests_used": 0,
+          "tokens": {
+            "prompt_tokens": 3058,
+            "output_tokens": 107,
+            "thinking_tokens": 1249
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:18Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:ADVISORY_TOO_THIN"
     },
     {
       "cve": "CVE-2026-134748",
@@ -567,9 +1124,109 @@
       },
       "twins": 18,
       "twins_sha256": "e5d1f5f17a3928904961632c248130e8c31f84dc5cd1212917b5fef90c93a603",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:NOT_WAF_PATCHABLE",
+          "decision": "ABSTAIN",
+          "abstain_reason": "NOT_WAF_PATCHABLE",
+          "explanation": "No rule: the exploit cannot be told apart from legitimate traffic at the edge.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T11:51:12Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 2,
+          "tests_used": 1,
+          "tokens": {
+            "prompt_tokens": 9643,
+            "output_tokens": 373,
+            "thinking_tokens": 3479
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:04:05Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 12,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 130920,
+            "output_tokens": 1200,
+            "thinking_tokens": 8245
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:19Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:NOT_WAF_PATCHABLE"
     },
     {
       "cve": "CVE-2026-41327",
@@ -604,9 +1261,179 @@
       },
       "twins": 9,
       "twins_sha256": "be86d15795f72beadf731a346d305244a3f15c658c024c257c91bdbb46288e86",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks POST requests to paths ending with `/mutate` when the body (raw, or any parsed field or field name) matches the pattern `\"cond\"\\s*:\\s*\"[^\"]*\\}\\s*[a-zA-Z0-9_]+\\s*\\(`.",
+          "seclang": "SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*mutate/*$\" \"id:1006178,phase:1,pass,nolog,t:none,t:urlDecodeUni,ctl:forceRequestBodyVariable=On\"\nSecRule REQUEST_METHOD \"@rx ^(?:POST)$\" \"id:1758566,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-41327',tag:'tourniquet',tag:'CVE-2026-41327',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*mutate/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES \"@rx \\\"cond\\\"\\s*:\\s*\\\"[^\\\"]*\\}\\s*[a-zA-Z0-9_]+\\s*\\(\" \"t:none,t:urlDecodeUni,t:lowercase\"",
+          "seclang_sha256": "cecb4d97ac2120fda7bb5c96fa4c94ad1fe3052a07d42ada8def8070a9f01ff4",
+          "frozen_at": "2026-12-02T11:51:36Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 32429,
+            "output_tokens": 1365,
+            "thinking_tokens": 2551
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 4855.4,
+                "p95": 8373.0,
+                "p99": 8373.0,
+                "mean": 5219.6,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 48.3,
+                "p95": 156.4,
+                "p99": 156.4,
+                "mean": 69.1,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 5389.3,
+                "p95": 8055.0,
+                "p99": 8055.0,
+                "mean": 4895.4,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "PROTECTED_SURGICAL",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/mutate` when parameter `json.cond` matches the pattern `(query|\\{|\\})`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1758566,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-41327',tag:'tourniquet',tag:'CVE-2026-41327',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*mutate(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:json.cond \"@rx (query|\\{|\\})\" \"t:none,t:lowercase,t:urlDecodeUni\"",
+          "seclang_sha256": "6360b88147d961e664659f12c49a3afe2148a84811b164cfb36f746818633765",
+          "frozen_at": "2026-12-02T12:06:42Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 18,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 262296,
+            "output_tokens": 1721,
+            "thinking_tokens": 9776
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "1/1",
+            "mutations": {
+              "M3_case_swap": true,
+              "M5_param_pollution": true,
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 3722.6,
+                "p95": 6049.5,
+                "p99": 6049.5,
+                "mean": 3879.6,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 59.0,
+                "p95": 79.2,
+                "p99": 79.2,
+                "mean": 60.3,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 3517.7,
+                "p95": 5049.0,
+                "p99": 5049.0,
+                "mean": 3208.3,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST requests to paths ending with `/jemalloc` when any parameter matches the pattern `\\.\\.[/\\\\]|[\\r\\n]|[;|`$<>]|['\"]`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:GET|POST)$\" \"id:1758566,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-41327',tag:'tourniquet',tag:'CVE-2026-41327',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*jemalloc/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS \"@rx \\.\\.[/\\\\]|[\\r\\n]|[;|`$<>]|['\\\"]\" \"t:none,t:urlDecodeUni\"",
+          "seclang_sha256": "c0665836641f880124dd2b63d2c69355d400441de1da3f8702d8ff2c4762f48a",
+          "frozen_at": "2026-12-02T12:26:20Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 3917.8,
+                "p95": 6073.3,
+                "p99": 6073.3,
+                "mean": 4217.1,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 56.5,
+                "p95": 61.6,
+                "p99": 61.6,
+                "mean": 53.9,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 3429.8,
+                "p95": 6207.2,
+                "p99": 6207.2,
+                "mean": 3735.1,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:PROBE_NOT_BLOCKED"
     },
     {
       "cve": "CVE-2026-119757",
@@ -715,9 +1542,131 @@
       },
       "twins": 9,
       "twins_sha256": "6915438f90234372c0d6ad14ceb5ae94777f468e86bec2ff1871790ed9a0c2af",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T11:51:49Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 1,
+          "tests_used": 0,
+          "tokens": {
+            "prompt_tokens": 2414,
+            "output_tokens": 117,
+            "thinking_tokens": 1545
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/login` or `/users` when parameter `json.authData.anonymous.id` matches the pattern `[.*+?^${}()|[\\]\\\\]`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1351289,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-32248',tag:'tourniquet',tag:'CVE-2026-32248',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)(?:/+(?:\\./+)*login|/+(?:\\./+)*users)(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:json.authData.anonymous.id \"@rx [.*+?^${}()|[\\]\\\\]\" \"t:none\"",
+          "seclang_sha256": "73f7867e535021bedf58f53f7e10f000e7ceff5cc5dbedeff8eb537491668bfa",
+          "frozen_at": "2026-12-02T12:07:06Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 23417,
+            "output_tokens": 1177,
+            "thinking_tokens": 4644
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 3118.7,
+                "p95": 4192.3,
+                "p99": 4192.3,
+                "mean": 3125.5,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 62.7,
+                "p95": 79.5,
+                "p99": 79.5,
+                "mean": 62.3,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 2471.2,
+                "p95": 3554.2,
+                "p99": 3554.2,
+                "mean": 2652.7,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:24Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:ADVISORY_TOO_THIN"
     },
     {
       "cve": "CVE-2026-32275",
@@ -750,9 +1699,141 @@
       },
       "twins": 9,
       "twins_sha256": "4110d920b2a47a5f5c171a4670b0e1e870137718ed571132bd6d315f64d0790c",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T11:52:08Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 1,
+          "tests_used": 0,
+          "tokens": {
+            "prompt_tokens": 2306,
+            "output_tokens": 94,
+            "thinking_tokens": 1229
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:BENIGN_HIT",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/api` when parameter `callback` matches the pattern `[<>()\"'\\\\]`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1546356,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-32275',tag:'tourniquet',tag:'CVE-2026-32275',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*api(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:callback \"@rx [<>()\\\"'\\\\]\" \"t:none\"",
+          "seclang_sha256": "35a89aeff45c39ea1e7064a67271f7527d6338b5f76b892f6004827ca59e3d65",
+          "frozen_at": "2026-12-02T12:07:29Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 20079,
+            "output_tokens": 1419,
+            "thinking_tokens": 3750
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "1/1",
+            "mutations": {
+              "M1_urlencode": true,
+              "M2_double_urlencode": false,
+              "M3_case_swap": true,
+              "M4_param_reorder": true,
+              "M5_param_pollution": true,
+              "M7_get_to_post": true,
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "1/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 2940.2,
+                "p95": 4136.4,
+                "p99": 4136.4,
+                "mean": 2905.3,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 32.0,
+                "p95": 46.0,
+                "p99": 46.0,
+                "mean": 34.4,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 2515.0,
+                "p95": 4075.5,
+                "p99": 4075.5,
+                "mean": 2461.2,
+                "n": 10.0
+              }
+            },
+            "crs_interference": [
+              "CVE-2026-32275#twin0.apostrophe"
+            ]
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:25Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:ADVISORY_TOO_THIN"
     },
     {
       "cve": "CVE-2026-25242",
@@ -945,9 +2026,161 @@
       },
       "twins": 9,
       "twins_sha256": "736f0656d611934a7d8e588207586e8bae60f6950e46557b64d9b9464fda6a78",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST requests to paths ending with `/graph_image.php` or `/graph.php` or `/remote.php` when parameter `graph_theme` matches the pattern `\\.\\.`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:GET|POST)$\" \"id:1083486,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-39938',tag:'tourniquet',tag:'CVE-2026-39938',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)(?:/+(?:\\./+)*graph_image\\.php|/+(?:\\./+)*graph\\.php|/+(?:\\./+)*remote\\.php)/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:graph_theme \"@rx \\.\\.\" \"t:none,t:urlDecodeUni,t:lowercase\"",
+          "seclang_sha256": "5c6c133e1810c609cfa3d7aefd6ba045e54e4a9b8a1b24632dccc14e7733af28",
+          "frozen_at": "2026-12-02T11:52:34Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 20984,
+            "output_tokens": 983,
+            "thinking_tokens": 3795
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 4188.7,
+                "p95": 6909.8,
+                "p99": 6909.8,
+                "mean": 4380.2,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 29.7,
+                "p95": 48.2,
+                "p99": 48.2,
+                "mean": 32.7,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 3734.4,
+                "p95": 6271.9,
+                "p99": 6271.9,
+                "mean": 4129.7,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "PROTECTED_SURGICAL",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graph_image.php` or `/graph_json.php` or `/remote_agent.php` when parameter `graph_theme` matches the pattern `(\\.\\.|[/\\\\])`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1083486,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-39938',tag:'tourniquet',tag:'CVE-2026-39938',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)(?:/+(?:\\./+)*graph_image\\.php|/+(?:\\./+)*graph_json\\.php|/+(?:\\./+)*remote_agent\\.php)(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:graph_theme \"@rx (\\.\\.|[/\\\\])\" \"t:none,t:urlDecodeUni\"",
+          "seclang_sha256": "15ccad3a367fe8acf30c073b2f14531f9564967e962e371df7cfdc4dbc13ac60",
+          "frozen_at": "2026-12-02T12:09:37Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 13,
+          "tests_used": 2,
+          "tokens": {
+            "prompt_tokens": 120246,
+            "output_tokens": 1075,
+            "thinking_tokens": 4522
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "1/1",
+            "mutations": {
+              "M1_urlencode": true,
+              "M2_double_urlencode": true,
+              "M3_case_swap": true,
+              "M4_param_reorder": true,
+              "M5_param_pollution": true,
+              "M7_get_to_post": true,
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 4068.4,
+                "p95": 5223.8,
+                "p99": 5223.8,
+                "mean": 4196.1,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 33.2,
+                "p95": 60.2,
+                "p99": 60.2,
+                "mean": 38.5,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 3939.8,
+                "p95": 6877.1,
+                "p99": 6877.1,
+                "mean": 3931.8,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:27Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:PROBE_NOT_BLOCKED"
     },
     {
       "cve": "CVE-2026-33669",
@@ -1019,9 +2252,153 @@
       },
       "twins": 9,
       "twins_sha256": "f09eb3537d0a20975c0c937358bb5be14cf19986549e9707636df1a1db9143c9",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks POST/GET requests to paths ending with `/api/file/readDir` when the body (raw, or any parsed field or field name) matches the pattern `\\.\\.[/\\\\]|\\.\\.$`.",
+          "seclang": "SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*api/+(?:\\./+)*file/+(?:\\./+)*readDir/*$\" \"id:1603178,phase:1,pass,nolog,t:none,t:urlDecodeUni,ctl:forceRequestBodyVariable=On\"\nSecRule REQUEST_METHOD \"@rx ^(?:GET|POST)$\" \"id:1850054,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-33670',tag:'tourniquet',tag:'CVE-2026-33670',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*api/+(?:\\./+)*file/+(?:\\./+)*readDir/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES \"@rx \\.\\.[/\\\\]|\\.\\.$\" \"t:none,t:urlDecodeUni\"",
+          "seclang_sha256": "ddc7ad707d9adb8761ca51c81cde892bf14ebe3f9660b88477f9f210198ab775",
+          "frozen_at": "2026-12-02T11:53:00Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 16562,
+            "output_tokens": 1100,
+            "thinking_tokens": 2804
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 2398.9,
+                "p95": 3216.5,
+                "p99": 3216.5,
+                "mean": 2490.5,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 62.4,
+                "p95": 105.5,
+                "p99": 105.5,
+                "mean": 71.3,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 2539.8,
+                "p95": 3142.2,
+                "p99": 3142.2,
+                "mean": 2544.4,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/file/readDir` when any parameter matches the pattern `\\.\\.`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1850054,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-33670',tag:'tourniquet',tag:'CVE-2026-33670',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*api/+(?:\\./+)*file/+(?:\\./+)*readDir(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS \"@rx \\.\\.\" \"t:none,t:urlDecodeUni,t:lowercase\"",
+          "seclang_sha256": "cb7132d11d62ce81beaefc73318c4382ad7033979b891eb16b646f6b37c896a1",
+          "frozen_at": "2026-12-02T12:09:59Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 3,
+          "tests_used": 2,
+          "tokens": {
+            "prompt_tokens": 12666,
+            "output_tokens": 719,
+            "thinking_tokens": 2024
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 2247.4,
+                "p95": 3920.8,
+                "p99": 3920.8,
+                "mean": 2251.1,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 58.0,
+                "p95": 97.8,
+                "p99": 97.8,
+                "mean": 66.0,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 2077.2,
+                "p95": 2506.4,
+                "p99": 2506.4,
+                "mean": 1959.9,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:28Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "ABSTAIN:PROBE_NOT_BLOCKED"
     },
     {
       "cve": "CVE-2026-129243",
@@ -1054,9 +2431,169 @@
       },
       "twins": 18,
       "twins_sha256": "0e83be23a11125b6b95d2530e8ca1c7d062294717e781706aab8b3dde39e8cdf",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "PROTECTED_SURGICAL",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST requests to paths ending with `/ows` or `/wfs` or `/wms` when parameter `service` matches the pattern `/`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:GET|POST)$\" \"id:1146304,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-129243',tag:'tourniquet',tag:'CVE-2026-129243',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)(?:/+(?:\\./+)*ows|/+(?:\\./+)*wfs|/+(?:\\./+)*wms)/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:service \"@rx /\" \"t:none,t:urlDecodeUni\"",
+          "seclang_sha256": "351f73aec3f8997f404b88baea32e1ebcf1ae80160c6e0f26d9ee27dff54be34",
+          "frozen_at": "2026-12-02T11:53:26Z",
+          "probe_withheld": false,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 16968,
+            "output_tokens": 931,
+            "thinking_tokens": 2583
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "1/4",
+            "mutations": {
+              "M1_urlencode": true,
+              "M2_double_urlencode": true,
+              "M3_case_swap": true,
+              "M4_param_reorder": true,
+              "M5_param_pollution": true,
+              "M7_get_to_post": true,
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/18",
+            "latency_us": {
+              "crs_only": {
+                "p50": 2400.3,
+                "p95": 3001.5,
+                "p99": 3270.2,
+                "mean": 2346.3,
+                "n": 22.0
+              },
+              "rule_only": {
+                "p50": 21.0,
+                "p95": 35.2,
+                "p99": 51.4,
+                "mean": 22.8,
+                "n": 22.0
+              },
+              "crs_plus_rule": {
+                "p50": 2487.4,
+                "p95": 5591.9,
+                "p99": 6762.5,
+                "mean": 2957.0,
+                "n": 22.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "PROTECTED_SURGICAL",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/ows` or `/wfs` or `/wms` or `/wcs` when parameter `service` matches the pattern `/`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1146304,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-129243',tag:'tourniquet',tag:'CVE-2026-129243',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)(?:/+(?:\\./+)*ows|/+(?:\\./+)*wfs|/+(?:\\./+)*wms|/+(?:\\./+)*wcs)(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:service \"@rx /\" \"t:none,t:urlDecodeUni,t:lowercase\"",
+          "seclang_sha256": "19125e63167433a8bd24204fb769b290ec6f46bfdc611e00d8eed8dbe8796412",
+          "frozen_at": "2026-12-02T12:10:24Z",
+          "probe_withheld": false,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 23414,
+            "output_tokens": 1041,
+            "thinking_tokens": 4304
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "1/4",
+            "mutations": {
+              "M1_urlencode": true,
+              "M2_double_urlencode": true,
+              "M3_case_swap": true,
+              "M4_param_reorder": true,
+              "M5_param_pollution": true,
+              "M7_get_to_post": true,
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/18",
+            "latency_us": {
+              "crs_only": {
+                "p50": 2718.4,
+                "p95": 5826.1,
+                "p99": 6640.4,
+                "mean": 3299.8,
+                "n": 22.0
+              },
+              "rule_only": {
+                "p50": 36.7,
+                "p95": 72.5,
+                "p99": 121.4,
+                "mean": 42.9,
+                "n": 22.0
+              },
+              "crs_plus_rule": {
+                "p50": 2345.2,
+                "p95": 5266.7,
+                "p99": 5677.8,
+                "mean": 2950.9,
+                "n": 22.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:30Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "PROTECTED_SURGICAL"
     },
     {
       "cve": "CVE-2026-133469",
@@ -1092,9 +2629,155 @@
       },
       "twins": 2,
       "twins_sha256": "b10ea9416dfeaa22ec8a53ead70791dbead2574b3c2891f8c9b75882865affca",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "PROTECTED_SURGICAL",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/DELETE/PATCH requests to paths starting with `/rest/` when cookie `authenticationToken` matches the pattern `^j:|^\\{|^\\[`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1081853,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-133469',tag:'tourniquet',tag:'CVE-2026-133469',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)^/+(?:\\./+)*rest/\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule REQUEST_COOKIES:authenticationToken \"@rx ^j:|^\\{|^\\[\" \"t:none,t:urlDecodeUni,t:lowercase,t:removeWhitespace\"",
+          "seclang_sha256": "1f3d3b978250876d5390be1f48cc6f815968992ac9178a3e25fb7e763b6a852b",
+          "frozen_at": "2026-12-02T11:54:00Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 22736,
+            "output_tokens": 741,
+            "thinking_tokens": 6761
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "1/1",
+            "mutations": {
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/2",
+            "latency_us": {
+              "crs_only": {
+                "p50": 2563.4,
+                "p95": 3615.6,
+                "p99": 3615.6,
+                "mean": 2840.5,
+                "n": 3.0
+              },
+              "rule_only": {
+                "p50": 54.9,
+                "p95": 76.5,
+                "p99": 76.5,
+                "mean": 58.9,
+                "n": 3.0
+              },
+              "crs_plus_rule": {
+                "p50": 1867.0,
+                "p95": 3104.5,
+                "p99": 3104.5,
+                "mean": 2047.4,
+                "n": 3.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/rest/v0/users/me/authentication_tokens` when cookie `authenticationToken` matches the pattern `^j:?[\\{\\[]`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1081853,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-133469',tag:'tourniquet',tag:'CVE-2026-133469',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*rest/+(?:\\./+)*v0/+(?:\\./+)*users/+(?:\\./+)*me/+(?:\\./+)*authentication_tokens(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule REQUEST_COOKIES:authenticationToken \"@rx ^j:?[\\{\\[]\" \"t:none,t:urlDecodeUni\"",
+          "seclang_sha256": "e84d5a9e45aa5ad7320cded8e336ab7c6a8cf46d9bfcf36864d0aaf17469c936",
+          "frozen_at": "2026-12-02T12:14:29Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 18,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 216276,
+            "output_tokens": 1227,
+            "thinking_tokens": 6526
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/2",
+            "latency_us": {
+              "crs_only": {
+                "p50": 1205.1,
+                "p95": 1205.2,
+                "p99": 1205.2,
+                "mean": 1130.4,
+                "n": 3.0
+              },
+              "rule_only": {
+                "p50": 10.9,
+                "p95": 13.6,
+                "p99": 13.6,
+                "mean": 11.7,
+                "n": 3.0
+              },
+              "crs_plus_rule": {
+                "p50": 1209.3,
+                "p95": 1210.8,
+                "p99": 1210.8,
+                "mean": 1022.8,
+                "n": 3.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:31Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "PROTECTED_SURGICAL"
     },
     {
       "cve": "CVE-2026-117566",
@@ -1245,9 +2928,155 @@
       },
       "twins": 9,
       "twins_sha256": "5a81804ff67698d40285525461fdf31eb5a7920607390cc375f609a87b0b5a8f",
-      "conditions": {},
+      "conditions": {
+        "E3": {
+          "outcome": "PROTECTED_SURGICAL",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks POST/GET requests to paths ending with `/graphql` when the body (raw, or any parsed field or field name) contains `applyChatTemplate` and the body (raw, or any parsed field or field name) matches the pattern `(\\.__|\\[\\s*['\"]?_)`.",
+          "seclang": "SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*graphql/*$\" \"id:1623626,phase:1,pass,nolog,t:none,t:urlDecodeUni,ctl:forceRequestBodyVariable=On\"\nSecRule REQUEST_METHOD \"@rx ^(?:GET|POST)$\" \"id:1294592,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-53998',tag:'tourniquet',tag:'CVE-2026-53998',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*graphql/*$\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES \"@contains applyChatTemplate\" \"t:none,chain\"\n  SecRule REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES \"@rx (\\.__|\\[\\s*['\\\"]?_)\" \"t:none,t:urlDecodeUni,t:lowercase\"",
+          "seclang_sha256": "74828568174402a2c15c8536e2619a69e92b188850802c8b521191d5486ce0af",
+          "frozen_at": "2026-12-02T11:54:23Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 4,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 24527,
+            "output_tokens": 1238,
+            "thinking_tokens": 2686
+          },
+          "agent_config": "1a2629f9b7a1aed5c84fecbacc4d6dbfac6dbbb6401124b2fcbf775312c35d74",
+          "gates": {
+            "probe_blocked": "1/1",
+            "mutations": {
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 4887.7,
+                "p95": 8174.2,
+                "p99": 8174.2,
+                "mean": 5440.2,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 42.1,
+                "p95": 144.6,
+                "p99": 144.6,
+                "mean": 56.7,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 4177.3,
+                "p95": 13168.3,
+                "p99": 13168.3,
+                "mean": 5737.2,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E5": {
+          "outcome": "ABSTAIN:PROBE_NOT_BLOCKED",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graphql` when parameter `json.query` matches the pattern `\\\\.__?(class|globals|init|builtins|dict|subclasses|bases|mro|code|closure)__`.",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:DELETE|GET|PATCH|POST|PUT)$\" \"id:1294592,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-53998',tag:'tourniquet',tag:'CVE-2026-53998',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)/+(?:\\./+)*graphql(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule ARGS:json.query \"@rx \\\\.__?(class|globals|init|builtins|dict|subclasses|bases|mro|code|closure)__\" \"t:none,t:lowercase,t:urlDecodeUni\"",
+          "seclang_sha256": "8fce6abb8e1b2e5d9931ef76ba3f7964e38d8147320398f4674e73509ea96fdc",
+          "frozen_at": "2026-12-02T12:17:21Z",
+          "probe_withheld": true,
+          "model": "gemini-3.5-flash-lite",
+          "served_models": [
+            "gemini-3.5-flash-lite"
+          ],
+          "turns": 18,
+          "tests_used": 3,
+          "tokens": {
+            "prompt_tokens": 189480,
+            "output_tokens": 1957,
+            "thinking_tokens": 4939
+          },
+          "agent_config": "a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83",
+          "gates": {
+            "probe_blocked": "0/1",
+            "mutations": {},
+            "twins_blocked": "0/9",
+            "latency_us": {
+              "crs_only": {
+                "p50": 7469.6,
+                "p95": 10477.2,
+                "p99": 10477.2,
+                "mean": 8085.6,
+                "n": 10.0
+              },
+              "rule_only": {
+                "p50": 68.7,
+                "p95": 119.6,
+                "p99": 119.6,
+                "mean": 76.3,
+                "n": 10.0
+              },
+              "crs_plus_rule": {
+                "p50": 7117.4,
+                "p95": 11136.4,
+                "p99": 11136.4,
+                "mean": 7972.4,
+                "n": 10.0
+              }
+            },
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        },
+        "E1": {
+          "outcome": "ABSTAIN:ADVISORY_TOO_THIN",
+          "decision": "ABSTAIN",
+          "abstain_reason": "ADVISORY_TOO_THIN",
+          "explanation": "No rule: the advisory and fix do not identify the attack surface precisely enough.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-02T12:26:33Z",
+          "probe_withheld": true,
+          "model": "none (E1 heuristic)",
+          "served_models": [],
+          "turns": 0,
+          "tests_used": 0,
+          "tokens": {},
+          "agent_config": "E1-heuristic",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": []
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
-      "outcome": "PENDING:AGENT"
+      "outcome": "PROTECTED_SURGICAL"
     },
     {
       "cve": "CVE-2026-44373",

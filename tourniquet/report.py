@@ -136,7 +136,7 @@ def render() -> str:
            "## Held-out A/B — pool C + live (headline)", "",
            "Agent v2 (E3: advisory + fix diff) versus agent v3 (E5: + read-only vendor code at the fix commit). Both",
            "frozen before these rows were touched; same model (`gemini-3.5-flash-lite`), same compiler.", "",
-           *condition_table(HELD, ["E3", "E5"]), "", *paired(HELD, "E3", "E5"), "",
+           *condition_table(HELD, ["E1", "E3", "E5"]), "", *paired(HELD, "E3", "E5"), "",
            "## Pre-registered kill test — pools A + B (agent v2)", "",
            *condition_table(KILL, ["E1", "E3"]), "",
            "The kill test failed (0 surgical). Pools A and B were then analysed and used to develop agent v3; v3 runs",

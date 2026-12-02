@@ -1,0 +1,101 @@
+{
+ "request_sha256": "d89fb56c5e6e8390a9066c3736d9fa41aea63bfa4f7ad5334c11ea85c87ef451",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "rule": {
+          "rationale": "Block DQL injection in the cond field of upsert mutations by denying query blocks and curly braces in the cond parameter.",
+          "path_match": "route",
+          "conditions": [
+           {
+            "value": "([{}].*query|query\\s*\\{)",
+            "operator": "rx",
+            "target": "ARGS:json.cond",
+            "transforms": [
+             "lowercase"
+            ]
+           }
+          ],
+          "path": "/mutate",
+          "methods": [
+           "POST"
+          ]
+         },
+         "benign_examples": [
+          {
+           "body": "{\"set\": [{\"uid\": \"_:a\", \"name\": \"Alice\"}], \"cond\": \"@if(eq(val(v), 1))\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/mutate?commitNow=true"
+          },
+          {
+           "target": "/mutate?commitNow=true",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"mutations\": [{\"set\": [{\"uid\": \"_:a\"}], \"cond\": \"@filter(eq(name, \\\"Bob\\\"))\"}]}"
+          },
+          {
+           "target": "/mutate?cond=safe",
+           "body": "{\"set\": [{\"uid\": \"_:a\", \"name\": \"Charlie\"}]}",
+           "content_type": "application/json",
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"set\": [{\"uid\": \"_:a\", \"name\": \"Alice\"}], \"cond\": \"@if(eq(val(v), 1)) } query { q(func: ak()) { uid name } }\"}",
+           "target": "/mutate?commitNow=true",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "target": "/mutate?commitNow=true",
+           "body": "{\"mutations\": [{\"set\": [{\"uid\": \"_:a\"}], \"cond\": \"@filter(eq(name, \\\"Bob\\\")) } query { user(func: uid(0x1)) { name } }\"}]}",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_11826218740742940401"
+       },
+       "thoughtSignature": "EpgKCpUKAVjVB3tXvd9ReIUX5WuYSNESKSgSLHUmLhV0DmCq/fsRhg95Uw5HLP+Hv3v9tZJNx4h0g/us6kJAKP2MBzzdz8mrUBQuSRpH6fTMzt1pS0rMg01yMoubIYX5Plgvc0a61hLiOVVvBHw+b79HALSZolWvqLDY3xuDhG9XXu/0BlI0+lfRIKiiqDiSiHK1mt7LmlA5UmcJe5qTGmnD8H56+YqkO4a5vCfWdSRQpC1EvRuv+7VkYxoaZ/UA2VvU9/j2teCwQqJ5rAb8EEpL2tyXZwu2IurhOfltmsrVaaDTG0ctsUcp7FrCst6peJlK5su2qlWfivF56wzgupzOG5lasJ+vNTf6Vn+4IJ/YAMwIYYWjH5jFU3pPklZuruayVWaEZAXoGdgEEfj1Xuz5pwjmsk1FF4NmVPUo7voVchXAKraItn96FzZHr9+SGRsJAZttMnCuu6pXRZAXXUN4WvoomEUm3yBNyx9G0C5MKSfI+bmISvg9MeCmJjpdYhqaoRue5QSffWgshfikpLFWGkZrHS8100FDOJMQrAuiq9yDgCuhzcPasCxIUPqwAGF9fpGW2afPjbW26+BWb2+pLwXYvL6lgWnIft3XfEVk1KPH6DJT1AxpHVBd7w8i+85gfhOvrznT1eNY1SPhcLZxTCty15N2RdBekVzRYk/++YnE6D3meSzKwD82GEz6OQGGJh7yRHbFe5OWzzMP1LzR/BMcHbwH2fccC/GP1R5ZAfkD2nbL6IQScJAXVrDBGIVlIdJQV+RLqmbxoINDhpVnAoqIGp5YqJmO4iRQtPJNJzk3EDbneszLMASDflws1Zno0k1og2u8dPl5g2RFvl1QrNJGsmi+rB8h5thzAS0Ctd7Qe15cHoSi7ikdvZzA7HZZysEi5Ae2lIBWsgbGrQjoK1JuSMVPvzR3CZmkIWOwdRMMoCRA+syLhHf3zuj+ggXiTGpGoyKUEOODfW05C8kWTt/XkvSsVFt1HsFy4k50owUJc8cq6W5VBtJGlACYX900yy143eRVLDTBiSiqr8Oa5cI1G6lgID71PrpdlSnBaSnRl7L0lo8grqot6d6KcqJkH8mHRr8ikb0W58YEcwivDlhK5nxUHCO4Jgny55e1v+BFiS9/hV+R5UCcPzaumKz2NMTyD5j2+HM5SAxeJks/rDcoXHu53vFOdSxK0isAsZh634A6KvCy3ElfgTgCEBM0B6UgdBqZnDteZxp9vuJGM6Q30CH4NccrJvPTwwI+4Y0LjPk/XmdIV0szQjT/CULSh7FdplMsZXYEn3iGeqvY0ypwU5LKZMuA7xx4N27v07z2eA5u/HQFJX6CXVK1OmltMDF+VCin7l7KdbJqxigH8ZAZEDTEnOBqhloHaJvxSyy1ObZPAMkPpgUf0Vb8GK9yfRf8EQM3GD4st4fgFNXp1LRbsb0FRLVv3QJEBrLctGPpcg4LOfFiTwRvGvJ1m8m6zkSJnpgPbuV4o91N03S47umpHYbfleGJmyQXurx2Lwzf/O3kbLdIvwJzAc/XF3xmkhxjdj+6Ej0LV14HObKljL8j8Jsg/zu3LR67uj980V27vlWJsi2F5XshPIxaITACuQLJYH6nQAUKqYYa0ah3fZ554Vy+tkuux02C2cAQAGLc5n+lfBfmFcituz3ZEUe5ksU5SiG3laS5nI/JJ7503+qkE2kil+1yJdoUqQSYVhN0tlqIqtW8xm3YagIjCFmTWK9S+/CDMXg="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 23126,
+   "candidatesTokenCount": 457,
+   "totalTokenCount": 23925,
+   "cachedContentTokenCount": 20492,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 23126
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20492
+    }
+   ],
+   "thoughtsTokenCount": 342,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "xQkQa9SwCu_axs0P-73_mA4"
+ }
+}
