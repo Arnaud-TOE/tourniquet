@@ -245,6 +245,16 @@ def _rules(args: dict[str, Any]) -> list[RuleIR]:
     return [_rule_ir(x) for x in rules[:MAX_RULES]]
 
 
+def _class_warnings(args: dict[str, Any], ir: RuleIR) -> list[str]:
+    """Playbook reminders triggered by the agent's own spec (never by the probe)."""
+    vclass = str((args.get("spec") or {}).get("vuln_class") or "")
+    values = " ".join(c.value for c in ir.conditions)
+    if vclass in ("ssrf", "open_redirect") and not any(x in values for x in (":", "//", "http")):
+        return [f"spec says {vclass}: denying internal addresses or specific hosts misses attacker-controlled external "
+                f"hosts; deny any absolute URL (scheme 'xxx:' or a leading '//') in the input instead"]
+    return []
+
+
 def run_patch_test(args: dict[str, Any], cve: str, judge: Judge) -> dict[str, Any]:
     try:
         irs = _rules(args)
@@ -253,7 +263,8 @@ def run_patch_test(args: dict[str, Any], cve: str, judge: Judge) -> dict[str, An
     if not irs:
         return {"valid": False, "errors": [f"rules is empty: {_RULE_HINT}"]}
     out: dict[str, Any] = {"valid": True, "rules": [
-        {"explanation": explain(ir), "lint": lint(ir), "warnings": warnings(ir)} for ir in irs]}
+        {"explanation": explain(ir), "lint": lint(ir), "warnings": warnings(ir) + _class_warnings(args, ir)}
+        for ir in irs]}
     seclang = compile_patch(irs, cve)
     err = judge.compile(seclang)
     if err:
