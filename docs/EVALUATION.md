@@ -199,4 +199,8 @@ pools.
   pre-registered, agent tuning stops. No further agent version is evaluated; the submission reports the
   benchmark, the kill test, the held-out A/B and their negative result. The pipeline keeps running unchanged
   (frozen v2 and v3) on CVEs published during the hackathon week (`live`), reported as they come.
+- 2026-12-02 ~13:40 UTC — **E4 ablation** (pre-registered since day 1; frozen agent v2, probe visible, diagnostic
+  only, never counted as probe-withheld) on the 15 held-out rows: **4/15 `PROTECTED_SURGICAL`** versus 3/15 for the
+  same agent with the probe withheld (all rows, leaks included). 6/15 abstain `NOT_WAF_PATCHABLE` even with the probe
+  in view; 2 probe missed, 1 mutation bypass, 1 benign hit, 1 too thin. Seeing the attack is not the main limit.
 

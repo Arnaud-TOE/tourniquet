@@ -21,6 +21,7 @@ withheld from the agent; the rule is hashed before a separate evaluator reveals 
 | No-model heuristic baseline | 0/38 |
 | Flawed drafts rejected by Coraza before shipping (missed probe, mutation bypass, benign hit, lockdown) | **22** |
 | False positives shipped | **0** |
+| Probe-visible ablation (same agent *sees* the attack) | 4/15 surgical — hiding the attack costs about one CVE; 6/15 are judged not WAF-patchable even then |
 | Memorization control (model asked with no document) | 0/30 routes recalled |
 | Every surgical patch, served by a real proxy | count mode: 100% of traffic passes · block mode: probe + all mutations 403, benign twins 200 · rule-only latency 30–60 µs p50 |
 

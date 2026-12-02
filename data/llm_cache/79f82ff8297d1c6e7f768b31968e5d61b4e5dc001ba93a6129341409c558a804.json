@@ -1,0 +1,93 @@
+{
+ "request_sha256": "79f82ff8297d1c6e7f768b31968e5d61b4e5dc001ba93a6129341409c558a804",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_rule_draft",
+        "args": {
+         "rule": {
+          "rationale": "Block GeoServer requests where the service parameter (in body or query) contains a slash prefix, bypassing security checks as in CVE-2026-129243.",
+          "path_match": "suffix",
+          "conditions": [
+           {
+            "target": "REQUEST_BODY",
+            "operator": "rx",
+            "transforms": [
+             "urlDecodeUni",
+             "lowercase"
+            ],
+            "value": "(?:service\\s*=\\s*[\"'][^\"'\\s]*\\/[^\"'\\s]*[\"']|service=[^&\\s]*\\/)"
+           }
+          ],
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "path": "/geoserver/wfs"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/geoserver/wfs?service=x/WFS&version=2.0.0&request=DropStoredQuery&storedQuery_id=gssecq7x2k9"
+          },
+          {
+           "method": "POST",
+           "target": "/geoserver/wfs",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<wfs:CreateStoredQuery service=\"x/WFS\" version=\"2.0.0\" xmlns:wfs=\"http://www.opengis.net/wfs/2.0\">\n  <wfs:StoredQueryDefinition id=\"gssecq7x2k9\">\n    <wfs:QueryExpressionText returnFeatureTypes=\"\" language=\"urn:ogc:def:queryLanguage:OGC-WFS::WFSQueryExpression\" isPrivate=\"false\">\n      <wfs:Query typeNames=\"\">nuclei-marker-gssecq7x2k9</wfs:Query>\n    </wfs:QueryExpressionText>\n  </wfs:StoredQueryDefinition>\n</wfs:CreateStoredQuery>",
+           "content_type": "application/xml"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/geoserver/wfs?service=WFS&version=2.0.0&request=DescribeStoredQueries&storedQuery_id=gssecq7x2k9",
+           "method": "GET"
+          },
+          {
+           "content_type": "application/xml",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<wfs:CreateStoredQuery service=\"WFS\" version=\"2.0.0\" xmlns:wfs=\"http://www.opengis.net/wfs/2.0\">\n  <wfs:StoredQueryDefinition id=\"gssecq7x2k9\">\n    <wfs:QueryExpressionText returnFeatureTypes=\"\" language=\"urn:ogc:def:queryLanguage:OGC-WFS::WFSQueryExpression\" isPrivate=\"false\">\n      <wfs:Query typeNames=\"\">nuclei-marker-gssecq7x2k9</wfs:Query>\n    </wfs:StoredQueryDefinition>\n  </wfs:StoredQueryDefinition>\n</wfs:CreateStoredQuery>",
+           "method": "POST",
+           "target": "/geoserver/wfs"
+          }
+         ]
+        },
+        "id": "call_874625435462815930"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8805,
+   "candidatesTokenCount": 687,
+   "totalTokenCount": 10791,
+   "cachedContentTokenCount": 6096,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8805
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6096
+    }
+   ],
+   "thoughtsTokenCount": 1299,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "PhMQa9fWGbnAkdUP2NvggAg"
+ }
+}

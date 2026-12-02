@@ -47,6 +47,7 @@ advisory and the fix diff alone?*
 | No-model heuristic | 0/38 |
 | Flawed drafts rejected by the WAF before shipping | 22 |
 | False positives shipped | **0** |
+| Probe-visible ablation (same agent sees the attack) | 4/15 surgical — seeing the attack adds one CVE |
 | Memorization control (model asked with no document) | 0/30 |
 | Surgical patches through the real proxy | block mode: probe + all mutations 403, all benign twins 200; 33–59 µs p50 |
 
@@ -88,14 +89,17 @@ against legitimate traffic by a deterministic WAF — 22 flawed drafts were caug
 
 ## What we learned
 
-The bottleneck is not writing SecLang — it is locating the attack surface without seeing the attack (wrong route,
-wrong parameter, a second API version). Code reading fixes some cases and breaks others. A deterministic judge is what
-makes an unreliable generator usable.
+Hiding the attack is not the main limit. With the probe *visible*, the same agent reaches only 4/15 surgical
+(3/15 without it): six of these fresh CVEs are authorization or logic flaws it judges impossible to separate from
+legitimate traffic at the HTTP layer, and the rest fail on robustness (a missed variant, a mutation bypass, a benign
+hit). Code reading fixes some surface errors and introduces others. A deterministic judge is what makes an unreliable
+generator usable.
 
 ## What's next
 
-Run the frozen agents on every CVE published from now on (the `live` pool is refreshed with one command), add a
-probe-visible ablation to measure the surface-identification gap directly, and package `gate` for Caddy/Envoy users.
+Run the frozen agents on every CVE published from now on (the `live` pool is refreshed with one command), add
+authenticated benign traffic so access-control patches can be judged fairly, and package `gate` for Caddy/Envoy
+users.
 
 **Built with:** Go, Coraza, OWASP CRS, Python, Pydantic, httpx, Gemini API, nuclei-templates, GitHub Actions,
 GitHub Pages.

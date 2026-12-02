@@ -81,6 +81,24 @@ def paired(pools: list[str], a: str, b: str) -> list[str]:
             f"Exact sign test on discordant pairs: p = {pval:.2f}."]
 
 
+def ablation(pools: list[str], cond: str = "E4", ref: str = "E3") -> list[str]:
+    """Probe-visible ablation: not probe-withheld by design, so counted apart from every headline number."""
+    rows = [(p, r) for p, r in _rows(pools) if cond in r["conditions"]]
+    if not rows:
+        return ["Not run."]
+    o = Counter(r["conditions"][cond]["outcome"] for _, r in rows)
+    s = o["PROTECTED_SURGICAL"]
+    ref_s = sum(1 for _, r in rows if (r["conditions"].get(ref) or {}).get("outcome") == "PROTECTED_SURGICAL")
+    parts = ", ".join(f"{k.split(':')[-1].lower()} {v}" for k, v in o.most_common())
+    return [f"With the probe **visible** (agent v2, same model), **{s}/{len(rows)}** rows end `PROTECTED_SURGICAL` "
+            f"({wilson(s, len(rows))}) versus {ref_s}/{len(rows)} for the same agent with the probe withheld. "
+            f"Outcomes: {parts}.",
+            f"Reading: seeing the attack is worth {s - ref_s:+d} row(s) here. The larger limit is the vulnerability "
+            f"class ({o['ABSTAIN:NOT_WAF_PATCHABLE']} rows judged not WAF-patchable even with the probe in view) and "
+            f"rule robustness (probe missed, mutation bypass or benign hit: "
+            f"{o['ABSTAIN:PROBE_NOT_BLOCKED'] + o['ABSTAIN:MUTATION_FAIL'] + o['ABSTAIN:BENIGN_HIT']})."]
+
+
 def surgical_rules(pools: list[str], conds: list[str]) -> list[str]:
     out = ["| Pool | CVE | Condition | Rule (generated explanation) | twins passed | mutations | "
            "rule-only p50 / p95 µs |",
@@ -137,6 +155,7 @@ def render() -> str:
            "Agent v2 (E3: advisory + fix diff) versus agent v3 (E5: + read-only vendor code at the fix commit). Both",
            "frozen before these rows were touched; same model (`gemini-3.5-flash-lite`), same compiler.", "",
            *condition_table(HELD, ["E1", "E3", "E5"]), "", *paired(HELD, "E3", "E5"), "",
+           "## Ablation — probe visible (E4, diagnostic only)", "", *ablation(HELD), "",
            "## Pre-registered kill test — pools A + B (agent v2)", "",
            *condition_table(KILL, ["E1", "E3"]), "",
            "The kill test failed (0 surgical). Pools A and B were then analysed and used to develop agent v3; v3 runs",

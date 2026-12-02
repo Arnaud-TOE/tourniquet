@@ -22,6 +22,11 @@ frozen before these rows were touched; same model (`gemini-3.5-flash-lite`), sam
 
 Paired on the same 13 rows: E5 surgical where E3 is not: **2** (CVE-2026-41327, CVE-2026-39938); the reverse: **2** (CVE-2026-133469, CVE-2026-53998); unchanged: 9. Exact sign test on discordant pairs: p = 1.00.
 
+## Ablation — probe visible (E4, diagnostic only)
+
+With the probe **visible** (agent v2, same model), **4/15** rows end `PROTECTED_SURGICAL` (11–52%) versus 3/15 for the same agent with the probe withheld. Outcomes: not_waf_patchable 6, protected_surgical 4, probe_not_blocked 2, mutation_fail 1, benign_hit 1, advisory_too_thin 1.
+Reading: seeing the attack is worth +1 row(s) here. The larger limit is the vulnerability class (6 rows judged not WAF-patchable even with the probe in view) and rule robustness (probe missed, mutation bypass or benign hit: 4).
+
 ## Pre-registered kill test — pools A + B (agent v2)
 
 | Condition | rows | **surgical** | 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
