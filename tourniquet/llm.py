@@ -11,6 +11,7 @@ import json
 import os
 import random
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,10 @@ RETRY_STATUS = {408, 429, 500, 502, 503, 504}
 
 class LLMError(RuntimeError):
     pass
+
+
+class QuotaExhausted(LLMError):
+    """The free tier allows a fixed number of requests per day and model (500 for gemini-3.5-flash-lite)."""
 
 
 def _api_key() -> str:
@@ -104,6 +109,7 @@ class Gemini:
                 resp = self._http.post(url, headers=headers, json=body)
             except httpx.HTTPError as e:
                 last_err = type(e).__name__
+                print(f"    llm {self.model} attempt {attempt + 1}: {last_err}", file=sys.stderr, flush=True)
                 time.sleep(min(60.0, 2.0 * 2 ** attempt))
                 continue
             self.calls += 1
@@ -115,9 +121,14 @@ class Gemini:
                                                  "response": data}, indent=1, ensure_ascii=False), encoding="utf-8")
                 return data
             last_err = f"HTTP {resp.status_code}"
+            delay = _retry_delay(resp, attempt)
+            if resp.status_code == 429 and delay > 600:  # daily free-tier quota: waiting would only hang the run
+                raise QuotaExhausted(f"{self.model}: daily request quota exhausted (retry in {delay / 3600:.1f} h)")
+            print(f"    llm {self.model} attempt {attempt + 1}: {last_err}, retry in {delay:.0f}s",
+                  file=sys.stderr, flush=True)
             if resp.status_code not in RETRY_STATUS:
                 break
-            time.sleep(_retry_delay(resp, attempt))
+            time.sleep(min(delay, 90.0))
         raise LLMError(f"{self.model}: {last_err} after {self.retries} attempts")
 
 
