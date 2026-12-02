@@ -5,7 +5,7 @@ GO ?= go
 .PHONY: judge test lint data ledger check site
 
 judge:            ## build the Coraza judge
-	cd judge && CGO_ENABLED=0 $(GO) build -trimpath -o bin/judge .
+	cd judge && CGO_ENABLED=0 $(GO) build -trimpath -o bin/judge . && CGO_ENABLED=0 $(GO) build -trimpath -o bin/gate ./gate
 
 test: judge       ## Go + Python tests (Python integration tests use the real judge)
 	cd judge && $(GO) vet ./... && $(GO) test ./...
@@ -31,3 +31,6 @@ check:            ## fail if the published ledgers do not match the committed ar
 
 site: ledger      ## serve the static judging site locally
 	$(PY) -m http.server 8765 --directory site
+
+demo: judge       ## serve a frozen held-out patch through the gate proxy (count mode, then block mode)
+	python -m tourniquet.cli demo --pool pool-c --cve CVE-2026-39938 --condition E5

@@ -174,6 +174,12 @@ def cmd_report(a: argparse.Namespace) -> None:
     print(f"written {write()}")
 
 
+def cmd_demo(a: argparse.Namespace) -> None:
+    from .demo import print_summary, run
+
+    print_summary(run(a.pool, a.cve, a.condition))
+
+
 def cmd_run(a: argparse.Namespace) -> None:
     from .runner import run  # imported lazily: only this command needs the model client
 
@@ -226,6 +232,12 @@ def main(argv: list[str] | None = None) -> None:
     pr = sub.add_parser("prepare", help="baseline + fetch-inputs + make-twins + leak-log + build-ledger")
     pr.add_argument("--pool", required=True)
     pr.set_defaults(func=cmd_prepare)
+
+    dm = sub.add_parser("demo", help="serve a frozen patch through the gate proxy: count mode, then block mode")
+    dm.add_argument("--pool", default="pool-c")
+    dm.add_argument("--cve", required=True)
+    dm.add_argument("--condition", default="E5")
+    dm.set_defaults(func=cmd_demo)
 
     rp = sub.add_parser("report", help="regenerate docs/RESULTS.md from committed run files")
     rp.set_defaults(func=cmd_report)
