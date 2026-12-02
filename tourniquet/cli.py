@@ -168,6 +168,12 @@ def cmd_refresh_live(a: argparse.Namespace) -> None:
     cmd_prepare(argparse.Namespace(pool="live"))
 
 
+def cmd_report(a: argparse.Namespace) -> None:
+    from .report import write
+
+    print(f"written {write()}")
+
+
 def cmd_run(a: argparse.Namespace) -> None:
     from .runner import run  # imported lazily: only this command needs the model client
 
@@ -220,6 +226,9 @@ def main(argv: list[str] | None = None) -> None:
     pr = sub.add_parser("prepare", help="baseline + fetch-inputs + make-twins + leak-log + build-ledger")
     pr.add_argument("--pool", required=True)
     pr.set_defaults(func=cmd_prepare)
+
+    rp = sub.add_parser("report", help="regenerate docs/RESULTS.md from committed run files")
+    rp.set_defaults(func=cmd_report)
 
     rl = sub.add_parser("refresh-live", help="pull nuclei-templates, re-freeze and prepare the live pool")
     rl.set_defaults(func=cmd_refresh_live)

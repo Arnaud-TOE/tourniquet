@@ -1,0 +1,152 @@
+"""docs/RESULTS.md, generated from committed run files only (no network, no model).
+
+Every number in the submission comes from here. Rerun with ``python -m tourniquet.cli report``.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from .ledger import build
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+
+KILL = ["pool", "pool-b"]
+HELD = ["pool-c", "live"]
+LABEL = {"pool": "A", "pool-b": "B", "pool-c": "C", "live": "live", "dev": "dev"}
+
+
+def wilson(k: int, n: int, z: float = 1.96) -> str:
+    if n == 0:
+        return "—"
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return f"{100 * max(0.0, c - h):.0f}–{100 * min(1.0, c + h):.0f}%"
+
+
+def _rows(pools: list[str]) -> list[tuple[str, dict[str, Any]]]:
+    out = []
+    for p in pools:
+        if (DATA / p / "manifest.json").exists():
+            out += [(p, r) for r in build(DATA, p)["rows"]]
+    return out
+
+
+def _clean(pool: str, row: dict[str, Any], cond: str) -> bool:
+    c = row["conditions"].get(cond)
+    exposed = json.loads((DATA / pool / "dev_exposed.json").read_text(encoding="utf-8")) \
+        if (DATA / pool / "dev_exposed.json").exists() else {}
+    return bool(c and c.get("probe_withheld") and not row.get("dev_exposed")
+                and cond not in (exposed.get("conditions") or {}))
+
+
+def condition_table(pools: list[str], conds: list[str]) -> list[str]:
+    rows = _rows(pools)
+    lines = ["| Condition | rows | **surgical** | 95% CI | probe blocked (G2) | mutation bypass | benign hit | "
+             "lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for cond in conds:
+        cs = [r["conditions"][cond] for p, r in rows if _clean(p, r, cond)]
+        if not cs:
+            continue
+        o = Counter(c["outcome"] for c in cs)
+        g2 = sum(1 for c in cs if c["gates"]["probe_blocked"].split("/")[0] not in ("0", ""))
+        s = o["PROTECTED_SURGICAL"]
+        lines.append(f"| {cond} | {len(cs)} | **{s}** | {wilson(s, len(cs))} | {g2} | {o['ABSTAIN:MUTATION_FAIL']} | "
+                     f"{o['ABSTAIN:BENIGN_HIT']} | {o['PROTECTED_LOCKDOWN']} | {o['ABSTAIN:NO_BENIGN_EVIDENCE']} | "
+                     f"{o['ABSTAIN:NOT_WAF_PATCHABLE']} | {o['ABSTAIN:ADVISORY_TOO_THIN']} | "
+                     f"{o['ABSTAIN:PROBE_NOT_BLOCKED']} |")
+    return lines
+
+
+def paired(pools: list[str], a: str, b: str) -> list[str]:
+    both = [(p, r) for p, r in _rows(pools) if _clean(p, r, a) and _clean(p, r, b)]
+    win = [r["cve"] for _, r in both if r["conditions"][b]["outcome"] == "PROTECTED_SURGICAL"
+           and r["conditions"][a]["outcome"] != "PROTECTED_SURGICAL"]
+    loss = [r["cve"] for _, r in both if r["conditions"][a]["outcome"] == "PROTECTED_SURGICAL"
+            and r["conditions"][b]["outcome"] != "PROTECTED_SURGICAL"]
+    tie = len(both) - len(win) - len(loss)
+    # exact two-sided sign (McNemar) test on discordant pairs
+    n, k = len(win) + len(loss), min(len(win), len(loss))
+    pval = min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n) if n else 1.0
+    return [f"Paired on the same {len(both)} rows: {b} surgical where {a} is not: **{len(win)}** "
+            f"({', '.join(win) or '—'}); the reverse: **{len(loss)}** ({', '.join(loss) or '—'}); unchanged: {tie}. "
+            f"Exact sign test on discordant pairs: p = {pval:.2f}."]
+
+
+def surgical_rules(pools: list[str], conds: list[str]) -> list[str]:
+    out = ["| Pool | CVE | Condition | Rule (generated explanation) | twins passed | mutations | "
+           "rule-only p50 / p95 µs |",
+           "|---|---|---|---|---|---|---|"]
+    for p, r in _rows(pools):
+        for cond in conds:
+            c = r["conditions"].get(cond)
+            if not c or c["outcome"] != "PROTECTED_SURGICAL" or not _clean(p, r, cond):
+                continue
+            g = c["gates"]
+            muts = g.get("mutations") or {}
+            lat = (g.get("latency_us") or {}).get("rule_only") or {}
+            tb = g["twins_blocked"].split("/")
+            out.append(f"| {LABEL[p]} | {r['cve']} | {cond} | {c['explanation'].replace('|', '/')} | "
+                       f"{int(tb[1]) - int(tb[0])}/{tb[1]} | {sum(muts.values())}/{len(muts)} | "
+                       f"{lat.get('p50', '—')} / {lat.get('p95', '—')} |")
+    return out
+
+
+def controls(pools: list[str], conds: list[str]) -> list[str]:
+    mem = leak = n = 0
+    for _p, r in _rows(pools):
+        for cond in conds:
+            c = r["conditions"].get(cond)
+            if not c:
+                continue
+            n += 1
+            mem += bool((c.get("memorization") or {}).get("possibly_memorized"))
+            leak += not c.get("probe_withheld")
+    return [f"- Memorization control: the model recalled the vulnerable route from memory (no document) in "
+            f"**{mem}** of {n} condition-rows.",
+            f"- Rows not counted as probe-withheld (advisory/diff/transcript leak): **{leak}** of {n}."]
+
+
+def baseline(pools: list[str]) -> list[str]:
+    rows = _rows(pools)
+    n = len(rows)
+    pl1 = sum(1 for _, r in rows if r["baseline"]["pl1"])
+    pl2 = sum(1 for _, r in rows if r["baseline"]["pl2"])
+    agent = sum(1 for _, r in rows
+                if not r["unsupported"] and r["kind"] != "NO_INPUT" and r["baseline"]["pl1"] is False)
+    return [f"- {n} frozen CVE probes (nuclei templates first added 2026-11-01 → 2026-12-02); "
+            f"stock OWASP CRS v4 blocks **{pl1}** at PL1 ({wilson(pl1, n)}) and **{pl2}** at PL2.",
+            f"- {agent} carry attacker input, are replayable and are missed by CRS PL1: they reach the agent."]
+
+
+def render() -> str:
+    out = ["# Results", "",
+           "Generated by `python -m tourniquet.cli report` from committed files only. Protocol and every change to it:",
+           "[`EVALUATION.md`](EVALUATION.md). *Surgical* = the frozen rule blocks the hidden probe and all applicable",
+           "mutations in Coraza, and blocks none of the frozen benign twins of the same endpoint.", "",
+           "## Stock WAF baseline", "", *baseline(KILL + HELD), "",
+           "## Held-out A/B — pool C + live (headline)", "",
+           "Agent v2 (E3: advisory + fix diff) versus agent v3 (E5: + read-only vendor code at the fix commit). Both",
+           "frozen before these rows were touched; same model (`gemini-3.5-flash-lite`), same compiler.", "",
+           *condition_table(HELD, ["E3", "E5"]), "", *paired(HELD, "E3", "E5"), "",
+           "## Pre-registered kill test — pools A + B (agent v2)", "",
+           *condition_table(KILL, ["E1", "E3"]), "",
+           "The kill test failed (0 surgical). Pools A and B were then analysed and used to develop agent v3; v3 runs",
+           "on them are development data and are not reported here.", "",
+           "## Every surgical rule", "", *surgical_rules(KILL + HELD, ["E3", "E5"]), "",
+           "## Controls", "", *controls(HELD, ["E3", "E5"]), ""]
+    return "\n".join(out)
+
+
+def write() -> Path:
+    path = ROOT / "docs" / "RESULTS.md"
+    path.write_text(render(), encoding="utf-8")
+    return path
