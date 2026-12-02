@@ -231,4 +231,17 @@ pools.
   - **Pre-registered evaluation**: E6 frozen (hash recorded here before the run) then run once on **pool D** and
     **live**; headline = `PROTECTED_SURGICAL` + `PROTECTED_AUTH_GATE` over probe-withheld rows, each reported
     separately with Wilson intervals; development uses dev, A, B, C only.
+- 2026-12-02 ~15:00 UTC — v4 development stopped by the Gemini free tier: **500 requests per day and model**
+  (`gemini-3.5-flash-lite`), exhausted at ~15:00 UTC. Development evidence so far (never headline): on six pool-B
+  rows where agents v2 and v3 protected none, v4 protected three — CVE-2026-30975 (X-Forwarded-For bypass,
+  surgical), CVE-2026-35413 (GraphQL introspection bypass, surgical), CVE-2026-24124 (missing authentication,
+  auth gate). Fixes found on development rows: the authentication-class regex contained literal backspace
+  characters (editing accident; rewritten and tested, twins v3 regenerated), empty `rules` arrays (explicit hint),
+  allow-lists hitting legitimate values (deterministic benign-regression filter at merge time, corpus disjoint from
+  the twins), SSRF instance-vs-capability (self-test warning), silent waits on the quota (fail fast).
+- 2026-12-02 15:20 UTC — **agent v4 frozen**: `agent_v4.config_sha256` =
+  `7b47834d35412041541d26a0478f0a73f4e548471f27600acea6949b1d21cdfa`, code at commit `634ac68` (compiler, lint,
+  self-tests, merge filter and evaluator included), model `gemini-3.5-flash-lite`, thinking `high`. Scheduled
+  run after the quota reset (~08:00 UTC, 2026-12-03): two development rows as a crash check (not reported), then
+  **E6 on pool D and live** (headline), then E3 (agent v2) on pool D as the same-rows baseline.
 
