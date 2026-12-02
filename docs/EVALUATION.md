@@ -172,4 +172,20 @@ pools.
 - 2026-12-01 ~18:30 UTC — E5 model set to **`gemini-3.5-flash-lite`**, the same as v2: `gemini-3.8-flash` returned
   HTTP 503 again (27 s per attempt) and cannot carry a schedule. With one model on both sides, the held-out A/B
   measures the agent change (repository tools + IR) alone.
+- 2026-12-01 → 2026-12-02 — **agent v3 development** (only on `dev`, `pool`, `pool-b`; no `pool-c`/`live` run):
+  v3a → v3e. Generic lessons, each from a development failure: known exact values (default credentials, magic
+  tokens) are patchable; fall back to advisory + diff when no repository exists; never deny a lone quote; do not
+  restrict HTTP methods (GET→POST mutation); JSON bodies are inspected field by field (compiler: `REQUEST_BODY`
+  conditions compile to `REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES` with a route-scoped phase-1
+  `ctl:forceRequestBodyVariable=On`); shortest distinctive route segments; prefer `ARGS` over `QUERY_STRING`;
+  `path_match="any"` only with a positive condition on a specific non-standard request header (lint-enforced).
+  Development results (never reported as held-out): pools A+B, E3 v2 **0/24** vs E5 v3d **3/24** surgical;
+  targeted v3e re-check 2/3; `dev` pool v3b 4/10 (v2: 5/10).
+- 2026-12-02 11:48 UTC — **agent v3 frozen**: `tourniquet agent-hash --version v3` =
+  `a30aff1d22ce1ad3cc4439a4d8ec9a94e3b220d9fe39b9727d444fcd033b7e83`, code at commit `3260b1c` (compiler, lint and
+  test-tool warnings included), model `gemini-3.5-flash-lite`, thinking `high`. Agent v2 unchanged
+  (`1a2629f9…`). Both agents now run with the same compiler (commit `3260b1c`), so the held-out A/B compares agents,
+  not compilers. **Held-out A/B starts now**: E3 (v2) then E5 (v3) on `pool-c` (13 rows reach the agent) and `live`
+  (2 rows). Gate unchanged: E5 ≥ 3 `PROTECTED_SURGICAL`, more than E3 on the same rows, 0 `BENIGN_HIT` on reported
+  rules, 0 transcript leaks.
 
