@@ -1,106 +1,111 @@
-# Tourniquet — probe-withheld, evidence-driven virtual patching
+# Tourniquet — verified virtual patches for fresh CVEs
 
-> **The AI proposes. The WAF decides. When in doubt, nothing ships.**
-> A rule marked `PROTECTED_SURGICAL` blocks the hidden nuclei probe for that CVE and all 8 pre-registered
-> mutations under pinned Coraza + OWASP CRS versions, and blocks **none** of the frozen benign twins of the same
-> endpoint. It does **not** prove the vulnerability is fixed. Rules ship in count mode first.
+> **A CVE is published. The vendor fix will take days or weeks to reach production. Tourniquet writes the WAF
+> patch now, proves it in a real WAF engine, and refuses to ship it when it cannot be made safe.**
 
-When a CVE is published, teams often wait days or weeks before they can deploy the vendor fix, and stock WAF rules
-miss most fresh attacks. Tourniquet asks a precise question: **can an AI agent write a safe, surgical virtual patch
-from the public advisory and the fix diff alone — without ever seeing the attack?** The attack (a nuclei probe) is
-withheld from the agent; the rule is hashed before a separate evaluator reveals the probe; Coraza alone decides.
+```bash
+python -m tourniquet.cli patch CVE-2026-XXXXX
+```
 
-## Results (Dec 2, 2026 — all pre-registered, all reproducible: [`docs/RESULTS.md`](docs/RESULTS.md))
+One command:
+
+1. reads the public advisory (GitHub Security Advisories, NVD), the vendor's fix diff and, read-only, the vendor
+   code at the fix commit;
+2. has an AI agent (Gemini, function calling) write a **security spec**: the vulnerable capability, the invariant
+   the fix enforces, the exact attacker inputs, the methods and the scope (one route or global middleware). The
+   agent then derives 1–3 rules from that spec;
+3. compiles the rules **deterministically** into SecLang. The model fills a small constrained rule IR and never
+   writes SecLang;
+4. **attacks its own patch** in Coraza + OWASP CRS v4. Every attack the agent imagined, plus 8 evasion mutations of
+   each, must be blocked. Its legitimate requests, the same requests carrying tricky but legitimate values
+   (`D'Angelo`, `naïve résumé`, e-mails, file names, sentences with "select … from") and generic anonymous traffic
+   must all pass. Any failure goes back to the agent for repair once;
+5. writes a **count-mode** patch (log only) and a **block-mode** patch for the `gate` proxy, or any Coraza or
+   ModSecurity v3 deployment, with a report: every rule in plain English, the spec, the verification and the
+   hashes.
+
+When the patch cannot be made safe, Tourniquet ships nothing and says why: `NOT_WAF_PATCHABLE`,
+`ADVISORY_TOO_THIN`, or a failed verification.
+
+## Proof on CVEs it never saw
+
+<!-- results:start -->
+The agent is frozen (configuration hash recorded) before it touches a batch of CVEs. A **separate evaluator
+process** then replays the public **nuclei exploit template** for each CVE in Coraza; the agent never sees that
+template. The evaluator also replays 8 evasion mutations of the template and frozen legitimate requests to the
+same endpoint (anonymous and authenticated). Only Coraza decides. Everything below is regenerated from committed
+files by `python -m tourniquet.cli report` ([`docs/RESULTS.md`](docs/RESULTS.md)).
 
 | | |
 |---|---|
-| Fresh CVE probes (nuclei templates added Nov 1 → Dec 2, 2026) | **120**; stock OWASP CRS v4 PL1 blocks **46 (38%)** |
-| CRS gaps that reach the agent (replayable, carry attacker input, missed by CRS) | 39 |
-| **Held-out A/B** (pool C + live, 13 probe-withheld CVEs, both agents frozen first) | agent v2 **2/13** surgical · agent v3 (+ reads the vendor code) **2/13** — on *different* CVEs |
-| Pre-registered kill test (agent v2, pools A + B) | **0/23** — failed, reported as such |
-| No-model heuristic baseline | 0/38 |
-| Flawed drafts rejected by Coraza before shipping (missed probe, mutation bypass, benign hit, lockdown) | **22** |
-| False positives shipped | **0** |
-| Probe-visible ablation (same agent *sees* the attack) | 4/15 surgical — hiding the attack costs about one CVE; 6/15 are judged not WAF-patchable even then |
-| Memorization control (model asked with no document) | 0/30 routes recalled |
-| Every surgical patch, served by a real proxy | count mode: 100% of traffic passes · block mode: probe + all mutations 403, benign twins 200 · rule-only latency 30–60 µs p50 |
+| Fresh CVE exploit templates (nuclei, 2026) | stock OWASP CRS v4 (PL1) blocks 104 of 253 |
+| **Agent v4.1**: held-out pool D + live (22 CVEs that CRS misses) | **4 protected (18%, 95% CI 7–39%)**: blocks the hidden exploit and every mutation, lets every legitimate request through |
+| Earlier agents v2 / v3 (13 held-out CVEs) | 2 / 2 |
+| No-model heuristic | 0 of 69 |
+| **Agent v4.2**: held-out pool E + live | *running Dec 4–5; pool E was frozen before v4.2 was written* |
+| Patches shipped that blocked a legitimate request | **0** (by construction: any benign hit means no patch) |
+<!-- results:end -->
 
-**Honest reading.** A free-tier model, without seeing the attack, produced a surgical patch for 2 of 13 fresh
-held-out CVEs that stock CRS misses (15%, 95% CI 4–42%), with either agent version. Agent v3, which reads the vendor repository, did not beat v2 on
-held-out data, so the pre-registered continuation gate failed and agent tuning stopped. What holds is the system
-around the model: every draft is compiled from a constrained IR, linted, frozen, attacked with mutations and checked
-against benign traffic by a deterministic WAF — and none of the 22 flawed drafts would have shipped.
+**What "protected" means.** The frozen patch blocks the hidden public exploit and its evasion variants. It also
+lets through every frozen legitimate request to the same endpoint, under pinned Coraza and CRS versions. It
+does **not** prove the vulnerability is fixed: a different exploit path may exist. Patches ship in count mode
+first.
 
-## Deployment demo
+## How it got better — and how we kept ourselves honest
 
-```bash
-make demo   # or: python -m tourniquet.cli demo --pool pool-c --cve CVE-2026-39938 --condition E5
-```
+| Version | What changed | Measured on CVEs it had never seen |
+|---|---|---|
+| v2 | advisory + fix diff → one rule | 0/23 (kill test), then 2/13 |
+| v3 | + reads the vendor code | 2/13 (different CVEs) |
+| v4.1 | spec-first playbook, header-aware self-tests, 2-member ensemble, auth-gate outcome | 4/22 |
+| v4.2 | any-credential auth gates, `crossOrigin` operator, global-middleware scope, fields matched at any JSON depth, raw XML/SOAP bodies, surface spec (methods, scope, input location), a self-check that really replays the final patch | pool E + live, Dec 4–5 |
 
-The `gate` reverse proxy (Coraza + OWASP CRS v4, `judge/gate`) loads the frozen patch in **count mode** in front of a
-stand-in application on 127.0.0.1, real HTTP traffic is replayed (benign twins, hidden probe, mutations), then the
-patch is flipped to **block mode** by hot reload — no restart:
+Each version was written from failures on development data only, then frozen before it met new CVEs. Every
+amendment to the protocol is dated in [`docs/EVALUATION.md`](docs/EVALUATION.md), including our own bugs. One
+example: v4.1's submit-time self-check silently never replayed the final patch. Another: an evaluator flaw
+copied a malformed attack `Host` header into "legitimate" requests. We checked that fixing it changes no earlier
+result.
 
-```
-CVE-2026-39938 · E5 · frozen rule sha256 15ccad3a367fe8ac…
-  Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graph_image.php` or `/graph_json.php`
-  or `/remote_agent.php` when parameter `graph_theme` matches the pattern `(\.\.|[/\\])`.
-  COUNT mode : benign 200 9/9 · attacks still 200 8/8 · patch hits logged 8
-  BLOCK mode : benign 200 9/9 · probe 403 1/1 · mutations 403 7/7
-```
+## Deploy
 
-## How it works
-
-```
-nuclei template ──► deterministic renderer ──► stock CRS PL1/PL2 baseline ──► gap?
-advisory + fix diff (+ vendor repo, v3) — scrubbed, leak-checked ──► agent fills a constrained rule IR (Gemini function calling)
-      ──► lint ──► deterministic SecLang compiler ──► SHA-256 frozen ──► separate evaluator process reveals the probe:
-          G1 compile · G2 probe blocked · G3 8 mutations · G4 frozen benign twins · G5 latency ──► Coraza decides
-```
-
-Outcomes are decided by gates, never by the model: `PROTECTED_SURGICAL`, `PROTECTED_LOCKDOWN` (count mode only, not
-a success) or `ABSTAIN:<reason>`. The proposer process cannot load a probe (`nuclei.withhold_probes()`); every text
-the model saw is re-checked against the probe's attacker values after the fact.
-
-## Reproduce
+`judge/gate` is a Coraza + OWASP CRS v4 reverse proxy with hot-reloaded patches and a JSON hit log:
 
 ```bash
-make judge         # build the Coraza judge (Go 1.27)
+judge/bin/gate -listen :8080 -upstream http://127.0.0.1:8081 -patches patches/active
+cp patches/CVE-2026-XXXXX/CVE-2026-XXXXX.count.conf patches/active/CVE-2026-XXXXX.conf   # log only
+# ...once the hit log shows only attacks, swap in block mode (hot reload, no restart):
+cp patches/CVE-2026-XXXXX/CVE-2026-XXXXX.block.conf patches/active/CVE-2026-XXXXX.conf
+```
+
+`make demo` replays real HTTP traffic through the proxy in front of a stand-in application on 127.0.0.1: count
+mode first (nothing is blocked, every hit is logged), then block mode (attacks get 403, legitimate requests still
+get 200).
+
+## Reproduce every number
+
+```bash
+make judge                 # build the Coraza judge and the gate proxy (Go)
 pip install -e ".[dev]"
-make test          # Go + Python tests, including integration tests against the real judge
-make check         # the published ledgers are a pure function of the committed artifacts
-make site          # static judging site on http://localhost:8765
-
-# re-run a condition (needs GEMINI_API_KEY in .env; cached responses in data/llm_cache are replayed)
-python -m tourniquet.cli run --pool pool --condition E3
-python -m tourniquet.cli agent-hash   # must match the hash recorded in docs/EVALUATION.md
+make test                  # Go + Python tests, including integration tests against the real judge
+python -m tourniquet.cli report        # regenerate docs/RESULTS.md from committed files
+python -m tourniquet.cli run --pool pool-e --condition E7   # cached model responses in data/llm_cache are replayed
 ```
 
-- Protocol, pools, leak rule, gates and metrics: [`docs/EVALUATION.md`](docs/EVALUATION.md) (pre-registered before any model call).
-- Third-party components and data: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+A Gemini API key is needed only for new model calls; put it in `.env` as `GEMINI_API_KEY`.
 
 ## Repository map
 
 | Path | What |
 |---|---|
-| `judge/` | Go service: Coraza v3.8.1 + OWASP CRS v4.25.0, JSON lines over stdin/stdout, cached WAF instances |
-| `tourniquet/nuclei.py` | nuclei template renderer and classifier (no model) |
-| `tourniquet/dataset.py` | pool freezing with SHA-256 manifests |
-| `tourniquet/sources/` | advisory + fix-diff fetching, scrubbing, leak log |
-| `tourniquet/twins.py` | deterministic benign twins |
-| `tourniquet/rules.py` | constrained rule IR, scope lint, deterministic SecLang compiler, plain-English explanation |
-| `tourniquet/agent.py`, `llm.py` | Gemini function-calling agent (self-test ≤3, submit or abstain); proposer process withholds probes |
-| `tourniquet/heuristic.py` | E1 no-model baseline |
-| `tourniquet/evaluator.py`, `mutations.py` | separate-process evaluator: hash check, gates G1–G5, 8 mutations |
-| `tourniquet/memo.py` | memorization control (model asked with no document; compared with the probe by the evaluator) |
-| `tourniquet/runner.py` | propose → freeze → evaluate, one condition at a time |
-| `tourniquet/agent_v3.py`, `sources/repo.py` | agent v3: read-only, scrubbed vendor repository at the fix commit |
-| `tourniquet/report.py` | `docs/RESULTS.md` from committed files (Wilson intervals, paired sign test) |
-| `judge/gate/` | deployment shape: Coraza + CRS reverse proxy, hot-reloaded patches, JSON hit log |
-| `tourniquet/demo.py` | count mode → block mode demo over real HTTP on 127.0.0.1 |
-| `tourniquet/ledger.py` | public ledger built from committed files only |
-| `data/` | frozen pools, inputs, twins, baselines, runs (candidates, gates, transcripts, `freeze.log`) |
-| `data/dev/` | development pool (the agent is tuned here only; never reported as results) |
-| `site/` | static judging site (reads `data/ledger.json`, calls no model) |
+| `tourniquet/patch.py` | `tourniquet patch <CVE>`: fetch, agent, verification, count/block patch files |
+| `tourniquet/agent_v42.py` | the current agent (v4.2); earlier agents kept unchanged for reproducibility |
+| `tourniquet/rules.py` | constrained rule IR, lint, deterministic SecLang compiler, plain-English explanation |
+| `tourniquet/evaluator.py`, `mutations.py`, `twins.py` | separate-process evaluator: hash check, hidden exploit, 8 mutations, legitimate twins |
+| `judge/` | Go: Coraza v3.8.1 + OWASP CRS v4.25.0 judge; `judge/gate` reverse proxy |
+| `tourniquet/sources/` | advisory and fix-diff fetching, scrubbing, leak checks, vendor repository snapshots |
+| `data/` | frozen CVE pools, inputs, twins, every candidate, verdict and transcript |
+| `docs/` | protocol and changelog, results, submission, video script |
+| `site/` | static judging site (reads committed JSON, calls no model) |
 
-Apache-2.0. Not affiliated with OWASP, Coraza or ProjectDiscovery.
+Apache-2.0. Not affiliated with OWASP, Coraza, ProjectDiscovery or Google. Third-party components:
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
