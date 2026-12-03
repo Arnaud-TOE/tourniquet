@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 Method = Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]
 Operator = Literal["rx", "contains", "streq", "beginsWith", "endsWith", "eq", "gt", "lt", "pm",
-                   "detectSQLi", "detectXSS", "present", "absent"]
+                   "detectSQLi", "detectXSS", "present", "absent", "crossOrigin"]
 Transform = Literal["lowercase", "urlDecodeUni", "htmlEntityDecode", "removeWhitespace", "compressWhitespace",
                     "normalizePath", "cmdLine", "base64Decode", "jsDecode", "trim", "length"]
 
@@ -22,9 +22,18 @@ Transform = Literal["lowercase", "urlDecodeUni", "htmlEntityDecode", "removeWhit
 _TARGET = re.compile(
     r"^(ARGS|ARGS_GET|ARGS_POST|REQUEST_HEADERS|REQUEST_COOKIES|FILES|FILES_NAMES)(:[A-Za-z0-9_.\-\[\]]{1,64})?$|"
     r"^(ARGS_NAMES|REQUEST_HEADERS_NAMES|REQUEST_COOKIES_NAMES|REQUEST_BODY|QUERY_STRING|REQUEST_FILENAME|"
-    r"REQUEST_BASENAME)$"
+    r"REQUEST_BASENAME|CREDENTIALS)$"
 )
-_NO_VALUE_OPS = {"detectSQLi", "detectXSS", "present", "absent"}
+_NO_VALUE_OPS = {"detectSQLi", "detectXSS", "present", "absent", "crossOrigin"}
+# CREDENTIALS + absent (v4.2): an auth gate that accepts any credential carrier - no Authorization header, no Cookie
+# header, no API-key/token header, no API-key/token parameter. It blocks unauthenticated requests without assuming
+# which credential the application's legitimate users send.
+CREDENTIAL_LINKS = [
+    "&REQUEST_HEADERS:Authorization",
+    "&REQUEST_HEADERS:Cookie",
+    "&REQUEST_HEADERS:/(?i)^x-(?:api-?key|auth-?token|access-?token|token|session-?token|csrf-?token)$/",
+    "&ARGS:/(?i)^(?:api_?key|apikey|access_?token|auth_?token|token|jwt|session_?id)$/",
+]
 _COUNT_OPS = {"present": "@gt 0", "absent": "@eq 0"}  # compiled on the &TARGET count: safe when the field is absent
 RULE_ID_BASE = 1_000_000
 BODY_TARGETS = "REQUEST_BODY|ARGS_POST|ARGS_POST_NAMES"  # what "the body" means once compiled
@@ -88,7 +97,12 @@ class Condition(BaseModel):
             raise ValueError("value must not end with a backslash")
         if self.operator not in _NO_VALUE_OPS and not self.value:
             raise ValueError(f"operator {self.operator} needs a value")
-        if self.operator in _COUNT_OPS:
+        if self.target == "CREDENTIALS" and (self.operator != "absent" or self.negate):
+            raise ValueError("CREDENTIALS only supports operator 'absent' (no credential of any kind is sent)")
+        if self.operator == "crossOrigin" and (self.negate or self.target.lower() not in (
+                "request_headers:origin", "request_headers:referer")):
+            raise ValueError("crossOrigin applies to REQUEST_HEADERS:Origin (or Referer) and cannot be negated")
+        if self.operator in _COUNT_OPS and self.target != "CREDENTIALS":
             if ":" not in self.target:
                 raise ValueError(f"operator {self.operator} needs a named field, e.g. REQUEST_HEADERS:Cookie")
             if self.negate:
@@ -123,12 +137,29 @@ class RuleIR(BaseModel):
 _BROAD_PATHS = {"/", "/*", ".*", "^/", "^/.*", "/.*", ""}
 
 
-def lint(ir: RuleIR) -> list[str]:
-    """Deterministic scope checks. Any message here rejects the draft before Coraza even sees it."""
+def _specific_positive(c: Condition) -> bool:
+    """v4.2: a positive test on one named field (any header, parameter, cookie, parameter names) or crossOrigin."""
+    if c.negate or c.operator in ("absent", "present") or c.target == "CREDENTIALS":
+        return False
+    return ":" in c.target or c.target == "ARGS_NAMES" or c.operator == "crossOrigin"
+
+
+def lint(ir: RuleIR, relaxed_any: bool = False) -> list[str]:
+    """Deterministic scope checks. Any message here rejects the draft before Coraza even sees it.
+
+    ``relaxed_any`` (agent v4.2): a site-wide scope is allowed with any positive test on a named field (e.g. a Host
+    header containing '/', '?' or '#', a token parameter sent as an array), since flaws in global middleware are
+    reachable on every route; generic and tricky benign traffic still has to pass.
+    """
     problems: list[str] = []
     if ir.decision != "RULE" or ir.scope is None:
         return problems
     p = ir.scope.path
+    if p.match == "any" and relaxed_any:
+        if not any(_specific_positive(c) for c in ir.conditions):
+            problems.append("a site-wide scope ('any') needs a positive condition on a named field (header, "
+                            "parameter, cookie or parameter names) that legitimate requests never match")
+        return problems + _condition_lint(ir)
     if p.match == "any":
         if not any(c.target.lower().startswith("request_headers:") and c.target.split(":", 1)[1].lower()
                    not in _COMMON_HEADERS and not c.negate and c.operator != "absent" for c in ir.conditions):
@@ -253,8 +284,34 @@ def _path_condition(p: PathScope) -> tuple[str, str]:
     return "@rx", path_regex(p)
 
 
-def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block", salt: str = "") -> str:
-    """Compile a RULE IR into one SecLang chained rule. Raises ValueError for an ABSTAIN."""
+_NAMED_ARGS = re.compile(r"^(ARGS|ARGS_GET|ARGS_POST):(.+)$")
+
+
+def _any_depth(target: str) -> str:
+    """v4.2: ARGS:name matches the field wherever the application reads it - query, form, PHP-style arrays
+    (name[], name[key]) and JSON at any depth (json.name, json.a.b.name, json.name.0)."""
+    m = _NAMED_ARGS.match(target)
+    if not m:
+        return target
+    name = m.group(2)[5:] if m.group(2).lower().startswith("json.") else m.group(2)
+    return f"{m.group(1)}:/(?i)^(?:json\\.(?:.+\\.)?)?{re.escape(name)}(?:\\.\\d+|\\[[^\\]]*\\])*$/"
+
+
+def _cross_origin_links(target: str) -> list[str]:
+    """The header names another site than the request's own Host (absent header: never fires)."""
+    if target.lower().endswith("referer"):
+        return [f'SecRule {target} "!@beginsWith {s}://%{{request_headers.host}}/" "t:none'
+                for s in ("http", "https")]
+    return [f'SecRule {target} "!@streq {s}://%{{request_headers.host}}" "t:none' for s in ("http", "https")]
+
+
+def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block", salt: str = "",
+                 robust: bool = False) -> str:
+    """Compile a RULE IR into one SecLang chained rule. Raises ValueError for an ABSTAIN.
+
+    ``robust`` (agent v4.2 and later): named parameters match at any JSON depth and as arrays, and raw XML / SOAP
+    bodies are made visible to REQUEST_BODY on the patched route. Older agents compile exactly as frozen.
+    """
     if ir.decision != "RULE" or ir.scope is None:
         raise ValueError("cannot compile an abstention")
     rid = rule_id(cve, salt)
@@ -275,13 +332,30 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
         body_id = rule_id(cve, salt + "body")
         prelude.append(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "id:{body_id},phase:1,pass,nolog,'
                        f't:none,t:urlDecodeUni,ctl:forceRequestBodyVariable=On"')
+    if robust and any(c.target == "REQUEST_BODY" for c in ir.conditions):
+        # XML/SOAP bodies are parsed into XML:/* and never reach REQUEST_BODY: switch them to RAW on this route only.
+        xml_id = rule_id(cve, salt + "xml")
+        where = ("" if site_wide else f',chain"\n  SecRule REQUEST_FILENAME "{op} {_esc(val)}" '
+                 f'"t:none,t:urlDecodeUni')
+        prelude.append(f'SecRule REQUEST_HEADERS:Content-Type "@rx (?i)xml" "id:{xml_id},phase:1,pass,nolog,t:none'
+                       f'{where},ctl:requestBodyProcessor=RAW"')
     links = [] if site_wide else [(f'SecRule REQUEST_FILENAME "{op} {_esc(val)}" "t:none,t:urlDecodeUni',
                                     bool(ir.conditions))]
     for i, c in enumerate(ir.conditions):
-        if c.operator in _COUNT_OPS:
-            links.append((f'SecRule &{c.target} "{_COUNT_OPS[c.operator]}" "t:none', i < len(ir.conditions) - 1))
+        last = i == len(ir.conditions) - 1
+        if c.target == "CREDENTIALS":
+            links += [(f'SecRule {x} "@eq 0" "t:none', not (last and j == len(CREDENTIAL_LINKS) - 1))
+                      for j, x in enumerate(CREDENTIAL_LINKS)]
             continue
-        target = BODY_TARGETS if c.target == "REQUEST_BODY" else c.target
+        if c.operator == "crossOrigin":
+            xs = _cross_origin_links(c.target)
+            links += [(x, not (last and j == len(xs) - 1)) for j, x in enumerate(xs)]
+            continue
+        if c.operator in _COUNT_OPS:
+            t = _any_depth(c.target) if robust else c.target
+            links.append((f'SecRule &{t} "{_COUNT_OPS[c.operator]}" "t:none', not last))
+            continue
+        target = BODY_TARGETS if c.target == "REQUEST_BODY" else (_any_depth(c.target) if robust else c.target)
         neg = "!" if c.negate else ""
         operand = f"@{c.operator}" + (f" {_esc(c.value)}" if c.value and c.operator not in _NO_VALUE_OPS else "")
         tf = "".join(f",t:{t}" for t in c.transforms)
@@ -294,13 +368,14 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
     return "\n".join(lines)
 
 
-def compile_patch(rules: list[RuleIR], cve: str, mode: Literal["block", "count"] = "block") -> str:
+def compile_patch(rules: list[RuleIR], cve: str, mode: Literal["block", "count"] = "block",
+                  robust: bool = False) -> str:
     """Several independent rules (OR): a request is blocked if any rule matches. Each gets its own ids."""
     if not rules:
         raise ValueError("empty patch")
     if len(rules) == 1:
-        return compile_rule(rules[0], cve, mode)
-    return "\n".join(compile_rule(ir, cve, mode, salt=f"r{i}") for i, ir in enumerate(rules))
+        return compile_rule(rules[0], cve, mode, robust=robust)
+    return "\n".join(compile_rule(ir, cve, mode, salt=f"r{i}", robust=robust) for i, ir in enumerate(rules))
 
 
 def rule_sha256(seclang: str) -> str:
@@ -349,6 +424,13 @@ def explain(ir: RuleIR) -> str:
         return f"Blocks every {m} request {where} (endpoint lockdown)."
     parts = []
     for c in ir.conditions:
+        if c.target == "CREDENTIALS":
+            parts.append("no credential is sent (no Authorization or Cookie header, no API-key or token header "
+                         "or parameter)")
+            continue
+        if c.operator == "crossOrigin":
+            parts.append(f"{_target_text(c.target)} names another site than the request's own host")
+            continue
         val = "" if c.operator in _NO_VALUE_OPS else f" `{c.value}`"
         neg = "does not " if c.negate else ""
         verb = _OP_TEXT[c.operator]

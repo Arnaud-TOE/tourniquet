@@ -102,7 +102,9 @@ def run(pool: str, cve: str, condition: str) -> dict[str, Any]:
         raise ValueError(f"{cve} {condition}: the agent abstained, there is no patch to deploy")
     if "rules" in (cand["ir"] or {}):  # agent v4 patches: several independent rules
         irs = [RuleIR.model_validate(x) for x in cand["ir"]["rules"]]
-        block, count = compile_patch(irs, cve, "block"), compile_patch(irs, cve, "count")
+        robust = condition >= "E7"  # agent v4.2+: robust compiler mode (any-depth fields, raw XML bodies)
+        block = compile_patch(irs, cve, "block", robust=robust)
+        count = compile_patch(irs, cve, "count", robust=robust)
     else:
         ir = RuleIR.model_validate(cand["ir"])
         block, count = compile_rule(ir, cve, mode="block"), compile_rule(ir, cve, mode="count")

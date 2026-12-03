@@ -41,7 +41,7 @@ class Candidate(BaseModel):
     seclang: str = ""
     seclang_sha256: str = ""
     explanation: str = ""
-    twins_version: int = 2  # 3 = authenticated variants (agent v4 and later)
+    twins_version: int = 2  # 3 = authenticated variants (agent v4); 4 = + standard headers reset (agent v4.2)
 
 
 class GateReport(BaseModel):

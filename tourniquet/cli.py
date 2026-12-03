@@ -239,7 +239,8 @@ def main(argv: list[str] | None = None) -> None:
 
     tw = sub.add_parser("make-twins", help="generate and freeze deterministic benign twins")
     tw.add_argument("--pool", default="pool")
-    tw.add_argument("--version", type=int, default=2, choices=[2, 3], help="3: authenticated variants (agent v4)")
+    tw.add_argument("--version", type=int, default=2, choices=[2, 3, 4],
+                    help="3: authenticated variants (agent v4); 4: + standard headers reset (agent v4.2)")
     tw.set_defaults(func=cmd_make_twins)
 
     bl = sub.add_parser("build-ledger", help="assemble site/data/ledger.json from committed artifacts")
@@ -271,7 +272,7 @@ def main(argv: list[str] | None = None) -> None:
 
     rn = sub.add_parser("run", help="propose (probe withheld), freeze, then evaluate in a separate process")
     rn.add_argument("--pool", default="pool")
-    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5", "E6"])
+    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5", "E6", "E7"])
     rn.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite")
     rn.add_argument("--cve", action="append", help="restrict to this CVE (repeatable)")
     rn.add_argument("--limit", type=int)
