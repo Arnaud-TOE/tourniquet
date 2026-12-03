@@ -18,8 +18,9 @@ DATA = ROOT / "data"
 
 KILL = ["pool", "pool-b"]
 HELD = ["pool-c", "live"]
-HELD_V4 = ["pool-d", "live"]  # agent v4 (E6) held-out set, frozen before any v4 code
-LABEL = {"pool": "A", "pool-b": "B", "pool-c": "C", "pool-d": "D", "live": "live", "dev": "dev"}
+HELD_V4 = ["pool-d", "live"]  # agent v4.1 (E6) held-out set, frozen before any v4 code
+HELD_V42 = ["pool-e", "live"]  # agent v4.2 (E7) held-out set: pool E frozen before the pool-D post-mortem
+LABEL = {"pool": "A", "pool-b": "B", "pool-c": "C", "pool-d": "D", "pool-e": "E", "live": "live", "dev": "dev"}
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> str:
@@ -101,6 +102,18 @@ def forged(pools: list[str], cond: str = "E6") -> list[str]:
             f"unauthenticated mass exploitation, not a targeted attacker who forges a cookie."]
 
 
+def development(pool: str, cond: str) -> list[str]:
+    """Development runs (flagged in dev_exposed.json): shown for transparency, never counted as results."""
+    rows = [r for _, r in _rows([pool]) if cond in r["conditions"]]
+    if not rows:
+        return ["Not run."]
+    o = Counter(r["conditions"][cond]["outcome"] for r in rows)
+    parts = ", ".join(f"{k.split(':')[-1].lower().replace('_', ' ')} {v}" for k, v in o.most_common())
+    return [f"{len(rows)} development rows of pool {LABEL[pool]} re-run with {cond} after the post-mortem: {parts}. "
+            f"These rows were analysed to write the agent, so they show that the fixes work as intended, not how "
+            f"well the agent generalises."]
+
+
 def ablation(pools: list[str], cond: str = "E4", ref: str = "E3") -> list[str]:
     """Probe-visible ablation: not probe-withheld by design, so counted apart from every headline number."""
     rows = [(p, r) for p, r in _rows(pools) if cond in r["conditions"]]
@@ -172,8 +185,14 @@ def render() -> str:
            "[`EVALUATION.md`](EVALUATION.md). *Surgical* = the frozen rule blocks the hidden probe and all applicable",
            "mutations in Coraza, and blocks none of the frozen benign twins of the same endpoint.", "",
            "## Stock WAF baseline", "", *baseline(KILL + HELD), "",
-           "## Agent v4 — held-out pool D + live (headline)", "",
-           "Agent v4 (E6: spec-first playbook, header-aware self-tests, 2-member ensemble), frozen before it touched",
+           "## Agent v4.2 — held-out pool E + live (headline)", "",
+           "Agent v4.2 (E7) was written from the post-mortem of agent v4.1 on pool D, then frozen before it touched",
+           "pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on twins v4.", "",
+           *condition_table(HELD_V42, ["E1", "E3", "E6", "E7"]), "", *paired(HELD_V42, "E3", "E7"), "",
+           *paired(HELD_V42, "E6", "E7"), "", *forged(HELD_V42, "E7"), "",
+           "Development (not a result): " + " ".join(development("pool-d", "E7")), "",
+           "## Agent v4.1 — held-out pool D + live", "",
+           "Agent v4.1 (E6: spec-first playbook, header-aware self-tests, 2-member ensemble), frozen before it touched",
            "pool D, which was frozen before any v4 code. *Auth gate* = the patch blocks the probe and its mutations,",
            "every authenticated twin passes and anonymous requests are blocked by design; only allowed when the",
            "template's own metadata classes the CVE as missing/broken authentication (`tourniquet/classes.py`).", "",
@@ -188,8 +207,8 @@ def render() -> str:
            *condition_table(KILL, ["E1", "E3"]), "",
            "The kill test failed (0 surgical). Pools A and B were then analysed and used to develop agent v3; v3 runs",
            "on them are development data and are not reported here.", "",
-           "## Every protecting patch", "", *surgical_rules(KILL + HELD + ["pool-d"], ["E3", "E5", "E6"]), "",
-           "## Controls", "", *controls(HELD + ["pool-d"], ["E3", "E5", "E6"]), ""]
+           "## Every protecting patch", "", *surgical_rules(KILL + HELD + ["pool-d", "pool-e"], ["E3", "E5", "E6", "E7"]), "",
+           "## Controls", "", *controls(HELD + ["pool-d", "pool-e"], ["E3", "E5", "E6", "E7"]), ""]
     return "\n".join(out)
 
 

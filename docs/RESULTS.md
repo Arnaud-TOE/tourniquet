@@ -9,9 +9,27 @@ mutations in Coraza, and blocks none of the frozen benign twins of the same endp
 - 120 frozen CVE probes (nuclei templates first added 2026-11-01 → 2026-12-02); stock OWASP CRS v4 blocks **46** at PL1 (30–47%) and **61** at PL2.
 - 39 carry attacker input, are replayable and are missed by CRS PL1: they reach the agent.
 
-## Agent v4 — held-out pool D + live (headline)
+## Agent v4.2 — held-out pool E + live (headline)
 
-Agent v4 (E6: spec-first playbook, header-aware self-tests, 2-member ensemble), frozen before it touched
+Agent v4.2 (E7) was written from the post-mortem of agent v4.1 on pool D, then frozen before it touched
+pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on twins v4.
+
+| Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| E3 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| E6 | 3 | **0** | **0** | 0–56% | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 |
+
+Paired on the same 0 rows: E7 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 0. Exact sign test on discordant pairs: p = 1.00.
+
+Paired on the same 0 rows: E7 protects where E6 does not: **0** (—); the reverse: **0** (—); unchanged: 0. Exact sign test on discordant pairs: p = 1.00.
+
+
+Development (not a result): 6 development rows of pool D re-run with E7 after the post-mortem: protected auth gate 2, protected surgical 2, protected lockdown 1, probe not blocked 1. These rows were analysed to write the agent, so they show that the fixes work as intended, not how well the agent generalises.
+
+## Agent v4.1 — held-out pool D + live
+
+Agent v4.1 (E6: spec-first playbook, header-aware self-tests, 2-member ensemble), frozen before it touched
 pool D, which was frozen before any v4 code. *Auth gate* = the patch blocks the probe and its mutations,
 every authenticated twin passes and anonymous requests are blocked by design; only allowed when the
 template's own metadata classes the CVE as missing/broken authentication (`tourniquet/classes.py`).
@@ -20,8 +38,9 @@ template's own metadata classes the CVE as missing/broken authentication (`tourn
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | E1 | 17 | **0** | **0** | 0–18% | 0 | 0 | 0 | 0 | 0 | 0 | 16 | 1 |
 | E3 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
+| E6 | 22 | **4** | **0** | 7–39% | 8 | 0 | 1 | 3 | 0 | 3 | 1 | 10 |
 
-Paired on the same 0 rows: E6 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 0. Exact sign test on discordant pairs: p = 1.00.
+Paired on the same 2 rows: E6 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 2. Exact sign test on discordant pairs: p = 1.00.
 
 
 ## Earlier held-out A/B — pool C + live (agents v2 / v3)
@@ -60,8 +79,12 @@ on them are development data and are not reported here.
 | C | CVE-2026-39938 | E5 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graph_image.php` or `/graph_json.php` or `/remote_agent.php` when parameter `graph_theme` matches the pattern `(\.\./[/\\])`. | 9/9 | 7/7 | 33.2 / 60.2 |
 | C | CVE-2026-133469 | E3 | Blocks GET/POST/PUT/DELETE/PATCH requests to paths starting with `/rest/` when cookie `authenticationToken` matches the pattern `^j:/^\{/^\[`. | 2/2 | 1/1 | 54.9 / 76.5 |
 | C | CVE-2026-53998 | E3 | Blocks POST/GET requests to paths ending with `/graphql` when the body (raw, or any parsed field or field name) contains `applyChatTemplate` and the body (raw, or any parsed field or field name) matches the pattern `(\.__/\[\s*['"]?_)`. | 9/9 | 1/1 | 42.1 / 144.6 |
+| D | CVE-2026-89013 | E6 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/document.php` or `/viewimage.php` or `/website/samples/wrapper.php` when parameter `hashp` matches the pattern `^shared$` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/document.php` when parameter `hashp` matches the pattern `^shared$` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/viewimage.php` when parameter `hashp` matches the pattern `^shared$` OR Blocks GET/POST/PATCH/PUT/DELETE requests to paths containing the route `/wrapper.php` when parameter `hashp` matches the pattern `^shared$`. | 19/19 | 6/6 | 24.7 / 39.9 |
+| D | CVE-2026-56681 | E6 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/v1` when header `X-9r-Real-Ip` is present OR Blocks GET/POST/PUT/PATCH/DELETE/OPTIONS/HEAD requests to any path when header `X-9r-Real-Ip` is present. | 4/4 | 1/1 | 19.6 / 20.5 |
+| D | CVE-2026-86242 | E6 | Blocks POST/PUT/PATCH requests to paths containing the route `/api/plugins` when parameter `json.path` matches the pattern `^https?://` OR Blocks POST/PUT/PATCH requests to paths containing the route `/api/plugins` when parameter `json.path` matches the pattern `(?i)^https?://`. | 16/16 | 1/1 | 81.8 / 154.4 |
+| D | CVE-2026-48048 | E6 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/LiveTableResults` when parameter `collist` matches the pattern `(^/,)\s*password\s*(,/$)` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/LiveTableResults` when parameter `json.collist` matches the pattern `(^/,)\s*password\s*(,/$)` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/LiveTableResults` or `/UserDirectoryLivetableResults` or `/AppsLiveTableResults` or `/WikisLiveTableResults` when parameter `collist` matches the pattern `(password/hash/salt/secret)`. | 32/32 | 7/7 | 66.5 / 93.3 |
 
 ## Controls
 
-- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 31 condition-rows.
-- Rows not counted as probe-withheld (advisory/diff/transcript leak): **5** of 31.
+- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 60 condition-rows.
+- Rows not counted as probe-withheld (advisory/diff/transcript leak): **5** of 60.

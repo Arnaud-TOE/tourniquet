@@ -33,9 +33,10 @@
   const POOLS = [["pool", "data/ledger.json", "pool A (frozen, kill test)"],
                  ["pool-b", "data/ledger-pool-b.json", "pool B (frozen, kill test)"],
                  ["pool-c", "data/ledger-pool-c.json", "pool C (frozen, held out for v2 / v3)"],
-                 ["pool-d", "data/ledger-pool-d.json", "pool D (frozen, held out for v4)"],
+                 ["pool-d", "data/ledger-pool-d.json", "pool D (frozen, held out for v4.1)"],
+                 ["pool-e", "data/ledger-pool-e.json", "pool E (frozen, held out for v4.2)"],
                  ["live", "data/ledger-live.json", "live (templates added from Dec 1)"]];
-  const KILL = ["pool", "pool-b"], HELD = ["pool-c", "live"], HELD4 = ["pool-d", "live"];
+  const KILL = ["pool", "pool-b"], HELD = ["pool-c", "live"], HELD4 = ["pool-d", "live"], HELD42 = ["pool-e", "live"];
 
   function surgical(leds, names, cond) {
     const have = leds.filter((l) => names.includes(l.pool) && (l.summary.by_condition || {})[cond]
@@ -48,7 +49,7 @@
   }
 
   function kpis(leds) {
-    const all = leds.filter((l) => KILL.concat(HELD, HELD4).includes(l.pool));
+    const all = leds.filter((l) => KILL.concat(HELD, HELD4, HELD42).includes(l.pool));
     const sum = (f) => all.reduce((a, l) => a + (f(l.summary) || 0), 0);
     const n = sum((s) => s.pool_size), m = sum((s) => s.baseline_measured);
     const items = [
@@ -57,12 +58,13 @@
       [m ? `${sum((s) => s.agent_stage || 0) || "—"}` : "—", "CRS gaps that reach the agent"],
     ];
     const add = (v, l) => { if (v) items.push([v, l]); };
-    add(surgical(leds, HELD4, "E6"), "agent v4 · protected (surgical + auth gate) · pool D + live");
+    add(surgical(leds, HELD42, "E7"), "agent v4.2 · protected (surgical + auth gate) · pool E + live");
+    add(surgical(leds, HELD4, "E6"), "agent v4.1 · protected (surgical + auth gate) · pool D + live");
     add(surgical(leds, HELD4, "E3"), "agent v2 on the same rows · pool D + live");
     add(surgical(leds, KILL, "E3"), "kill test · agent v2 (E3) · pools A+B");
     add(surgical(leds, HELD, "E3"), "held out · agent v2 (E3) · pool C + live");
     add(surgical(leds, HELD, "E5"), "held out · agent v3 + code reading (E5) · pool C + live");
-    add(surgical(leds, KILL.concat(HELD, ["pool-d"]), "E1"), "no-model heuristic (E1)");
+    add(surgical(leds, KILL.concat(HELD, ["pool-d", "pool-e"]), "E1"), "no-model heuristic (E1)");
     $("#kpis").innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   }
 
@@ -96,11 +98,12 @@
         <td>${pill((r.conditions.E3 || {}).outcome || r.outcome)}${leakTag(r.conditions.E3)}</td>
         <td>${cell(r, "E5", devOnly)}</td>
         <td>${cell(r, "E6", devOnly)}</td>
+        <td>${cell(r, "E7", devOnly)}</td>
       </tr>`).join("");
     $("#rows").querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => detail(led, tr.dataset.cve)));
   }
 
-  const COND = { E1: "E1 · no-model heuristic", E2: "E2 · advisory only", E3: "E3 · advisory + fix · agent v2", E4: "E4 · probe visible (ablation)", E5: "E5 · advisory + fix + code reading · agent v3", E6: "E6 · spec-first playbook + ensemble · agent v4" };
+  const COND = { E1: "E1 · no-model heuristic", E2: "E2 · advisory only", E3: "E3 · advisory + fix · agent v2", E4: "E4 · probe visible (ablation)", E5: "E5 · advisory + fix + code reading · agent v3", E6: "E6 · spec-first playbook + ensemble · agent v4.1", E7: "E7 · any-credential auth gates, cross-origin, global scope, robust fields · agent v4.2" };
 
   function condition(k, v) {
     const g = v.gates || {};
