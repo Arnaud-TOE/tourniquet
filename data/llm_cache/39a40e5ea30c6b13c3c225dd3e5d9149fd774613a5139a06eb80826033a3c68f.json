@@ -1,0 +1,194 @@
+{
+ "request_sha256": "39a40e5ea30c6b13c3c225dd3e5d9149fd774613a5139a06eb80826033a3c68f",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "more_paths": [
+            "/audit2",
+            "/network/graph",
+            "/network/graph/layout"
+           ],
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS:token",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Require authentication (Authorization header, token cookie, or token argument) for NeuVector manager APIs to prevent unauthenticated information leakage and unauthorized cache operations (CVE-2026-25703).",
+           "path": "/file/debug/check"
+          },
+          {
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS:token",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route",
+           "more_paths": [
+            "/risk/complianceNIST"
+           ],
+           "path": "/network/graph/blacklist",
+           "rationale": "Require authentication for network graph blacklist and compliance NIST endpoints (CVE-2026-25703)."
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "Unauthenticated HTTP requests to /file/debug/check, /audit2, /network/graph, /network/graph/layout, /network/graph/blacklist, and /risk/complianceNIST without Authorization header, token cookie, or token parameter.",
+          "capability": "Access cached data, static data, risk reports, network graph layouts, blacklists, and compliance data without an authenticated session token.",
+          "vuln_class": "missing_authentication",
+          "invariant": "All requests to NeuVector manager sensitive APIs must include a valid authentication token via Authorization header, cookie, or parameter.",
+          "legitimate_traffic": "Authenticated users accessing manager APIs with an Authorization header, session cookie, or token."
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/audit2?start=1&limit=10",
+           "headers": [
+            {
+             "value": "Bearer testtoken123",
+             "name": "Authorization"
+            }
+           ]
+          },
+          {
+           "target": "/v1/file/debug/check",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "token=abc123xyz"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/rest/network/graph?token=xyz123"
+          },
+          {
+           "target": "/network/graph/layout?user=admin",
+           "headers": [
+            {
+             "value": "Bearer token456",
+             "name": "Authorization"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer token789"
+            }
+           ],
+           "target": "/network/graph/blacklist?user=admin"
+          },
+          {
+           "target": "/risk/complianceNIST",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer token999"
+            }
+           ],
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/audit2?start=1&limit=10"
+          },
+          {
+           "method": "GET",
+           "target": "/v1/file/debug/check"
+          },
+          {
+           "target": "/rest/network/graph",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/network/graph/layout?user=admin"
+          },
+          {
+           "target": "/network/graph/blacklist?user=admin",
+           "method": "GET"
+          },
+          {
+           "target": "/risk/complianceNIST",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_978612319387417977"
+       },
+       "thoughtSignature": "Er8NCrwNAVjVB3teKHbEG9yE1GRIRL/EMMUo9+YEcnxCt4nRxvT1ByaKpoTfWak1mkQSw4PzUa7wn83k9nT7Xb5UYgqNAP/f+sT64/nEGj3Ajvd1/ys1+Z8QYU2xqN/VwW4bHypl8XllReDcXjqUXritH3QO/lQuRI5vtSD2jNZ83/9Ynjg4B+qpIkqKjPxbZAQa1tWq7nAsrLVEkNToNj5RYamF7OcUk+wOJFdPTWE2a+fkwpE7Hru7FP7/Upnn4QlTjkZNjSGgcgSmJkw7L3iwqoxpijnR49UAJwtTqKLC0XDJCEET8lZyc+rhlG/phf0GCNrojiKqCijtkTV+M65IO5LQtRPoFMLKZmJuq0bcBtr6JxATzCTEhU9bqDAFvWVN5LNePNWV1m+BvPzbhFkAsS+NYhLNFyvPUf4ZfRmPUobQzofYgLHj0SnMfsUkUPcCDO5Y505lcpPf8Y5a/iQi4nI85jeEKSbbxP6V1MTCsy3JMMJxaGlXW/nBcaRVpm8Q8xO6yjqw7reIHXeHCf+VEfLH7TaDPBeY8lYvUZHFbr82S9tufAvrBa5vZfptqdiqbwjbW5+FMKNh+6tfJC7VID163TpGjS8N3+ReC7FloaSstTV4wc52Z9I2D2UIm3g9wzTZmy70XlXWO3kk8JSUc07WU9MErUk38tNxVb24FtNqByQ9iUZLubSG0L2DGGnQajojrR5yhs7a9hdrEqdQG8fmJs32XaUHPSEg7Zs+xW0MvXix8kIPxKR4Zp7ZOJmARZvBAaNVbGmi67EtzgUx19POGD2ED7AAvUj3HeEmJlkwrkjnmBJPvn+pknULlOF5Ve7QTqDKRQVjVbANZdt1qa1xCajpMJCKQBRt0bYh5JdPy/tUmmIDUDMlIv5SGDzAT0a0TeCMeJ7bBx7w1bgzrsLm70xxs51K2wMr89kPXbmNKeKd8CQTe+w5RrhHdN65r8eKHhpA2f9I9yNVwyc7DtSPcDowyswwDnklBJA8q40iVNQO1ZVczJ49snI+dGMLeF0FqLjhTfqq09ntW7uA9NtXC57WPBtWGEWVi3bNkBqoJX1r3qjCUQRxD5Kb2yUEwfxtjl+y17vwbVfq4RTuNeJunIyX4wYhaUUtqAv7hMh4i6R/Zn34LrcT2GaXYP5e2Imib0bKx7w0/mkiaO0w201aTs8TkCmTBWEYm7V3EuzbEXGGs9c7nIwUL97VTSkDWtAL8kseSusIi9zCDGuX8gCGZSc/vUPrx2/wI1wuygvVwn144PHZ3hlf/MtfgA+DDpJaJT3iStFPVwRmHUfcD/uso9N7xkURqOiWe6wzDyf6XU1XsFRTHghxXcg6gHI0nN4V9mFxUqxDhTZE3VMdzF1jGDZjbkEqPIKzR38NE9U2B2ftflYyQmnCNiYQU0qN1CAdYyRI+0y/MMybHs2AVffg76D+LvfXZ4B6ZdfM3cTg+/btj+PUrKffiIYo0C/hgh5bNQevEL8PfNXoOTpJuI9fgT02XhMlsmbZ/wJZgPXL/l+2Lq/GaJWDyZVJ6tQI2tY/0Nqf70+nv7wU71bfmuM8A95hj24V78JF+p+jdDlrlRp6FRLQJHpibYwKqIh3y82aMDGXB6RznjXXcVIUnLuD2hh7PxG74pQ/I5/lbMVl0fEDarMqH7Atm8EYDkca3RUlkXsIPHwY3mEuizDkmZzgG1HOStgkULh2AhjkPyE1k/SWnR8dSQp3NcOUJ+PmttDmEZRDMaElhIS23pOqAOkExvVYFQOAq5W830rQ6/LvqwSYDqir0S8ejJZa7LcyYHWbftkt8PfNhtsioe71bBe/xRf2GeuVUZ/rdmCZVBJ5b+u4bx31xn7quJpJ9eQ1nq3T7H0oC/lV6pHrv8BPoUzbTgt2wglXp7a+u2L7mL2Ehh5HIz0evOTtf//Ky7qAfPIHtEhExyOvIJRraAzq0jgCdUFal9W6Rv4tUDADDK6hzdEcHnivEP2+R3OpjVmz4AizZT88HTMCdxwORWaREaubFhbWRffKafwJo0xHpOV3F57hyRtHsX3J4WbHLZLZ3cKLQKn3DCpPynAVd0pUPI0nNYbPTzfZN/txSyGLp+JjopEEc/6gsPNX4ZYcd2OTa1M9bhNSF1Sebh8GL2f917Z/qzy8j8ECIHfI7+zPQe2xMDVtsSBOeUys0wOYCJ47wG5Y+chKwKYEMTnPFnIziTNHy96p3XW71U1WBrTVgk4cbHQpi3j7ppE2menW3gHV8EilGBkLBjYqB3UTPngQ60Fbd05tMftbnzKETOJ41S4LX3Gd49+a43k+iOWzs9I="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10312,
+   "candidatesTokenCount": 814,
+   "totalTokenCount": 11536,
+   "cachedContentTokenCount": 6109,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10312
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6109
+    }
+   ],
+   "thoughtsTokenCount": 410,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "j0URa5eTAcyNkdUPv9DrsAY"
+ }
+}

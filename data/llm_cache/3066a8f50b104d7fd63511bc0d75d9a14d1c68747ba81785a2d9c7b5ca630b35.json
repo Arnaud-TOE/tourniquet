@@ -1,0 +1,168 @@
+{
+ "request_sha256": "3066a8f50b104d7fd63511bc0d75d9a14d1c68747ba81785a2d9c7b5ca630b35",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/document.php?hashp=shared",
+           "method": "GET"
+          },
+          {
+           "target": "/viewimage.php?hashp=SHARED",
+           "method": "GET"
+          },
+          {
+           "target": "/wrapper.php?hashp=sh%61red",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/document.php",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "hashp=shared"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/document.php",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:hashp",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ],
+             "value": "^shared$"
+            }
+           ],
+           "rationale": "Block requests with hashp=shared on document.php to prevent authorization bypass and arbitrary file read.",
+           "path_match": "route"
+          },
+          {
+           "rationale": "Block requests with hashp=shared on viewimage.php to prevent authorization bypass and authorization bypass.",
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ],
+             "operator": "rx",
+             "value": "^shared$",
+             "target": "ARGS:hashp"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/viewimage.php"
+          },
+          {
+           "path_match": "route",
+           "path": "/wrapper.php",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:hashp",
+             "operator": "rx",
+             "value": "^shared$",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ]
+            }
+           ],
+           "rationale": "Block requests with hashp=shared on wrapper.php to prevent authorization bypass and arbitrary file read."
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "ARGS:hashp=shared (or variants) on /document.php, /viewimage.php, /wrapper.php",
+          "invariant": "The hashp parameter must not be 'shared'.",
+          "vuln_class": "path_traversal",
+          "legitimate_traffic": "Legitimate users accessing files with valid unique hashp tokens or standard original_file requests.",
+          "capability": "Unauthenticated attackers can supply hashp=shared to bypass authorization and read arbitrary files."
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/document.php?hashp=a73bc891f42e3"
+          },
+          {
+           "target": "/viewimage.php?original_file=logos/logo.png",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/document.php?modulepart=company&file=document.pdf"
+          },
+          {
+           "target": "/wrapper.php?hashp=validtoken123",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_10015116195668273637"
+       },
+       "thoughtSignature": "EpgJCpUJAVjVB3vs8gYj2tn77OGI7AgduQ6EAR3VBYjg9wckyipimYHbzArx6/reElqGOLt/fIy8ZAhHDH4vBu9m5maUVw4Nnshb4rGIWfkGquWnU1Q9LA/U2tAflUGllvV81oOHdwJce9Ch220g0WZA+Frx3WQeIpn8lHntCKBFNsJe8G8yRrIkqFn4mgOwYc6JZSwy6ROIDqgSOvfyFfiP5iZSe17KFRaK2kTviBUtJbR3meRveNY8dfjuMYloZirOyDRRrEA2pEpCK5IPttsgFDCvuV88+AoB5tABWed0TCSo9DUZ+BBMHbg/okal7EhOyk9NEJjBTL/DhXrSulNMY8DVoON9iBXrOFL2KVxmIrw5LMWKfMJSNPYdAyeE1ZBRKk4pZzW70hGhhHSXqEifP8h4vKLd4A9aqQ6+kzUnqS6CHCg2fxRClViBC830pjT9+a1YBW1D8E87AV1aTX7FteyCRwt0WodfCyFLixP6uiinbfnM3bk1ayV0dhi39rGNdj56Ok5aq56KmzBbPU1RkaskHjd+Gym7U61WK4WseRlXGvvw5XnrYx/6GME6+IleGjzVpN0mSGeRQ1J9D65v8BLxp1y5W4fYnvzCULytZvq8nmx2yD5fzijinPo1z9UEb/XorqefRv4dK2Sriy9y8kDeHN/KX+RMgdCCqTqGB4PYGk+77zTW+yl7grXVbpmvf7PK4h5NWj0+J7GB8XLPzUQbS8K5mp0kcioJebSeaxi/3ta4Kv/JLa4dw5VgG4NFHuPsYUU6x7KotJHcWsA0AHD0x5c8LX67dqyFaLFqOXDrWBJKyoKiggi1W2TVq209hBxUpP7Fem5C96zs6Z6UWlMFB779bbEMsvzP2hc96tvPN64u4Tau3LAJDD+jvIbtu1GKCkZPtqTJsxC/pMXBXoviEDgbTygZ/9TU6lRd04bh3yuVojB0JCYKv/tU33eOGIxZNLSrgSn1ntT3vxFg+we4QxCKHG1kmHkRKPcoj91FQH9JaXdzQ9IjZAeTOmv39awKITqPDSQobeIDt28AaDPWHirIxG/GBw7xmMKO6c7Hsn/Jj6NXdX5zJg35gS4BlCzUW8XKqfRcz3bAFqxhaAH3vL8hnusfdHCDcx9NC4gG2Oy4qoTlRa8Ck4beJnY7DJcDVByN1Js+obqwU8cy1WKUUkntP3WK+lROU03ksUYryRISHlsLd8AQ7/KMhkH/ck9n++tXpxvfCoNhnYJ8r1yr0J6J4XPW/TxaDl/q5NJ9BTncQzI7DiA/GOdYgMSw7FjzmE/VUruBm2u4jBKwzunUlLsxDp+63RS73bDCLqR2Gv/WL8Yk6FT3WvT5uGWdwVa8JwToaCDA3jDLnQA91/NYLe0mrPmNLG6zV/5WxU5SfNfDEurTLXwSr+u25oBjwkNTETAe7Yx9kXVOLFOUq3NKB7eA7W0Nm7MYEfJEd6cMPdFuFzf6LOBU/VfVtgW0tXIsrA1x0H3poyZRQb/L07fvGWdGuYShBeZfEBCs2uYfd1dB7jM1D56zOsPHnpuZgkMiaKeHRUNCR1Fw6WyNm+6nvMIvMVYs"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16209,
+   "candidatesTokenCount": 668,
+   "totalTokenCount": 17169,
+   "cachedContentTokenCount": 12189,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16209
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12189
+    }
+   ],
+   "thoughtsTokenCount": 292,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "YkcRa56TLpSDxN8PwKWC8Qw"
+ }
+}

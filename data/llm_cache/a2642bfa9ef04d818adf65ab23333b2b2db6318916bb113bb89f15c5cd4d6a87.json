@@ -1,0 +1,162 @@
+{
+ "request_sha256": "a2642bfa9ef04d818adf65ab23333b2b2db6318916bb113bb89f15c5cd4d6a87",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block unauthenticated requests to ESPHome Device Builder dashboard routes that lack both the Home Assistant Ingress header (X-Ingress-Path) and Authorization, stopping unauthenticated access via the exposed ingress port.",
+           "path": "/config/esphome",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:X-Ingress-Path"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "invariant": "Requests to sensitive dashboard routes must be either proxied via Home Assistant Ingress (carrying X-Ingress-Path) or authenticated via Authorization.",
+          "capability": "Attacker on the local network can connect directly to the unauthenticated ingress port and obtain full authenticated dashboard access (host-equivalent code execution and file read/write).",
+          "vuln_class": "missing_authentication",
+          "attacker_inputs": "Unauthenticated HTTP requests to dashboard routes (e.g. /config/esphome, /device/*) on the HA add-on ingress port from local network clients lacking X-Ingress-Path and Authorization headers.",
+          "legitimate_traffic": "Authenticated users accessing via Home Assistant Ingress (with X-Ingress-Path), authenticated users via public port (with Authorization), and public healthcheck/version requests."
+         },
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "192.168.1.100:8099"
+            },
+            {
+             "value": "/api/hassio_ingress/abc123xyz",
+             "name": "X-Ingress-Path"
+            }
+           ],
+           "method": "GET",
+           "target": "/config/esphome"
+          },
+          {
+           "target": "/config/esphome",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer secrettoken123"
+            },
+            {
+             "value": "example.com:6052",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "target": "/version",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "192.168.1.100:8099"
+            }
+           ],
+           "method": "GET",
+           "target": "/ws"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ],
+           "target": "/config/esphome"
+          },
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ],
+           "target": "/config/esphome"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "192.168.1.100:8099"
+            }
+           ],
+           "target": "/device/test-device"
+          }
+         ]
+        },
+        "id": "call_6778467006872015732"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 28017,
+   "candidatesTokenCount": 705,
+   "totalTokenCount": 30080,
+   "cachedContentTokenCount": 24604,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 28017
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24604
+    }
+   ],
+   "thoughtsTokenCount": 1358,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "CkQRa4ziJrLMvdIPusSq8QQ"
+ }
+}

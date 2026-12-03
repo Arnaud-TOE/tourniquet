@@ -1,0 +1,124 @@
+{
+ "request_sha256": "26f80797a6e907bb8f01869c6cb956e2b4caab78c29b62c6934ce72b5d2bf0fd",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/document.php?hashp=shared",
+           "method": "GET"
+          },
+          {
+           "target": "/viewimage.php?hashp=SHARED",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/document.php",
+           "body": "hashp=shared",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "method": "GET",
+           "target": "/website/samples/wrapper.php?hashp=%73hared"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "^shared$",
+             "target": "ARGS:hashp",
+             "operator": "rx"
+            }
+           ],
+           "more_paths": [
+            "/viewimage.php",
+            "/website/samples/wrapper.php"
+           ],
+           "rationale": "Prevent authorization bypass in Dolibarr document storage endpoints (CVE-2026-89013) by blocking requests where the hashp parameter is set to 'shared'.",
+           "path": "/document.php",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/document.php?original_file=shared_documents%2Finvoice.pdf",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/viewimage.php?original_file=images%2Fshared_logo.png"
+          },
+          {
+           "target": "/document.php?hashp=shared_token_12345",
+           "method": "GET"
+          },
+          {
+           "target": "/document.php?hashp=a1b2c3d4e5f67890abcdef1234567890",
+           "method": "GET"
+          },
+          {
+           "target": "/document.php",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "invariant": "Document storage endpoints must reject any request specifying hashp=shared.",
+          "vuln_class": "other",
+          "capability": "Unauthenticated file read of arbitrary system files, logs, and database backups by bypassing token validation using hashp=shared.",
+          "attacker_inputs": "hashp=shared parameter in query string or POST body to document.php, viewimage.php, or wrapper.php",
+          "legitimate_traffic": "Normal users accessing documents via valid session authentication, valid unique hashp values, or original_file parameter."
+         }
+        },
+        "id": "call_10606666842410562296"
+       },
+       "thoughtSignature": "EooQCocQAVjVB3sDfrmN3JY5y457DxL8a39/dRPIN0LNeytwIrywwjHiBLPupL/SkG5fEF8MwM5hMoYRAy1G8Ln/zeLOq/lj4Om0t8PD2vzLK8KV/aqdstmpKL0savyLsOpuw3cedS/fUvtFAkOZuDIeZB7wzUHwcqd8Z/uvr9SHcbI9k3obzQlW2IA9ppBrO21Xq5p0BO5bZbaQDtT6+HPlANPXzUjckRb0Z1AcQfM8Z0AzAKIHr6X8j0TjKXu7j16hfNlLxluuf2o0e4zWw/9EJaPD2tyqjApc1ryRa+LWzFjEsiLfLPStdG1P4dalWVWlzVRallkHJlMwpKgLb0v5tGQGSmwr2xYYiQScQsOK2dWX6iKS1dHb74/454ZYrv8ufrw4/z9XVrXPCAtAcrUBAh3VrFcr08Zp1HL/dsl2hx+la9IppVcOZ6Moe2ExREYjuEhXCSCddTp3M8QFtZ7Cds8C/q3XYTUYobxqu5BAfFT2TmO7C+uV/3nLWoPJ2qKyxAhNsnv078zRZdwL6SzVhssvV0Fl9CLp6Cn/2nxKqH/Y4p2jAzPOjPQmv8jnbAH8IhsyT1abNvw3Gp9wn/hYLMzdyJKkqS/GAFhGbUtNmEVqaPHpDF5qQcdVukvEMAa4K+0B+KFeF9HNvIg/rVDVu9Eg2nioG1U3TQtABLdxHB4wT9x6CK7NqXgJPRFcf1NXf3T5UrB09r4ntxgQ3lfxftFWhTpopvJJIpxd9cgM9+Lsr0ktOmUgfLdbLQ4xAeS06jUzUyVhE8EBXj7u6mKa4HgSckwYCKKiy34db6/lsANLswCbvk39vr2WNcq9k8cxStTn+6EfasVm74Y/1mVJzHMiygIrKFMNL04pvhMbGxBReFQgtUsr15CFSGgY/sZTkSIxLPjMrnfPpEIT2M6F4Ag9d5jfQa9Idw4YjQZIHWmsTtESYOhMVYelc9Kt02o3W4wpvSblM9vpvDg03MLmQ/OyuwCN0LqqRAAxjFt8Lvk9FgItIJOunll47ZJR/yvQjPhI9TMUuAnh2YFM7iUUm8otL3rlzFoBGu7/lXxW4/tvf/pRGRRKXYk/eix7QZ20g3fWkac5yyPsa0WYArbCeWMEn4chwYUrgbL9CjPe0QqrZJKETdZxlcnovUw9ueIDl42qTzecRojOjv6rDkyajz9J95+2u3Q1XVP4Qe7I6dWJRWHw19+UD++nasY+ARmLkNauTbFtconmh3cQc+FuU5+HVu9voBW0UeXBLrij2DAoB+CWF6bw/Vj1MJg+YiXXP9nA43t8+TzTBU98gr5EYKVJPmbUt1+VHfWobLES7eFtNBGFNF4leqZovE+XaEXhuT1i5bBoG3ygvLdBuEP0o88YZV+T0uZdp/eHlVcdaKM4vB7a7hOykikvwBub1EqoEBlSjcyNVrtUB/cKi9XnJ7D4Qj9BdKcLXKhfOMX8xPDJFeDtdYuZav9a92yRlUHylbbsH1aIJrHGX174UxgNPb98JtHpYP/bQwOuK6jySXPoJNGGDik9DGEQyV49jKYBR0NE5+h0SBBfMZyoW8N+v6eWYz3jzDpc2KPRTjp6UcXtyAxpGrNFv/S4qkTInnKlN1ElSs6togJBi2KRjmfipHNOPJhd8ZIvNhDImTpaTWj9Jo6dV1pxBmx0gp4JaoD+gvtyHQSP4McCTPwQwj6r0kT2oczXczQAviBR7ghGjvkWNSYfvXZ6f8f7oORhAI9XR8en4wX+OM2aey9rW8lNMw4a+VOZbEwYgFEiiBd6aJxrRXLihFkE4Ohua1c5/t1Dbp0iaxsC88kkLpHBSiNAIgjKfcD7l16GM3ojv+sfQYepy8FerYm337TfeioNYOuricWXC7VZ5I2fRUfANr7c9OSuRjf7jPWIlYtFdHKCDSArjngvYnL6tSa7qqj9bb8FR/F5mbeGybfkAFHM4FLXxdpz0hBNsXnYNbKZhPjZFNCgRFRFt0wIs0eMasQr9+0YWk0pPABDIyXj1NQ210WJESfvQwWb+09z4odWj45tXt0al7yRBDXP7UnAIulisd0uIMmOPHXhVGq1R4lqH0IsA3OQLCMcqHpyxFM1qa1JFUIGn0fckJSgvIAEuDnYTsIiXkrpu0Q1EqxReHAor58xBRPlBWPdpAV4lmzHD6cCfN01vkxFqBKstVxzW0cFikd0qydGsOutIi5qSvqZuxcwm6+0aU1SClu5HNIuX6yMWaHhnkkQp1A9caE35p5mXrllUnkfRmOsmNgIe9/n/ZEyktWscXZlgzG5xmNJTFu8fjueB3xHdFgFuZJ1YaaywUs6i+oiQdkNfIkBXMR3aCjxUYoYCSp4Y5xcX/VcLtPln2IjLCypgeO6xz9K62SlU/GP46Mlepr01xg7beK5ng6GavSpBuc4ioOL3hiN2+Wt/2s1nBrY6VqhduSGqaepCpe2FOGM/AtaV++WTIRk4MlT9+NMwu0Ukls+DwcflU0E1iCcKrjzLxL5cOQnRcnbic4wzY9hyoNd0M/fObDy7v7TNDCn+oeRKdMgX9iCi1JCR4HJoB/9KsXPvRwYkv5j2elLCg2IMNyOZe/aLoA5NA73j85Yn2p53X3uQj5njEg1W6CJgkUELVjIMjg4qJ8ukmIOMPD1OaFQHJulDmPodVPDF+j6PiEQssXbLQu+xJgF89DLmaAA+mnyRpbM23M4eCLrxjalsk/M0fQqPD5uAtJrIKj/ndkg3mLo0j8JqSZPk1qBOW0j8YwYMc7C"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8818,
+   "candidatesTokenCount": 531,
+   "totalTokenCount": 9877,
+   "cachedContentTokenCount": 4068,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8818
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4068
+    }
+   ],
+   "thoughtsTokenCount": 528,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "ykYRa5OENvOGxs0PpNLQsQU"
+ }
+}

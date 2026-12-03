@@ -1,0 +1,145 @@
+{
+ "request_sha256": "1bb495a3a2532e9c18b3d16d71bae8179f0b9edc2b6b4735e20bbffb19ab3fa2",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/api/v1/ingest",
+           "content_type": "application/json",
+           "body": "{\"Value\": \"http://169.254.169.254/latest/meta-data/\"}",
+           "method": "POST"
+          },
+          {
+           "target": "/api/v1/ingest",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"uri\": \"file:///etc/passwd\"}"
+          },
+          {
+           "body": "{\"url\": \"http://evil.com/test\"}",
+           "method": "POST",
+           "target": "/api/v1/ingest",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"Value\": \"ftp://malicious.server/file\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/v1/ingest"
+          }
+         ],
+         "spec": {
+          "vuln_class": "ssrf",
+          "legitimate_traffic": "Legitimate local file paths or relative path ingestion.",
+          "capability": "Initiate Server-Side Request Forgery via load_file_from_uri by supplying malicious URIs.",
+          "attacker_inputs": "POST /api/v1/ingest with JSON body containing Value, uri, or url parameter set to absolute URIs (http, https, ftp, file, etc.)",
+          "invariant": "URI loader inputs must not accept network or external/file protocol URIs."
+         },
+         "benign_examples": [
+          {
+           "method": "POST",
+           "body": "{\"Value\": \"local_file.txt\"}",
+           "content_type": "application/json",
+           "target": "/api/v1/ingest"
+          },
+          {
+           "body": "{\"uri\": \"docs/readme.md\"}",
+           "target": "/api/v1/ingest",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "target": "/api/v1/ingest",
+           "body": "{\"url\": \"my-document_v1.2.pdf\"}",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "target": "/api/v1/ingest",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"Value\": \"report (2025).docx\"}"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block absolute SSRF-prone protocol schemes (http, https, ftp, file, etc.) in Value, uri, and url parameters for URI artifact loader.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):",
+             "target": "ARGS:json.Value",
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx",
+             "target": "ARGS:json.uri",
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):"
+            },
+            {
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):",
+             "transforms": [
+              "lowercase"
+             ],
+             "target": "ARGS:json.url",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "route",
+           "path": "/ingest",
+           "methods": [
+            "POST",
+            "PUT"
+           ]
+          }
+         ]
+        },
+        "id": "call_17929683007361847292"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7158,
+   "candidatesTokenCount": 724,
+   "totalTokenCount": 8479,
+   "cachedContentTokenCount": 4056,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7158
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4056
+    }
+   ],
+   "thoughtsTokenCount": 597,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "EEsRa5OAEsmF28oPmcDF0QQ"
+ }
+}

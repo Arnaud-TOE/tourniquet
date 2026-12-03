@@ -1,0 +1,137 @@
+{
+ "request_sha256": "161d57ac639d4a2adad88b42c64abf1dab341f0dadc56734719a2b0ce321466e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "value": "http://127.0.0.1.evil.com",
+             "name": "Origin"
+            }
+           ],
+           "target": "/api"
+          },
+          {
+           "target": "/api",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "HTTP://LOCALHOST.EVIL.COM",
+             "name": "Origin"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "vuln_class": "cross_origin_or_csrf",
+          "attacker_inputs": "Origin header set to a spoofed subdomain/domain starting with http://127.0.0.1 or http://localhost (e.g. http://127.0.0.1.evil.com).",
+          "invariant": "Requests with an Origin header must not match loopback origins via loose prefix matching; subdomains of loopback origins are rejected.",
+          "capability": "Bypass CORS restrictions via prefix matching on the Origin header to execute browser automation commands cross-origin.",
+          "legitimate_traffic": "Legitimate requests from http://127.0.0.1, http://localhost, ports thereof, or requests without an Origin header."
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "target": "REQUEST_HEADERS:Origin",
+             "value": "^https?://(?:127\\.0\\.0\\.1|localhost)[a-z0-9.-]+",
+             "operator": "rx"
+            }
+           ],
+           "path": "/api",
+           "rationale": "Block CORS origin validation bypasses where attacker-controlled domains (e.g. http://127.0.0.1.evil.com) exploit substring/prefix matching (startsWith) of loopback origins.",
+           "methods": [
+            "GET",
+            "POST",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1"
+            }
+           ],
+           "method": "POST",
+           "target": "/api"
+          },
+          {
+           "target": "/api",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1:3000"
+            }
+           ]
+          },
+          {
+           "target": "/api",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://localhost"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/api"
+          }
+         ]
+        },
+        "id": "call_5375249966299893057"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11968,
+   "candidatesTokenCount": 529,
+   "totalTokenCount": 12992,
+   "cachedContentTokenCount": 8138,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11968
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8138
+    }
+   ],
+   "thoughtsTokenCount": 495,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "0EkRa7SnAaf-nsEPh-TN4Qg"
+ }
+}

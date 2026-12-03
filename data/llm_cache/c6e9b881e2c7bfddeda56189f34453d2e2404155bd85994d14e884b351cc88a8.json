@@ -1,0 +1,139 @@
+{
+ "request_sha256": "c6e9b881e2c7bfddeda56189f34453d2e2404155bd85994d14e884b351cc88a8",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/api/user?api_token=valid_string_token_123",
+           "method": "GET",
+           "headers": [],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "api_token=valid_string_token_123"
+          },
+          {
+           "body": "{\"api_token\": \"valid_string_token_456\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "headers": [],
+           "target": "/api/data"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS_NAMES",
+             "value": "(?i)(?:^|\\.)api_token(?:\\.\\d+|\\[)"
+            }
+           ],
+           "path_match": "any",
+           "rationale": "Block non-string api_token parameter.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_BODY",
+             "value": "(?i)\"api_token\"\\s*:\\s*(?:\\{|\\[|true|false|null|\\d+)"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "rationale": "Block non-string api_token values in JSON request body.",
+           "path": "/",
+           "path_match": "any"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/api/user?api_token[]=malicious",
+           "body": "api_token[]=malicious",
+           "headers": [],
+           "method": "GET"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"api_token\": 123}",
+           "headers": [],
+           "method": "POST",
+           "target": "/api/data"
+          },
+          {
+           "method": "POST",
+           "headers": [],
+           "target": "/api/data",
+           "body": "{\"api_token\": {\"$ne\": null}}",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "capability": "Bypass authentication via type confusion in TokenGuard",
+          "vuln_class": "other",
+          "legitimate_traffic": "Legitimate API requests with string api_token",
+          "attacker_inputs": "api_token sent as non-string (array, number, object) via query or JSON body",
+          "invariant": "api_token must be a string"
+         }
+        },
+        "id": "call_4300929928288538123"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12801,
+   "candidatesTokenCount": 567,
+   "totalTokenCount": 14002,
+   "cachedContentTokenCount": 10144,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12801
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10144
+    }
+   ],
+   "thoughtsTokenCount": 634,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "7VMRa8blKfO3nsEPze7MiQw"
+ }
+}

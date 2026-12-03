@@ -1,0 +1,145 @@
+{
+ "request_sha256": "fdd21e3f8735a213fd39c3477379666ed6bb389d2a872780c6285af898f8be08",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "https://evil.com"
+            }
+           ],
+           "method": "POST",
+           "target": "/rpc"
+          },
+          {
+           "headers": [
+            {
+             "value": "null",
+             "name": "Origin"
+            }
+           ],
+           "target": "/rpc",
+           "method": "GET"
+          },
+          {
+           "target": "/transmission/rpc",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "chrome-extension://abcdefghijklmnop",
+             "name": "Origin"
+            }
+           ]
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Origin",
+             "operator": "present"
+            },
+            {
+             "target": "REQUEST_HEADERS:Origin",
+             "value": "^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]|192\\.168\\.|10\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.)",
+             "operator": "rx",
+             "negate": true
+            }
+           ],
+           "rationale": "Block cross-origin requests from null origins, browser extensions, or external domains (not same-site/local) to the Transmission RPC endpoint using negated allow-list regex.",
+           "path": "/rpc",
+           "more_paths": [
+            "/transmission/rpc"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [],
+           "target": "/rpc",
+           "method": "POST"
+          },
+          {
+           "headers": [
+            {
+             "value": "http://localhost:9091",
+             "name": "Origin"
+            }
+           ],
+           "target": "/rpc",
+           "method": "POST"
+          },
+          {
+           "headers": [
+            {
+             "value": "http://192.168.1.50:9091",
+             "name": "Origin"
+            }
+           ],
+           "target": "/rpc",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "vuln_class": "cross_origin_or_csrf",
+          "capability": "Malicious web pages can send cross-origin requests to Transmission RPC, read the X-Transmission-Session-Id token from the 409 handshake response due to permissive CORS, and replay it to execute arbitrary RPC commands (torrent deletion, download-dir changes, etc.).",
+          "attacker_inputs": "HTTP requests sent to /rpc or /transmission/rpc with an untrusted Origin header (e.g. external origin, null, or browser extension) carrying a cross-origin attack.",
+          "legitimate_traffic": "Legitimate requests from API clients (without Origin header) or local web UI clients (same-origin / local network IP origins such as localhost, 127.0.0.1, or private IP ranges).",
+          "invariant": "Transmission RPC endpoints reject or do not expose sensitive anti-CSRF tokens to unauthorized cross-origin requests, blocking external web origins, null origins, and browser extensions from accessing the RPC interface."
+         }
+        },
+        "id": "call_4550220016493867412"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10744,
+   "candidatesTokenCount": 635,
+   "totalTokenCount": 12289,
+   "cachedContentTokenCount": 4073,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10744
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4073
+    }
+   ],
+   "thoughtsTokenCount": 910,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "eEwRa83yFc6c28oPkJua0Ag"
+ }
+}

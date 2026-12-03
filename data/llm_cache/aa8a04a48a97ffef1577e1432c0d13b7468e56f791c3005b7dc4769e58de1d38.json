@@ -1,0 +1,141 @@
+{
+ "request_sha256": "aa8a04a48a97ffef1577e1432c0d13b7468e56f791c3005b7dc4769e58de1d38",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "present",
+             "target": "REQUEST_HEADERS:Origin"
+            },
+            {
+             "operator": "rx",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "^https?://(localhost|127\\.0\\.0\\.1|example\\.com)(?::[0-9]+)?$",
+             "target": "REQUEST_HEADERS:Origin"
+            }
+           ],
+           "rationale": "Block cross-origin requests from unauthorized external origins to prevent unauthorized cross-origin API access via CORS wildcard vulnerability.",
+           "path_match": "route",
+           "path": "/api/"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "Requests to /api/ endpoints with an untrusted Origin header (e.g. https://evil.com or null) accompanied by credentials/authorization.",
+          "invariant": "Cross-origin requests from untrusted origins are blocked from accessing API routes.",
+          "vuln_class": "cross_origin_or_csrf",
+          "capability": "Malicious website can perform authenticated cross-origin API requests due to CORS wildcard + credentials.",
+          "legitimate_traffic": "Same-origin requests without an Origin header or with a trusted local/same-origin Origin header."
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/query",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "https://EVIL.com"
+            },
+            {
+             "value": "Bearer token123",
+             "name": "Authorization"
+            }
+           ]
+          },
+          {
+           "target": "/api/v1/documents",
+           "headers": [
+            {
+             "value": "NULL",
+             "name": "Origin"
+            },
+            {
+             "value": "Bearer token123",
+             "name": "Authorization"
+            }
+           ],
+           "method": "DELETE"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/health",
+           "headers": [
+            {
+             "value": "Bearer token123",
+             "name": "Authorization"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "HTTP://LOCALHOST:8080"
+            },
+            {
+             "value": "Bearer token123",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/query"
+          }
+         ]
+        },
+        "id": "call_8182352340498831836"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11037,
+   "candidatesTokenCount": 493,
+   "totalTokenCount": 11935,
+   "cachedContentTokenCount": 6111,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11037
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6111
+    }
+   ],
+   "thoughtsTokenCount": 405,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "SUQRa5nwAqa4kdUP7YLGiAk"
+ }
+}

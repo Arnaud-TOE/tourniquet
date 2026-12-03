@@ -1,0 +1,181 @@
+{
+ "request_sha256": "cc6411f05836cdc7d9bd91006a875211d22cde9a777d1647db63afbb45e17664",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "target": "REQUEST_COOKIES:connect.sid",
+             "operator": "absent"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "rationale": "Block unauthenticated POST requests to config routes lacking session cookies or Authorization headers.",
+           "path": "config",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route"
+          },
+          {
+           "methods": [
+            "POST"
+           ],
+           "path_match": "exact",
+           "rationale": "Block unauthenticated POST requests to root / lacking authentication.",
+           "path": "/",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_COOKIES:connect.sid"
+            },
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_COOKIES:connect.sid"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "rationale": "Block unauthenticated requests to monitoring-related endpoints lacking authentication.",
+           "path": "monitoring"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "POST /api/config, POST /, GET /api/monitoring-config, POST /api/toggle-monitoring without session cookie or Authorization header",
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Unauthenticated public GET /api/config (for landing page), unauthenticated GET /api/documentation, and authenticated POST /api/config with session cookie",
+          "invariant": "Configuration writes and sensitive monitoring endpoints require authentication (session or token)",
+          "capability": "Read/overwrite configuration and control monitoring without authentication"
+         },
+         "benign_examples": [
+          {
+           "target": "/api/config",
+           "method": "GET",
+           "headers": []
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/config",
+           "method": "POST",
+           "body": "{\"theme\":\"dark\"}",
+           "headers": [
+            {
+             "value": "connect.sid=s%3A12345",
+             "name": "Cookie"
+            }
+           ]
+          },
+          {
+           "target": "/api/documentation",
+           "headers": [],
+           "method": "GET"
+          },
+          {
+           "headers": [],
+           "target": "/api/system-resources",
+           "method": "GET"
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"proxyDomain\":\"evil.com\",\"monitoringConfig\":{\"webhookUrl\":\"http://evil.com/hook\"}}",
+           "target": "/api/config",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "body": "{\"menuItems\":[{\"name\":\"evil\"}]}",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/api/monitoring-config",
+           "headers": [],
+           "method": "GET"
+          },
+          {
+           "target": "/api/toggle-monitoring",
+           "method": "POST",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call_10271838387918008723"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11082,
+   "candidatesTokenCount": 680,
+   "totalTokenCount": 12593,
+   "cachedContentTokenCount": 8141,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11082
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8141
+    }
+   ],
+   "thoughtsTokenCount": 831,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "60sRa7HpKbOskdUPs8jfwQ4"
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "request_sha256": "895124858da61fffe2667f1a5b171296b7cfd838f45e447952ed43b8994627e0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/install/api",
+           "path_match": "route",
+           "rationale": "Block access to installer API endpoints (/install/api/*) to prevent unauthenticated access and authorization bypass on an installed CRM instance (CVE-2026-100885).",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/admin/dashboard",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/admin/mail",
+           "headers": [
+            {
+             "value": "admin_session=abc123xyz",
+             "name": "Cookie"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "capability": "Re-initialize installation, reconfigure environment, run migrations/seeders, and overwrite administrator credentials.",
+          "legitimate_traffic": "Authenticated administration traffic on /admin/* routes.",
+          "invariant": "Installer endpoints are unreachable in production once the application is installed.",
+          "attacker_inputs": "POST requests to /install/api/admin-config-setup and other installer endpoints with X-Requested-With: XMLHttpRequest headers on an installed application.",
+          "vuln_class": "exposed_installer_debug_or_maintenance"
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "admin=attacker&password=password123&email=attacker@example.com",
+           "headers": [
+            {
+             "name": "X-Requested-With",
+             "value": "XMLHttpRequest"
+            }
+           ],
+           "target": "/install/api/admin-config-setup"
+          },
+          {
+           "target": "/install/api/run-migration",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "XMLHttpRequest",
+             "name": "X-Requested-With"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_34434604079038142"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16961,
+   "candidatesTokenCount": 398,
+   "totalTokenCount": 17847,
+   "cachedContentTokenCount": 14242,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16961
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14242
+    }
+   ],
+   "thoughtsTokenCount": 488,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "GE8Ra82aO7_6xs0PnpydsQo"
+ }
+}

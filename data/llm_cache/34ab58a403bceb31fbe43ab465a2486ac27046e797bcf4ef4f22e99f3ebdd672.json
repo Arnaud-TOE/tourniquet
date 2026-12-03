@@ -1,0 +1,177 @@
+{
+ "request_sha256": "34ab58a403bceb31fbe43ab465a2486ac27046e797bcf4ef4f22e99f3ebdd672",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "Unauthenticated HTTP requests to dashboard routes (e.g. /config/esphome, /device/*, /data) on the HA add-on ingress port from local network clients lacking X-Ingress-Path and Authorization headers.",
+          "legitimate_traffic": "Authenticated users accessing via Home Assistant Ingress (with X-Ingress-Path), authenticated users via public port (with Authorization), and public healthcheck/version requests.",
+          "invariant": "Requests to sensitive dashboard routes must be either proxied via Home Assistant Ingress (carrying X-Ingress-Path) or authenticated via Authorization.",
+          "capability": "Attacker on the local network can connect directly to the unauthenticated ingress port and obtain full authenticated dashboard access (host-equivalent code execution and file read/write).",
+          "vuln_class": "missing_authentication"
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/config/esphome",
+           "rationale": "Block unauthenticated requests to ESPHome Device Builder dashboard routes that lack both the Home Assistant Ingress header (X-Ingress-Path) and Authorization, stopping unauthenticated access via the exposed ingress port.",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:X-Ingress-Path"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "more_paths": [
+            "/device",
+            "/data",
+            "/remote-build/peer-link"
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/config/esphome",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/config/esphome",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "target": "/device/test-device",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "192.168.1.100:8099"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "target": "/data/secrets.yaml",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ],
+           "method": "GET"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            },
+            {
+             "value": "/api/hassio_ingress/abc123xyz",
+             "name": "X-Ingress-Path"
+            }
+           ],
+           "target": "/config/esphome"
+          },
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer secrettoken123"
+            },
+            {
+             "name": "Host",
+             "value": "example.com:6052"
+            }
+           ],
+           "target": "/config/esphome",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ],
+           "target": "/version"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "192.168.1.100:8099",
+             "name": "Host"
+            }
+           ],
+           "target": "/ws"
+          }
+         ]
+        },
+        "id": "call_10722281882814681991"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 30208,
+   "candidatesTokenCount": 782,
+   "totalTokenCount": 31569,
+   "cachedContentTokenCount": 26643,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 30208
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 26643
+    }
+   ],
+   "thoughtsTokenCount": 579,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "E0QRa4KIHojp7M8Pr5SNYA"
+ }
+}

@@ -1,0 +1,124 @@
+{
+ "request_sha256": "e749164d7585a9aef36ba7f743c2ba3b8d0064dcac4b073bba1990b09bf63406",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block SSRF in URI Artifact Loader load_file_from_uri by restricting internal IPs, loopback, metadata service, and dangerous URI schemes across ingestion arguments (Value, value, uri, url).",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS",
+             "value": "^(?:file|gopher|dict|ftp|tftp|ldap|sftp):|169\\.254\\.169\\.254|127\\.|0\\.0\\.0\\.0|localhost|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|\\[::1\\]",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "operator": "rx"
+            }
+           ],
+           "path_match": "route",
+           "path": "/ingest"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/ingest",
+           "content_type": "application/json",
+           "body": "{\"Value\": \"http://169.254.169.254/latest/meta-data/\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/ingest",
+           "body": "{\"value\": \"file:///etc/passwd\"}",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"Value\": \"http://127.0.0.1:8080/admin\"}",
+           "target": "/api/v1/ingest",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"uri\": \"gopher://127.0.0.1:6379/_FLUSHALL\"}",
+           "target": "/api/v1/ingest"
+          },
+          {
+           "body": "{\"url\": \"http://[::1]/secret\"}",
+           "content_type": "application/json",
+           "target": "/api/v1/ingest",
+           "method": "POST"
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/api/v1/ingest",
+           "body": "{\"Value\": \"https://example.com/document.pdf\"}",
+           "method": "POST"
+          },
+          {
+           "target": "/api/v1/ingest",
+           "body": "{\"value\": \"https://docs.python.org/3/index.html\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"uri\": \"http://example.org/papers/ai.pdf\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/v1/ingest"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate requests ingest files from public URLs (https://example.com/document.pdf).",
+          "attacker_inputs": "POST /api/v1/ingest with Value, value, uri, or url set to internal IPs, metadata service, or file/gopher schemes.",
+          "capability": "Attacker can perform SSRF to internal network services, cloud metadata, or local files via uri_loader.py load_file_from_uri.",
+          "invariant": "The application blocks ingestion URIs pointing to internal networks, metadata endpoints, loopback, or dangerous URI schemes.",
+          "vuln_class": "ssrf"
+         }
+        },
+        "id": "call_6108229912522874312"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13101,
+   "candidatesTokenCount": 789,
+   "totalTokenCount": 14572,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13101
+    }
+   ],
+   "thoughtsTokenCount": 682,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "TVQRa4-ONf65nsEPxvGR0A4"
+ }
+}

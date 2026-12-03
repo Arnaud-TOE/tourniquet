@@ -1,0 +1,132 @@
+{
+ "request_sha256": "f3fc0beab9ff88fc5783340f0d089816a4529454b217cecf6ac1b9b14a99d1d5",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "X-Requested-With",
+             "value": "XMLHttpRequest"
+            }
+           ],
+           "target": "/install/config-setup",
+           "method": "POST",
+           "body": "password=newadmin123",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/install/env-setup",
+           "body": "DB_DATABASE=crm",
+           "headers": [
+            {
+             "value": "XMLHttpRequest",
+             "name": "X-Requested-With"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "target": "/install",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "invariant": "Installer endpoints under /install are blocked from external access when the application is deployed in production.",
+          "capability": "Attacker can execute installer setup API endpoints (such as adminConfigSetup) on an already installed Krayin CRM instance to overwrite the administrator account or reconfigure settings.",
+          "legitimate_traffic": "Requests to application admin dashboard, email management, and CRM routes (/admin/dashboard, /admin/mail/store).",
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "attacker_inputs": "POST /install/config-setup, POST /install/env-setup, and other installer endpoints accessed with X-Requested-With header on an installed application."
+         },
+         "benign_examples": [
+          {
+           "target": "/admin/dashboard",
+           "method": "GET"
+          },
+          {
+           "target": "/admin/mail/store",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer token123"
+            }
+           ],
+           "body": "subject=Hello&content=Test",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block access to installer config-setup endpoint which allows authorization bypass.",
+           "path_match": "route",
+           "path": "/install/config-setup"
+          },
+          {
+           "rationale": "Block access to installer env-setup endpoint which allows authorization bypass.",
+           "conditions": [],
+           "path": "/install/env-setup",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_14216775801279010784"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13424,
+   "candidatesTokenCount": 521,
+   "totalTokenCount": 14505,
+   "cachedContentTokenCount": 10187,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13424
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10187
+    }
+   ],
+   "thoughtsTokenCount": 560,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "404Ra5quEeL8nsEPzuKq4Qg"
+ }
+}

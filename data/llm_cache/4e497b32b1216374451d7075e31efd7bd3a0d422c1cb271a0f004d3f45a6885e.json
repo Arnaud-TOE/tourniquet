@@ -1,0 +1,120 @@
+{
+ "request_sha256": "4e497b32b1216374451d7075e31efd7bd3a0d422c1cb271a0f004d3f45a6885e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:collist",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "(password|hash|salt|secret)"
+            }
+           ],
+           "path": "LiveTableResults",
+           "rationale": "Block requests to LiveTableResults requesting password or sensitive hash/salt columns which allow bit-by-bit password recovery.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "more_paths": [
+            "UserDirectoryLivetableResults",
+            "AppsLiveTableResults",
+            "WikisLiveTableResults"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=doc.name,first_name,last_name",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/bin/view/XWiki/UserDirectoryLivetableResults?classname=XWiki.XWikiUsers&collist=doc.name,first_name,email"
+          },
+          {
+           "target": "/bin/view/XWiki/LiveTableResults?classname=XWiki.DocumentClass&collist=doc.name,doc.date,doc.author",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "vuln_class": "other",
+          "attacker_inputs": "collist parameter in LiveTableResults requests containing password, passwordHash, or passwordSalt properties with empty or modified classname.",
+          "invariant": "LiveTableResults requests must not query password or sensitive hash/salt properties.",
+          "capability": "Retrieve password hashes and salts bit by bit via LiveTable results queries.",
+          "legitimate_traffic": "Legitimate LiveTable queries requesting normal user and document attributes (name, first name, last name, email, date, etc.)."
+         },
+         "attack_examples": [
+          {
+           "target": "/bin/view/XWiki/LiveTableResults?classname=&collist=doc.name,password",
+           "method": "GET"
+          },
+          {
+           "target": "/bin/view/XWiki/UserDirectoryLivetableResults?classname=XWiki.XWikiUsers&collist=doc.name,passwordHash",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/bin/get/XWiki/LiveTableResults"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/bin/get/XWiki/UserDirectoryLivetableResults",
+           "body": "classname=XWiki.XWikiUsers&collist=doc.name,password_salt"
+          }
+         ]
+        },
+        "id": "call_13982938736434023078"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 26357,
+   "candidatesTokenCount": 578,
+   "totalTokenCount": 27695,
+   "cachedContentTokenCount": 22374,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 26357
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 22374
+    }
+   ],
+   "thoughtsTokenCount": 760,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "tU4Ra_yAKcHzvdIPvfm5yQs"
+ }
+}

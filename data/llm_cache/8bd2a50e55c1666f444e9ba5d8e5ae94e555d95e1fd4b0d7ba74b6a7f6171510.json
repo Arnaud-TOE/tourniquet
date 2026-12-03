@@ -1,0 +1,126 @@
+{
+ "request_sha256": "8bd2a50e55c1666f444e9ba5d8e5ae94e555d95e1fd4b0d7ba74b6a7f6171510",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/v1/models",
+           "headers": [
+            {
+             "value": "localhost%2fmanagement%2froute",
+             "name": "Host"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "evil.com%3fpath%3d/v1/key/generate"
+            }
+           ],
+           "method": "POST",
+           "target": "/health"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "any",
+           "rationale": "Block requests with crafted Host headers containing path separators, query characters, fragments, userinfo, or whitespace (e.g. [/?#@\\s]), which can manipulate Starlette request URL path reconstruction and bypass authentication in LiteLLM proxy auth layer (CVE-2026-49468).",
+           "path": "/",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:Host",
+             "value": "[/?#@\\s]",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/v1/models",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:4000"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "api.litellm.ai"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "capability": "Bypass authentication on protected management routes by crafting a Host header that alters request.url.path reconstruction in the auth layer.",
+          "attacker_inputs": "Host header containing path separators, query chars, fragments, userinfo, or whitespace (e.g. / ? # @ \\s) via REQUEST_HEADERS:Host",
+          "legitimate_traffic": "Normal API requests with standard Host headers (domain names, IP addresses, with optional port numbers).",
+          "invariant": "Host headers must contain only valid hostname/IP and port characters without path or query syntax.",
+          "vuln_class": "trust_header_spoofing"
+         }
+        },
+        "id": "call_1378929801648611022"
+       },
+       "thoughtSignature": "Es4LCssLAVjVB3v+9rBa9De/MtPumMMdi4rYiJNIWA6m4sP0rx/DZgyd8qMZl/T6U4v0wKb3guClaO14VUXXSQ+NjyCcD8kODNdHna04pBd1tzQA5H1Om6BDX7EBM1VBqtyb7bACGC1O5CP1JAGnt8qIW2e/1CsK56y3mLYtRwwaI/4NWQVRT/QwXaQ3kyG4Fvs/ddCSvbImFmlPk0cwa5YI/nGMnoHBRuu7nWfFzq6rU2BtMXC1iW7eiYJct6vZ8f7eDk+bO/4Z8zcpl4gnFM3RtHMWUXrag9dwEC/RqlW/LrhbtWXrHIH8aTaAM5/1hN20TwQ7m5QzJRMOMe/0I6WyPlniJzQdtSWF85HYPDmpJQ1H8/tgyWiXJQv4X4FlnbtULMOsHgsDrJbOOeZNX8ze5FIJ+GjiQjur5sZXgOlwjdXzxtB/p4P3Rt4VAb992OSWuK92EBIBqcL+VEL302L2c4WugQMcGJz5Hjwz+U8gcGruNqP2WyQHccUrU4BZpDWMVPffHZThTKNb4Ua7TgpgrjmVBaCHKkQoRmd0GNOe38xTu75hUY3P9tpOK4mJvlh1u7CX7uCgGA06xjbsComX95mCZSPppW/rGn8kOO3kQiTUBrR/CKQyQKvEfi/GIcPoyHshOh8yE5vqb8BRFHgXQusoo6q0TWmiaDi8RXFkPgIhJy1L85PYwpI9JP9thMlTz3BXGk/pqmTh5Gfat829GxK3wYc3nOeq62HUQYdmWRHnhV0YN1l7jGXn1fvsfi62qh3jc0RrjUjWQJenRYBswzo0566BdPD0b9pmX9hTGUds4Dh11s6sd1IER10fNpVLHxjzNIfRByTBxPniymE2AByv05iU+0xJIJQ0rTOXsvaJgiLXWRYPtg9mxGouB54NP1+AkFpljMarUIntb6YnLly8KzceIgCu6+pOx1GfMPZZyhGe6ojNrm0YQm8hIz9DuMXHwNbw4CYgOpqT1kxzdK6nS9SUQAxVP1daDrvnwxqfLf0O4YsKBn4AGohv7VrPBIC9n5NvUHv1pvYQ/V+iRMxTe5SM6HpxLdXg6LLpDzVEbTITB+hlrSNGxPT6/ggian0D+ezkKzjpWVPoqCNrzfcqjiRFwIHJM1WGqbMY3Su//0rMYssPnzsIBxS81yOmfJ3GvXNQCiB1MI2yZTHgR7b6rbGNMlzcjewm9UUWXudaP9Ipb6mNQmPp/waQ2A1HrhDWSrqLPRehkUHNMINdrjAUEXNgKLIskeb+DeA9hIN4AEiPe7K9iH/U1xLLS8cmAAlWcFkMnj5zwfkA6mTBfmQ4Y+0dsyiij/OywZ3vRrU85XtmXTYMYzqXlhMTDCpy6Is4ZMIsIiIKVAN1WlF+rllQ7qtpWZ2GzGGFJ32sfIka0aVfY6+jbWRUPkEZtOSjrmUGOYk+I5+PjkkNFV3mIj9LcaqGVbt7l33FKlr6ncNb29OvOgo6HlA20XQNGggstazEse1dLcf9JX2Ei2ImsT+qV/CivWCcygNUtuLu9yvcDlxrUccYx3FGaz+UKEilE1wW57MOErJO0ucCIWBUuq+4iyDMA7e+mB1yzZkWDAfHvBlYfVitQcsSkNAENlz+2BpjjE0F0Ejehc9RA26OItrNlFzyz9STfLnak4FvDb4X/83oJ+sN3sSYAvVBSPChPzjW8xgqjdZ6h7AC+dPOlJpYmr7vUPC9uyYYS0nkYBfMnsM6+ZpuqRB08yI6pRZs7DOZJNpoP1pU/eGqmISvTxKphg0wkzuvAOcAF1l6p/VafOcFDYUvbFB61/beOfslvS4HoPd6fHdnujmDM/GoO/TKNbIPN/GcBZmReZ6lT2vQqOj8GDywPWQWv9NvjKCoW0hSDSiEPrvXfPSLH7dnoAQpVbbh7d6Y2+l56GFbmwWLEwpJxgDPE6p5LgRnR2XrafA58zHw2g1dgQv93iagpEZw+tb+dvwibt+khegcsHDYBzypkHqkGVRLIyhTSQ=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6839,
+   "candidatesTokenCount": 476,
+   "totalTokenCount": 7648,
+   "cachedContentTokenCount": 4060,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6839
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4060
+    }
+   ],
+   "thoughtsTokenCount": 333,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "cVIRa_2yNP-_vdIP9YjWwQ4"
+ }
+}

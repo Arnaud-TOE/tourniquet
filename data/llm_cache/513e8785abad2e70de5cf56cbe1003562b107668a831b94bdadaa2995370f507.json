@@ -1,0 +1,136 @@
+{
+ "request_sha256": "513e8785abad2e70de5cf56cbe1003562b107668a831b94bdadaa2995370f507",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "path": "/api/",
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx",
+             "value": "^(?!https?://(localhost|127\\.0\\.0\\.1|example\\.com)(?::[0-9]+)?$).*$",
+             "target": "REQUEST_HEADERS:Origin"
+            }
+           ],
+           "rationale": "Block cross-origin requests from unauthorized external origins to prevent unauthorized cross-origin API access via CORS wildcard vulnerability.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "Bearer token123",
+             "name": "Authorization"
+            }
+           ],
+           "target": "/api/v1/health",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "HTTP://LOCALHOST:8080"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer token123"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/query"
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "https://EVIL.com"
+            },
+            {
+             "value": "Bearer token123",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/query"
+          },
+          {
+           "target": "/api/v1/documents",
+           "method": "DELETE",
+           "headers": [
+            {
+             "value": "NULL",
+             "name": "Origin"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer token123"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "invariant": "Cross-origin requests from untrusted origins are blocked from accessing API routes.",
+          "legitimate_traffic": "Same-origin requests without an Origin header or with a trusted local/same-origin Origin header.",
+          "capability": "Malicious website can perform authenticated cross-origin API requests due to CORS wildcard + credentials.",
+          "vuln_class": "cross_origin_or_csrf",
+          "attacker_inputs": "Requests to /api/ endpoints with an untrusted Origin header (e.g. https://evil.com or null) accompanied by credentials/authorization."
+         }
+        },
+        "id": "call_15478304826625007274"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12119,
+   "candidatesTokenCount": 474,
+   "totalTokenCount": 12967,
+   "cachedContentTokenCount": 8145,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12119
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8145
+    }
+   ],
+   "thoughtsTokenCount": 374,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "TUQRa-C0HpTYxs0Pg97XwA4"
+ }
+}

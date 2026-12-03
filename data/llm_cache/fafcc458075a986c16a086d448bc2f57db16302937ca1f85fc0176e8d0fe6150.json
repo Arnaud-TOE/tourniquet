@@ -1,0 +1,146 @@
+{
+ "request_sha256": "fafcc458075a986c16a086d448bc2f57db16302937ca1f85fc0176e8d0fe6150",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "invariant": "TokenGuard rejects non-string credentials and requires valid string tokens.",
+          "legitimate_traffic": "Legitimate API requests with string api_token or Bearer token authorization header.",
+          "vuln_class": "empty_null_or_default_credentials",
+          "capability": "Bypass authentication and take over an account by supplying a non-string credential that triggers MySQL/MariaDB type coercion in TokenGuard authentication lookup.",
+          "attacker_inputs": "api_token query parameter or JSON body field passed as an array, boolean, or number"
+         },
+         "benign_examples": [
+          {
+           "body": "api_token=secret_token_12345",
+           "headers": [],
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "GET",
+           "target": "/api/user?api_token=secret_token_12345"
+          },
+          {
+           "headers": [],
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"api_token\":\"secret_token_12345\"}",
+           "target": "/api/user"
+          },
+          {
+           "body": "",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "Bearer secret_token_12345",
+             "name": "Authorization"
+            }
+           ],
+           "target": "/api/user",
+           "method": "GET"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "target": "ARGS:api_token",
+             "value": "^(true|false|\\d+|\\[.*\\])$",
+             "operator": "rx"
+            }
+           ],
+           "rationale": "Block non-string api_token query parameters.",
+           "path_match": "route",
+           "path": "/api",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          },
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/api",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "^(true|false|\\d+|\\[.*\\])$",
+             "target": "ARGS:json.api_token",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block non-string api_token json body fields."
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/api/user?api_token[]=1",
+           "body": "api_token[]=1",
+           "method": "GET",
+           "content_type": "application/x-www-form-urlencoded",
+           "headers": []
+          },
+          {
+           "body": "{\"api_token\":true}",
+           "method": "POST",
+           "headers": [],
+           "content_type": "application/json",
+           "target": "/api/user"
+          },
+          {
+           "method": "GET",
+           "target": "/api/user?api_token=TRUE",
+           "content_type": "application/x-www-form-urlencoded",
+           "headers": [],
+           "body": "api_token=TRUE"
+          }
+         ]
+        },
+        "id": "call_115235003485697816"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10089,
+   "candidatesTokenCount": 643,
+   "totalTokenCount": 11292,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10089
+    }
+   ],
+   "thoughtsTokenCount": 560,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "SEoRa5WGDpernsEP_q_2kAU"
+ }
+}

@@ -1,0 +1,141 @@
+{
+ "request_sha256": "5ff7dd51efef553b291e8c02c67f32c219d65d696f9cc8dd156b19af799cfbb8",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/api/ai-scanner/status-webhook",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\"}",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\"}",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "   "
+            }
+           ],
+           "target": "/api/ai-scanner/callback",
+           "content_type": "application/json"
+          }
+         ],
+         "rules": [
+          {
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "rationale": "Block requests to AI scanner webhook and callback endpoints when X-API-Key header is absent.",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:X-API-Key"
+            }
+           ],
+           "path": "/api/ai-scanner/status-webhook"
+          },
+          {
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "value": "^\\s*$",
+             "operator": "rx"
+            }
+           ],
+           "path": "/api/ai-scanner/status-webhook",
+           "path_match": "route",
+           "rationale": "Block requests to AI scanner webhook and callback endpoints when X-API-Key header is empty or whitespace.",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/ai-scanner/status-webhook",
+           "content_type": "application/json",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\"}"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "POST requests to /api/ai-scanner/status-webhook and /api/ai-scanner/callback without X-API-Key or with empty/whitespace X-API-Key header.",
+          "capability": "Unauthenticated remote attackers can write arbitrary data to the database, causing storage exhaustion, corrupt scan history records, and database pollution.",
+          "invariant": "Requests to AI scanner webhook and callback endpoints must include a non-empty X-API-Key header.",
+          "legitimate_traffic": "Legitimate AI scanner worker processes sending status updates and callbacks with a valid X-API-Key header.",
+          "vuln_class": "missing_authentication"
+         }
+        },
+        "id": "call_7179149244547257714"
+       },
+       "thoughtSignature": "ErQGCrEGAVjVB3vVJjwrpkoZ8KMIBPLlZfy5jrcI+qwUfN6BcoXSp1BMMunPGe9QigIK6CKnKH3tipRoKGGvlzUh2YadHK0tmer2VOd2M/sUvwO88gLJqkAPpzN8F0zP3XW2tNJ30VM8CGSe55GE/nIhLwQiWV02jImA16Qw2W/HNWWAqSOqj0usKfOwvTf+9AIyFwYViL+5ELK9CUvhWUEdXWi7F3fnxUfuw60Tt6OXjBFff78FQZIQKYF7GrkfVY+bx4M3s+pzliU/AYxO2RSyYNwxlqtEk0CMzXm68PTqp6TolhOiGSKlzRfii5XClIgedyBveYd+kdtJ1sMqW4JRpr8MmdbIH8ucjndnrVxcd7gGQnRXwV2B3kKL9xj5WFzT8VoD4jy5pigI8n2LfgZL21W8Q9Dvz4Oe0DBWSpQ31JulmoDWJqgP2NgIyx9w2egrZAX24iuzWc2b+9VEEdkk4RYWTeFldK0mGPYiwqjTr1Ucft/0IQde7yzN6R7WcbktY0U+REL43hPK+xLbdUQlASxsiM75kZYbPkRtGINglJtbyHy7yfpsfgalcEevWrZzn8kjiksKdo59/vgudfrOP6UnRy576BeHsIfQvHE+4AJyx50bSPdkF1LzPJdyBoMk7BOU8Kt5l6fMfr8yOvmlHTIJp/hfBbWh+Dv2/QP5uY+jIJM3ZV6NWpSA1g7TCUJfJgJVZ8XAlJRlxE4sqcrRRz0x/0RC8LftJBOD9uwDDk8t3DvwNu6zCXHRa2VCW/C1qwy314r08J4MkKZx/NclpZut62OJ56xssEZVVWb4Sn7iKslzE5drHqTpP/rbRyO3B6eANjtDGQYxkaHAB661ccL1Ih1bcLmcMfbxO5oLur0KVBr1V7HOIVxdmc37+QbC7yIuj61OFv9366zc46K8BEPiGOdvDKmXuX1FoCU4Cyoab2yPuJQ2wcsZCyDEqWtpU5oKazgcy2DNm6aiHmPPxUDxOfZazD0SLngGkmfO5mbiXm3kTP0WKQvPWWdCRIhMvXln02z3fch6QDEFdW6FPKH/nKN4m8dUUPEzttfLHx9TF30Qor3Fk7tIe/2VOrt0uhAzSw=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15562,
+   "candidatesTokenCount": 719,
+   "totalTokenCount": 16490,
+   "cachedContentTokenCount": 12225,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 15562
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12225
+    }
+   ],
+   "thoughtsTokenCount": 209,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "RU8Ra4zgMrnMvdIP1abluQo"
+ }
+}

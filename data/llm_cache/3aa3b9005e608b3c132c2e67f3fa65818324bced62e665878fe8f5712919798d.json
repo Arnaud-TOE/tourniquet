@@ -1,0 +1,129 @@
+{
+ "request_sha256": "3aa3b9005e608b3c132c2e67f3fa65818324bced62e665878fe8f5712919798d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "SOAPAction",
+             "value": "\"http://futureware.biz/mantisconnect#mc_login\""
+            }
+           ],
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><mc_login xmlns=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password>CorrectHorseBatteryStaple123!</password></mc_login></soap:Body></soap:Envelope>",
+           "target": "/api/soap/mantisconnect.php",
+           "content_type": "text/xml; charset=utf-8"
+          },
+          {
+           "headers": [
+            {
+             "value": "\"http://futureware.biz/mantisconnect#mc_login\"",
+             "name": "SOAPAction"
+            }
+           ],
+           "method": "POST",
+           "content_type": "text/xml; charset=utf-8",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><mc_login xmlns=\"http://futureware.biz/mantisconnect\"><username>john_doe</username><password>P@ssw0rd_2026!</password></mc_login></soap:Body></soap:Envelope>",
+           "target": "/api/soap/mantisconnect.php"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block SOAP login requests with non-string, zero, boolean, or null password parameters that bypass authentication via type confusion.",
+           "path": "/api/soap/mantisconnect.php",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "target": "REQUEST_BODY",
+             "value": "<(?:\\w+:)?password\\b[^>]*>\\s*(?:0|false|true|null)?\\s*<\\/|<(?:\\w+:)?password\\b[^>]*\\bxsi:nil\\s*=\\s*(?:\"true\"|'true')"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "vuln_class": "empty_null_or_default_credentials",
+          "attacker_inputs": "SOAP request to /api/soap/mantisconnect.php with crafted password parameter (int 0, null, boolean, etc.)",
+          "capability": "Authenticate as any user via SOAP API without knowing their password",
+          "invariant": "Password parameter in SOAP login requests must be a valid non-null string representation of a password, not zero, null, or boolean type confusion values.",
+          "legitimate_traffic": "Legitimate SOAP API login requests providing normal string passwords."
+         },
+         "attack_examples": [
+          {
+           "target": "/api/soap/mantisconnect.php",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><mc_login xmlns=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password xsi:type=\"xsd:int\">0</password></mc_login></soap:Body></soap:Envelope>",
+           "headers": [
+            {
+             "name": "SOAPAction",
+             "value": "\"http://futureware.biz/mantisconnect#mc_login\""
+            }
+           ],
+           "method": "POST",
+           "content_type": "text/xml; charset=utf-8"
+          },
+          {
+           "headers": [
+            {
+             "value": "\"http://futureware.biz/mantisconnect#mc_login\"",
+             "name": "SOAPAction"
+            }
+           ],
+           "content_type": "text/xml; charset=utf-8",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><mc_login xmlns=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password xsi:nil=\"true\"/></mc_login></soap:Body></soap:Envelope>",
+           "target": "/api/soap/mantisconnect.php",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_15443175362266611237"
+       },
+       "thoughtSignature": "Eu4JCusJAVjVB3s/FLNJPDe2DsddzHfYdHsSIjizALuAQRXH83EMyMl2D6eEPb3sL68xR3nyR5mSr4LX8/tlyJ0AxXh0H398d07+XhtIWSjjxiso3hitYU8J3kiJt7LNkQ/7VzY4/JawIEM6E4YAuAENnXAo4AKgmda2YCJfCoAkpn1j6JqMohP2onBCXwh9pXHCmRYM2SPiDqAb3u4v0ETxKpfyyumRG9aEt0ZzWVY4CIzPXvl8WHL1lHRk9V3WY4cNpWJX5yA15oBQ7QYv1wui1pEcOHfUryYpJGc50C0eigGKHL/LmGTV9ghjF4dbI04XXwNiv9mbwfm0Ix6tTM9QFZLzvYlRyNDaitD4tgRL/AmujLjGztzJHcIrFeeBefQCuqrbR7K7HgB6701tfI8vaiV+MM/sUM77eTD+kGnU226/qUQiZV11Hx8RaMskKwSeKBicHoYbkao7UNhyyT6tf9YJw3tu0MCbxwalpLtbBk0Ll26P//RoqCwf/hAQk81rNqDUfoqR5ZWV2wtlRZi7/aku8qCzQPWI21V/TtkwYrWggENfANWyUmueO0fxhxc8YcAmOfbapERZIpzE731GquEoFkGGoVsf9LYHlrZ0LsnYNCB/xVrtpskkt6UD+7kVwozcqeOMm22Ovvzx4weSKJ1eKaaUpun6evDabVhKLazcdUHHqHrwXV2h1EmX6CaCCFt2EO31DNiC6G44ZI27J5NFwGgtdFH+eNYlk0a23sz2R3Q9fw7lYWCrOsPRjs0qrYu5m9NOVGbgs8F9D4rm7UmVJHQv7e7Ttt+2i/A1yYy+rNT9zU3lw7UAeWqxUX+UeDCYNSNJ/9OXfsCzPsY35oHXADGheRkb74XqLY9g+jBTJYAcB7/ynvejDxr01aFslD9LaTV2F3HcikKpdhM/Xb3C8GXdxsElz/FuMAF7j973wpLDPMwRbq5yrqI4PsndLo4QIhQGP/OVBnnmZlVSQlUrxj4aAYX0Kmhjl5ukUlaSidZfOcbZ+Y3Xh734Bcvtt4vJkU/9vcfkkYGg9tXf8dxnq5kCmRItzHvqChYnIdd3+1/wuLjiB7QameDbTAhEQgcb7AmUIzjLl/bp1tLQsQQW4WvLDkA57ScIROy50+Q3NCyZYzjvxRz/0zksFe49cu3eo+/zzir1Ohamb7F62kup+doBvtMLIbUb3jZa+iDZ2rTfVWd+CJJJeM/GVW7ARX4cveXoeRFSMznq1svYDGtNz7OH1q3t/Vy8ljcczLZrhB52bvShXyo3lvpN1t3wdP0rkVvH0Faa+ca4bgzFSXFoh+Hu1veswXl4AbKxhMM9l2tBU/qfbIRXzUSp4eGqL645DdZPaYvrDZuBPeZ9jFrv0BMSydSMMlmY2QZpS4q2Pvx2zCr2iOWer/wE8tHYSAtfaUY2bK6QAEQgX5+S6C4Qh/90Gl0pC29fJpbOV3PzoRiPBXMb+MvKwChX6ZMij4UaJBGClEKmjFv4jaY/mxbV7REkt4CeqaHVRY1wlw4BQW4/a6zbs3pmyTb8j/VRIlXOBuRD1B3hbO5cB8/lY1o2XJkD/Qe0UZW15xj5RdUGuCfkWYr6CHh+P6b9hUs7pS0wRXbDdDe9XZlx1MD7V5iVKeuxptA1h4pknLKmMDfz2ubzF597t8Fzd8zbzO/bdjCYxRVjTYQedQ9Y700="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8794,
+   "candidatesTokenCount": 941,
+   "totalTokenCount": 10035,
+   "cachedContentTokenCount": 4068,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8794
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4068
+    }
+   ],
+   "thoughtsTokenCount": 300,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "llIRa-TSA6KwvdIPrazw4Ag"
+ }
+}

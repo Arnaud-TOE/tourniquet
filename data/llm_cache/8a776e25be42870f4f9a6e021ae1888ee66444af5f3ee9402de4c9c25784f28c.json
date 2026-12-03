@@ -1,0 +1,141 @@
+{
+ "request_sha256": "8a776e25be42870f4f9a6e021ae1888ee66444af5f3ee9402de4c9c25784f28c",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/models",
+           "headers": [
+            {
+             "value": "Bearer sk-proj-123456",
+             "name": "Authorization"
+            }
+           ]
+          },
+          {
+           "headers": [],
+           "method": "GET",
+           "target": "/api/health"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/chat/completions",
+           "headers": [
+            {
+             "value": "secret_key_abc",
+             "name": "x-api-key"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Authenticated API requests using Bearer token or x-api-key without X-9r-Real-Ip header, and public health checks",
+          "attacker_inputs": "X-9r-Real-Ip header set to 127.0.0.1 on /api/v1/*, /v1/*, /codex routes",
+          "capability": "Bypass API-key authentication on public LLM API routes by spoofing X-9r-Real-Ip: 127.0.0.1",
+          "vuln_class": "trust_header_spoofing",
+          "invariant": "Public LLM API routes must not trust client-supplied X-9r-Real-Ip headers"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/models",
+           "headers": [
+            {
+             "name": "X-9r-Real-Ip",
+             "value": "127.0.0.1"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "127.0.0.1",
+             "name": "X-9r-Real-Ip"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/chat/completions"
+          },
+          {
+           "headers": [
+            {
+             "value": "127.0.0.1",
+             "name": "X-9r-Real-Ip"
+            }
+           ],
+           "method": "GET",
+           "target": "/v1/models"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-9r-Real-Ip",
+             "operator": "present"
+            }
+           ],
+           "path": "/api/v1",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS",
+            "HEAD"
+           ],
+           "rationale": "Block requests to public LLM API routes (/api/v1, /v1, /codex) when the spoofable X-9r-Real-Ip header is present, preventing unauthorized local client classification and API-key bypass.",
+           "more_paths": [
+            "/v1",
+            "/codex"
+           ]
+          }
+         ]
+        },
+        "id": "call_17286058868798883936"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18350,
+   "candidatesTokenCount": 583,
+   "totalTokenCount": 20251,
+   "cachedContentTokenCount": 16294,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18350
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16294
+    }
+   ],
+   "thoughtsTokenCount": 1318,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "dkgRa5iIINaa3boPgIfvsAY"
+ }
+}

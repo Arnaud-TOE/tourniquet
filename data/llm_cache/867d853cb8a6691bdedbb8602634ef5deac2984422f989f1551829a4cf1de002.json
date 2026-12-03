@@ -1,0 +1,106 @@
+{
+ "request_sha256": "867d853cb8a6691bdedbb8602634ef5deac2984422f989f1551829a4cf1de002",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/v1/ingest",
+           "body": "{\"VALUE\": \"http://169.254.169.254/latest/meta-data/\"}",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "body": "{\"Value\": \"file:///etc/passwd\"}",
+           "target": "/api/v1/ingest",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/ingest",
+           "body": "{\"value\": \"gopher://127.0.0.1:3306/\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Submitting local file paths or relative paths for ingestion.",
+          "capability": "Trigger SSRF via arbitrary URIs supplied to load_file_from_uri.",
+          "invariant": "The URI parameter Value must not contain arbitrary absolute URLs or file schemes.",
+          "vuln_class": "ssrf",
+          "attacker_inputs": "POST /v1/ingest, /api/v1/ingest, /ingest with JSON body containing absolute URL in value/Value targeting load_file_from_uri"
+         },
+         "rules": [
+          {
+           "rationale": "Prevent SSRF in URI artifact loader by blocking absolute URLs (http, file, etc.) in the value parameter across ingest endpoints.",
+           "path": "/ingest",
+           "conditions": [
+            {
+             "value": "^(?:https?|file|gopher|dict|ftp|s3):\\/\\/",
+             "operator": "rx",
+             "target": "ARGS:value",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"value\": \"local_document.pdf\"}",
+           "target": "/v1/ingest",
+           "method": "POST"
+          },
+          {
+           "body": "{\"VALUE\": \"data/sample.txt\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/v1/ingest"
+          }
+         ]
+        },
+        "id": "call_3337485641754068131"
+       },
+       "thoughtSignature": "EtgGCtUGAVjVB3scE4NjEsQi9Aa68+ZMyaFaAP6SITJ1cKtmv3c68c/ATJNL464D+NFm4c8yf3zoKQRcp3fd+zSiHLUqhPTgA6UwiK1PkiA8JKM1Cop8pNS0tWekDn7ya9/N4HvfV+CiwTWi9RMPK2ekHM/I8D7g1iTyKFUZxd8iwMFWy0jWn9I/r2Q+xtteXWCtovLEAu2tnse72pF+JbmdVzwD1hH4k8sQV+zddGU87QUDwWe47I8+fjDLgZIP2NprpecvENUx7JD9E0mtEWow2YqVVPU0tle1BdY9MBDR24TTaBpN6J/bpNgwxJcgQvQT0zonDexN8Ajr8ffeM9HyPv1fV8jp2C278+j3GhVuskxh4vv7dkAXKi1rQWqp0jozh50yRibuY/XgqQXI0gqo2gyrC57kfNkfzmfInBSBnP188nZH5s4i2vLDBfGAOQUlk/FRWo9U7pZ629Cslu96MUWbkKbxPOEJsoDARvZGPuyx4FxX2Of9sLf09/7vAISgfL+/5hUbzTUuzh6wb5seFOS6K/0pEUQiDFSvTldGqYck+CT1Zz/9R8B6q076OHdNt1Sgd5I6fy7etLFYd5HbFIywWa25CDQyAeU2EdzgsYFEkA6OIWX72fFZPXQqTctv9hVLsQesBA9UdIwqHAPEzagkhWXqCc+S/Kk4Qp9WWLvnDA7SFxTFNdAsOGRvUKaVyIPLjZKHGZoZnFohtB+nNFmd1dCjm249u7RN2GM+sP7Paj7jNq5ZtPWm2Drx3jm5dbLMDXLlT/+CsmJgrXu/oIdcm/GTEPeD7klrUb3lKobcseLB0B+H1Lc9A2jni3EaHU09sNImkWdDXQRwWEwyxBJQjdV+VjHJyA013LyRaXnIDGOkbGtlMiBffJf9IJS7RyZzYVsKoX2t/h3159aT58zmb63vcpsI7g+V94hxE4HktFifvq8ncCF7lk91E6KZyg0yLOHYKs8or/weIj+O700OJOROAOPCTug6nH6cuj8eflSMQLxsvxI6AC6wTJ/QnoMz92doibn02KpYmAv/f46FwAeiz8yKDaNhMYHnHCwqhEJgtHNU9HeXdg2AStmcCw+jThgKNM3If44Imsa7cFec9FJaLKmevPFUjF6DovD6sEALMjyStA=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8196,
+   "candidatesTokenCount": 498,
+   "totalTokenCount": 8887,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8196
+    }
+   ],
+   "thoughtsTokenCount": 193,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "DlQRa9TqEer6nsEPwf2X6Qg"
+ }
+}

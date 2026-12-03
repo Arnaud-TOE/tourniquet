@@ -1,0 +1,130 @@
+{
+ "request_sha256": "c816a874816d3564ecc0fd7971c957a5f7bd041455d7e895c10bb422082c01a5",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "attacker_inputs": "ARGS:hashp=shared (or case/url-encoded variants) on /document.php, /viewimage.php, and /wrapper.php",
+          "invariant": "The hashp parameter must not be equal to 'shared'.",
+          "legitimate_traffic": "Users accessing files with valid unique hash public tokens (hashp=...) or standard authenticated original_file requests.",
+          "capability": "Unauthenticated attackers can supply hashp=shared to bypass authorization checks and read arbitrary internal files."
+         },
+         "rules": [
+          {
+           "rationale": "Block requests with hashp=shared on document.php to prevent authorization bypass and arbitrary file read.",
+           "path": "/document.php",
+           "path_match": "route",
+           "conditions": [
+            {
+             "value": "^shared$",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ],
+             "operator": "rx",
+             "target": "ARGS:hashp"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "^shared$",
+             "target": "ARGS:hashp",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ]
+            }
+           ],
+           "rationale": "Block requests with hashp=shared on viewimage.php to prevent authorization bypass and arbitrary file read.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/viewimage.php"
+          },
+          {
+           "conditions": [
+            {
+             "value": "^shared$",
+             "target": "ARGS:hashp",
+             "operator": "rx",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ]
+            }
+           ],
+           "path": "/wrapper.php",
+           "rationale": "Block requests with hashp=shared on wrapper.php to prevent authorization bypass and arbitrary file read.",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PATCH",
+            "PUT",
+            "DELETE"
+           ]
+          }
+         ]
+        },
+        "id": "call_7845582568477429347"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17828,
+   "candidatesTokenCount": 460,
+   "totalTokenCount": 19596,
+   "cachedContentTokenCount": 14199,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17828
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14199
+    }
+   ],
+   "thoughtsTokenCount": 1308,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "BEgRa4XwBPDjnsEPoLe18Ak"
+ }
+}

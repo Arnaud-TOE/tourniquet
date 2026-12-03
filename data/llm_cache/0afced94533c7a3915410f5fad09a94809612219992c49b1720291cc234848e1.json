@@ -1,0 +1,191 @@
+{
+ "request_sha256": "0afced94533c7a3915410f5fad09a94809612219992c49b1720291cc234848e1",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "rationale": "Block absolute URIs in Value parameter (query, form, or JSON).",
+           "methods": [
+            "POST",
+            "PUT"
+           ],
+           "path": "/ingest",
+           "conditions": [
+            {
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):",
+             "operator": "rx",
+             "transforms": [
+              "lowercase"
+             ],
+             "target": "ARGS:Value"
+            },
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx",
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):",
+             "target": "ARGS:json.Value"
+            }
+           ]
+          },
+          {
+           "path_match": "route",
+           "path": "/ingest",
+           "rationale": "Block absolute URIs in uri parameter (query, form, or JSON).",
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx",
+             "target": "ARGS:uri",
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):"
+            },
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):",
+             "target": "ARGS:json.uri",
+             "operator": "rx"
+            }
+           ],
+           "methods": [
+            "POST",
+            "PUT"
+           ]
+          },
+          {
+           "path": "/ingest",
+           "path_match": "route",
+           "rationale": "Block absolute URIs in url parameter (query, form, or JSON).",
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "target": "ARGS:url",
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):",
+             "operator": "rx"
+            },
+            {
+             "operator": "rx",
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "^(?:https?|ftp|file|gopher|dict|ldap):",
+             "target": "ARGS:json.url"
+            }
+           ],
+           "methods": [
+            "POST",
+            "PUT"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/ingest",
+           "content_type": "application/json",
+           "body": "{\"Value\": \"local_file.txt\"}"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/v1/ingest",
+           "body": "{\"uri\": \"docs/readme.md\"}"
+          },
+          {
+           "body": "{\"url\": \"my-document_v1.2.pdf\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/v1/ingest"
+          },
+          {
+           "body": "Value=local_file.txt",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/api/v1/ingest",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate local file paths or relative path ingestion.",
+          "capability": "Initiate Server-Side Request Forgery via load_file_from_uri by supplying malicious URIs.",
+          "vuln_class": "ssrf",
+          "attacker_inputs": "POST/PUT /api/v1/ingest with Value, uri, or url parameter set to absolute URIs across query, form, or JSON.",
+          "invariant": "URI loader inputs must not accept absolute network or file protocol URIs."
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/ingest",
+           "body": "{\"Value\": \"http://169.254.169.254/latest/meta-data/\"}",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"uri\": \"file:///etc/passwd\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/v1/ingest"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://evil.com/test\"}",
+           "target": "/api/v1/ingest",
+           "method": "POST"
+          },
+          {
+           "target": "/api/v1/ingest?Value=ftp://malicious.server/file",
+           "method": "POST",
+           "body": "Value=ftp%3A%2F%2Fmalicious.server%2Ffile",
+           "content_type": "application/x-www-form-urlencoded"
+          }
+         ]
+        },
+        "id": "call_11680380287491386859"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8677,
+   "candidatesTokenCount": 949,
+   "totalTokenCount": 10169,
+   "cachedContentTokenCount": 6088,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8677
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6088
+    }
+   ],
+   "thoughtsTokenCount": 543,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "FUsRa5GhEv_2kdUPu72RmAw"
+ }
+}

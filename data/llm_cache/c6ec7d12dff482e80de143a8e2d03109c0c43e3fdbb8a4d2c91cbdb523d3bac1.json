@@ -1,0 +1,166 @@
+{
+ "request_sha256": "c6ec7d12dff482e80de143a8e2d03109c0c43e3fdbb8a4d2c91cbdb523d3bac1",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block requests with hashp=shared on document.php to prevent authorization bypass and arbitrary file read.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "ARGS:hashp",
+             "operator": "rx",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ],
+             "value": "^shared$"
+            }
+           ],
+           "path": "document.php"
+          },
+          {
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:hashp",
+             "value": "^shared$",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ]
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "viewimage.php",
+           "rationale": "Block requests with hashp=shared on viewimage.php to prevent authorization bypass and arbitrary file read."
+          },
+          {
+           "path": "wrapper.php",
+           "conditions": [
+            {
+             "target": "ARGS:hashp",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ],
+             "value": "^shared$",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block requests with hashp=shared on wrapper.php to prevent authorization bypass and arbitrary file read."
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/document.php?hashp=a73bc891f42e3"
+          },
+          {
+           "method": "GET",
+           "target": "/viewimage.php?original_file=logos/logo.png"
+          },
+          {
+           "method": "GET",
+           "target": "/document.php?modulepart=company&file=document.pdf"
+          },
+          {
+           "method": "GET",
+           "target": "/wrapper.php?hashp=validtoken123"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate users accessing files with valid unique hashp tokens or standard original_file requests.",
+          "vuln_class": "path_traversal",
+          "capability": "Unauthenticated attackers can supply hashp=shared to bypass authorization and read arbitrary files.",
+          "attacker_inputs": "ARGS:hashp=shared (or variants) on /document.php, /viewimage.php, /wrapper.php",
+          "invariant": "The hashp parameter must not be 'shared'."
+         },
+         "attack_examples": [
+          {
+           "target": "/document.php?hashp=shared",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/viewimage.php?hashp=SHARED"
+          },
+          {
+           "target": "/wrapper.php?hashp=sh%61red",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/document.php"
+          }
+         ]
+        },
+        "id": "call_9695222466738986"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13548,
+   "candidatesTokenCount": 641,
+   "totalTokenCount": 15943,
+   "cachedContentTokenCount": 10149,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13548
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10149
+    }
+   ],
+   "thoughtsTokenCount": 1754,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "W0cRa-yeGdGE28oP7p7C8QQ"
+ }
+}

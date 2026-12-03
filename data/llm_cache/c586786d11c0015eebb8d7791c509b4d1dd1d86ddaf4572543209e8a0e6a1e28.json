@@ -1,0 +1,117 @@
+{
+ "request_sha256": "c586786d11c0015eebb8d7791c509b4d1dd1d86ddaf4572543209e8a0e6a1e28",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Perform Server-Side Request Forgery (SSRF) against internal services, cloud metadata, or local files via URI loader.",
+          "attacker_inputs": "POST /api/v1/ingest/uri with JSON body containing {\"value\": \"<malicious_uri>\"} targeting internal IPs or file scheme via uri_loader.py load_file_from_uri.",
+          "legitimate_traffic": "POST requests to ingest endpoints with public URLs like https://example.com/document.pdf.",
+          "invariant": "The URI loader does not fetch resources from internal IP addresses, loopback, private networks, or file:// schemes."
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/ingest/uri",
+           "body": "{\"value\": \"http://127.1/admin\"}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"value\": \"http://0x7f000001/admin\"}",
+           "method": "POST",
+           "target": "/api/v1/ingest/uri"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/ingest/uri",
+           "content_type": "application/json",
+           "body": "{\"value\": \"http://[::ffff:127.0.0.1]/admin\"}"
+          },
+          {
+           "body": "{\"value\": \"http://2130706433/\"}",
+           "method": "POST",
+           "target": "/api/v1/ingest/uri",
+           "content_type": "application/json"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/ingest/uri",
+           "content_type": "application/json",
+           "body": "{\"value\": \"https://example.com/document.pdf\"}"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/v1/ingest/uri",
+           "body": "{\"value\": \"https://docs.zylon.ai/guide.txt\"}"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/v1/ingest",
+           "conditions": [
+            {
+             "value": "^(?:file://|https?://(?:169\\.254\\.169\\.254|0xa9fea9fe|127\\.(?:\\d+\\.)*\\d+|0x7f[0-9a-f]+|2130706433|localhost|0\\.0\\.0\\.0|\\[?::(?:ffff:)?(?:127\\.\\d+\\.\\d+\\.\\d+|0x7f[0-9a-f]+)\\]?|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d+\\.\\d+))",
+             "target": "ARGS:json.value",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "operator": "rx"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ],
+           "rationale": "Block SSRF attempts in URI loader Value argument targeting internal networks, loopback, or file scheme."
+          }
+         ]
+        },
+        "id": "call_2738848536568619395"
+       },
+       "thoughtSignature": "Et4FCtsFAVjVB3snDLBkl19tyY3BF7enWmCopTkDcVJ0hVaPU5cc1w/gr3DfIDxFRisXLMuF8tOvP3jZtJpvsJKlSmEpaD1ZGI10K3ta/QUGOmbYVQkFqD2EFJNTcyDs7gjQKHm0dm1UXa85LrYHt40n2vbeIzWwawR4Y2xG8ZqNmHWt5tRvH7jkZVF/a7Zl2Yu3QvIwVRthX305s73h1+4u3TR0QtApJjWu7NCSiVtx956wMlCEdfnMI+971qfwkzNiKhbbrEhCSCp6GciazFEhogkxSdvjAHXDgsYtH2P35JpfgSHxJjKoyTaqNjw6K0QEexW6DHIobGM6zHnKN1H/0nenfKUu3cN2ayftj+tltQAv2HTwkY6LqjJPrEC+IQfv91FBkQkc0/+F3Dqa0OBF5qC17Udq70yUDXFrj1CD6Kjuw/Emol4UgfDrQPAIihJ6cdfe2Z9uzBrR7l+bOAy2jkHdCxWx8t9jA2mYWL81MPM+UK1Zz/YRrserV/uVSjC3gezhQkaU+H3/w3znoZs8dAytCPxaz9jJB3N0zpcn/cZByXDGh6SjBMSU+YjBZJ86BZc0VIsOhR1GZCNmRFuYNdQGdw1HRjiyPHvoCvF+iW/9tQLCovYn/a51mpKABP6sC60RaozRih+KbzbsQVkoGsccKAyaA4+ft+s3l2aJr/RYHfiGkYeXfcUQZ3ibR/uBnBMyQuT+SgtdIHSppw/7fSw7CJnCP9atLGpHCzwXMw8wIGtYjg0DTIVCKYa3MN1+K+HalaF2mMpMPJHPRn4nq7aOAxvCZcZI0QSnHZpncnNTXjxRySlZSCxvZs/ybNDjcGncaU1/j/XcWgsUBqgsMdQ/sl4nsTmLrblJ61XH4+dN6FJIDv/X/tOuzGqCpxr2u4JyPX+FHNLkubeh0hRX3+KzGe8TF8T3raH2IG9wEmaDP3GohRKokhOWaOPUfmK3FsO77PeB3/o7tFE922U="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12144,
+   "candidatesTokenCount": 756,
+   "totalTokenCount": 13125,
+   "cachedContentTokenCount": 8139,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12144
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8139
+    }
+   ],
+   "thoughtsTokenCount": 225,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "P0sRa4_VFcXQvdIPr8u1sQQ"
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "request_sha256": "bee52954134ea125e639c0ebcc3329b5ae436be79dd8c70d08d137c1e1b4873c",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/document.php",
+           "more_paths": [
+            "/viewimage.php",
+            "/website/samples/wrapper.php"
+           ],
+           "rationale": "Prevent authorization bypass in Dolibarr document storage endpoints (CVE-2026-89013) by blocking requests where the hashp parameter is set to 'shared'.",
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "ARGS:hashp",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "^shared$",
+             "operator": "rx"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/document.php?hashp=shared"
+          },
+          {
+           "target": "/viewimage.php?hashp=SHARED",
+           "method": "GET"
+          },
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/document.php",
+           "method": "POST",
+           "body": "hashp=shared"
+          },
+          {
+           "method": "GET",
+           "target": "/website/samples/wrapper.php?hashp=%73hared"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/document.php?original_file=shared_documents%2Finvoice.pdf",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/viewimage.php?original_file=images%2Fshared_logo.png"
+          },
+          {
+           "method": "GET",
+           "target": "/document.php?hashp=shared_token_12345"
+          },
+          {
+           "method": "GET",
+           "target": "/document.php?hashp=a1b2c3d4e5f67890abcdef1234567890"
+          },
+          {
+           "method": "POST",
+           "target": "/document.php"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Normal users accessing documents via valid session authentication, valid unique hashp values, or original_file parameter.",
+          "invariant": "Document storage endpoints must reject any request specifying hashp=shared.",
+          "attacker_inputs": "hashp=shared parameter in query string or POST body to document.php, viewimage.php, or wrapper.php",
+          "vuln_class": "other",
+          "capability": "Unauthenticated file read of arbitrary system files, logs, and database backups by bypassing token validation using hashp=shared."
+         }
+        },
+        "id": "call_13066173665573652486"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10025,
+   "candidatesTokenCount": 543,
+   "totalTokenCount": 10964,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10025
+    }
+   ],
+   "thoughtsTokenCount": 396,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "1EYRa-riGs6c28oPkJua0Ag"
+ }
+}

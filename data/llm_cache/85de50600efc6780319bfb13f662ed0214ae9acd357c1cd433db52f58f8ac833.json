@@ -1,0 +1,255 @@
+{
+ "request_sha256": "85de50600efc6780319bfb13f662ed0214ae9acd357c1cd433db52f58f8ac833",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "capability": "Modify server environment configuration, trigger redeployment, clear cache/logs, and verify credentials without authentication.",
+          "invariant": "System management endpoints require valid administrative authentication (Authorization header, token argument, or token cookie), rejecting unauthenticated requests.",
+          "attacker_inputs": "POST requests to /api/env/set, /api/deploy, /api/cache/clear, and /api/cookie/save without administrative authentication or token.",
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Legitimate administrators accessing system management endpoints with valid authentication headers/tokens, and normal users accessing public API endpoints such as search and danmaku retrieval."
+         },
+         "benign_examples": [
+          {
+           "method": "POST",
+           "body": "{}",
+           "headers": [
+            {
+             "value": "Bearer valid_admin_token",
+             "name": "Authorization"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "target": "/api/env/set"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{}",
+           "target": "/api/deploy",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid_admin_token"
+            },
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ]
+          },
+          {
+           "content_type": "application/json",
+           "body": "{}",
+           "method": "GET",
+           "target": "/api/search?keyword=test",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ]
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/danmaku?id=123",
+           "body": "{}",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "method": "GET"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/api/env/set",
+           "body": "{\"key\":\"ADMIN_TOKEN\",\"value\":\"eviltoken\"}",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{}",
+           "content_type": "application/json",
+           "target": "/api/deploy"
+          },
+          {
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "content_type": "application/json",
+           "target": "/api/cache/clear",
+           "method": "POST",
+           "body": "{}"
+          },
+          {
+           "body": "{}",
+           "target": "/api/cookie/save",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/env/set",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS:token",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "System management endpoints (/api/env/set, /api/env/add, /api/env/del, /api/deploy) require administrative authentication. Unauthenticated requests lacking Authorization headers, token parameters, or token cookies are blocked.",
+           "more_paths": [
+            "/api/env/add",
+            "/api/env/del",
+            "/api/deploy"
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            },
+            {
+             "operator": "absent",
+             "target": "ARGS:token"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_COOKIES:token"
+            }
+           ],
+           "rationale": "Cache and log clearing admin endpoints require administrative authentication. Unauthenticated requests lacking authentication credentials are blocked.",
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/api/cache/clear",
+           "more_paths": [
+            "/api/cache/animes",
+            "/api/logs/clear"
+           ]
+          },
+          {
+           "rationale": "Cookie and verification admin endpoints require administrative authentication. Unauthenticated requests lacking authentication credentials are blocked.",
+           "more_paths": [
+            "/api/cookie/verify",
+            "/api/ai/verify",
+            "/api/nipaplay/verify"
+           ],
+           "path": "/api/cookie/save",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS:token",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_15974469553543314335"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16812,
+   "candidatesTokenCount": 1094,
+   "totalTokenCount": 18410,
+   "cachedContentTokenCount": 10204,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16812
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10204
+    }
+   ],
+   "thoughtsTokenCount": 504,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "aEsRa6OVOLq7kdUP6b-s4QM"
+ }
+}

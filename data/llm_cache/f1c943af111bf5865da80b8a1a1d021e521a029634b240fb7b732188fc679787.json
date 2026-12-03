@@ -1,0 +1,149 @@
+{
+ "request_sha256": "f1c943af111bf5865da80b8a1a1d021e521a029634b240fb7b732188fc679787",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "invariant": "api_token must be a string.",
+          "legitimate_traffic": "Legitimate requests with string tokens or no token.",
+          "attacker_inputs": "api_token as number, boolean, null, or array in query or json body.",
+          "vuln_class": "empty_null_or_default_credentials",
+          "capability": "Authentication bypass via non-string api_token."
+         },
+         "attack_examples": [
+          {
+           "target": "/api/user?api_token=0",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/user?api_token=FALSE"
+          },
+          {
+           "target": "/api/user?api_token[]=1",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "body": "{\"api_token\":0}",
+           "target": "/api/user",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/api/user",
+           "content_type": "application/json",
+           "body": "{\"api_token\":[1]}",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "rationale": "Block non-string api_token query parameter.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "^(?:0|1|false|true|null|\\d+)$",
+             "target": "ARGS:api_token"
+            },
+            {
+             "operator": "absent",
+             "target": "ARGS:api_token",
+             "value": ""
+            }
+           ],
+           "path": "/api/user",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          },
+          {
+           "rationale": "Block non-string api_token json body parameter.",
+           "path": "/api/user",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "value": "^(?:0|1|false|true|null|\\d+)$",
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx",
+             "target": "ARGS:json.api_token"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/user?api_token=secret_token_abc",
+           "method": "GET"
+          },
+          {
+           "target": "/api/user",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"api_token\":\"token_xyz_789\"}",
+           "target": "/api/user"
+          }
+         ]
+        },
+        "id": "call_2733666236562180261"
+       },
+       "thoughtSignature": "EuMKCuAKAVjVB3uAl9leCOIKRJGRhIabg0N+AiD95HHczeXL2Yo4bVL3N3569HYWSZErbRiN9jY14uM/fI0ccpvN8WuR4rD3SBWLDCZBdMq0TtSFMT6/6Ags3LdMBn6zWyPoxE/GZJR13HuQDvnT/DGYTb/i/VMjtJR8hU3oq6d/A9jJhm1Mq9tRPreRvvJ1fuyxm2xZo2KdqFxGpiynnUXxZnJZI6S+RyGo1PibLi983m/i+ezk+Goj3CNItKG6ddybNlZas3jq85XOMDrb3tVJ4zfJe63mbIbdsLKMu9ViENBEwvi7ReXUSw4SUPJ+oYdejTLsKIKpcw38Ex+ZgaWqqQ++asQNLI967QZsXZaUxtZKRyR+4O7drxJpL/AjLsUkqvALImRYHmBFF7lNqUgucS3oFmrI7y7pWv1dmiMx01W648mx+TwFuJnSXsECOdXHk99Z9Kfx4TroIT7W7G9KoXDqtSrIgP/YIOckvzTyuGzANhZ05+wu+GQ+dFjfbTOttzK4ybG42Z76PsGDTtvOnOu9aJuCJ8Hlgj6pdQQrpP750aSCBzy9Mdumxyohl/bzDmrjO1OxmfKpRT0ccZwLbQXIPEPpNiT+XptcORD48KaB4myo2yD04CCYEIDjXciIQWv6GtBwulD1NYsOWGLMFNK3DJ3arr2jy44fgNQqm8xbFIgVFQpuJxxSEFePMJZKNZmaMy46AUZDjYihjqk6JTWGwjSy6GTBk9DkYmkFr8UX293OPvgRfWpLlVXy37Ogb+3grP1EfDGeVhHuSkEX5YhTwRKyze6tfSno+RwKnVLXD6XDSJY54yHbIWaAHiQkNZtjCZUfsVwwqWTw6L0GyJ6EAuIfqit0qkfXpPy3xNBNsUVJW5SazPhEHkxvlylTbUW/f6ac1JBAw1PNwL6wbO6zcsA8ebWjws0Ge3CItDiDCnSqrP0yOpGj5pFZhLa77/uKZigAmswTKHGwEmWmHsAce6U1bwrkwzHz0EReFXgYfHks87YIg4sBO5GgfnXl28RR2tNoIHDR29OVGiY6Yo7g9CfTr1f6fIP+j7OKTHtJdlIy8PeX1t+D4O3k+fZonK2NqWG5IrOodGO0RDAyT29JBYv/srf+icyN0b83uVLdRWhCv8rCt8p5Lc7tg2vRsY7BYlo3m4B/KlPCLN0Hgdhrx62gUtNTW/aSGgtbZ5B57OHsj9/ln7llRFcAlNY8SSNjP+hMc077vRFK8lHXrD5hQpdlKnNrqrHQ9KXJ+gJRfBA3J6xfT+L5//ewkNx8VVpg9x4d1obomH6qckTzMbBrnVTD6IUptG0DoBhxmicb8hK/gjURwHYCs6/MLL8nTH0yIiKlTopP1OtG8uEuWQgY3RVZRAfziIz6ebzpYo166KiF17soODj5+ghcXJ42+56tUIiRmnCBFlKNtTq7gc69PTySoMCI7fLavSPZR1TalYOe3DEf0vxk2TChvcHcVSEA0GQsGlNizdFBzLz71/T3LGp8GvKR+Tb3sHEWPPTqeAZq4ZvRNmxW5xjDqWNp9G8AcBT7SSMG0kp1zVQbi8V56kJw/lOlODhaUhlPCePmgtBSMjPszhRGXx8VgnlJk3BH0gnlVmubSXCLB5Y1zJAFzRFB913ZD4QLdiLhaqjUi8+gI/zP+YIaryJekNg6a/FPmRGfLJgacM+FzCwbBcsRK5D23CGIeNZ5XZlQDaL/38yapFPBeBhV+8yb1tyQMd+7Zl3SCtVAUVO2YuzyX3WfVYn8kdgU2fl36rlD7ESM1sNpy9qS0Lq+i04InoHwPFfBGDRXPDCgH4TN6iYvf7OaGcvviuXctUrIr+RfHdDq4Tg="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13705,
+   "candidatesTokenCount": 557,
+   "totalTokenCount": 14637,
+   "cachedContentTokenCount": 10143,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13705
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10143
+    }
+   ],
+   "thoughtsTokenCount": 375,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "7koRa8joMIiAxs0PpYb7yAM"
+ }
+}

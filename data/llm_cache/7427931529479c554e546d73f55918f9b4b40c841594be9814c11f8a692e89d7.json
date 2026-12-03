@@ -1,0 +1,139 @@
+{
+ "request_sha256": "7427931529479c554e546d73f55918f9b4b40c841594be9814c11f8a692e89d7",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "headers": [],
+           "body": "api_token=valid_string_token_123",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "GET",
+           "target": "/api/user?api_token=valid_string_token_123"
+          },
+          {
+           "headers": [],
+           "content_type": "application/json",
+           "body": "{\"api_token\": \"valid_string_token_456\"}",
+           "target": "/api/data",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "(?i)(?:^|\\.)api_token(?:\\.\\d+|\\[)",
+             "target": "ARGS_NAMES"
+            }
+           ],
+           "rationale": "Block non-string api_token parameter.",
+           "path_match": "any",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          },
+          {
+           "path_match": "any",
+           "rationale": "Block non-string api_token values (booleans, objects, arrays).",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path": "/",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "^(?:true|false|\\{|\\[)",
+             "target": "ARGS:api_token"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "api_token sent as non-string (array, boolean, object)",
+          "vuln_class": "other",
+          "capability": "Bypass authentication via type confusion in TokenGuard",
+          "invariant": "api_token must be a string",
+          "legitimate_traffic": "Legitimate API requests with string api_token"
+         },
+         "attack_examples": [
+          {
+           "body": "api_token[]=malicious",
+           "content_type": "application/x-www-form-urlencoded",
+           "headers": [],
+           "method": "GET",
+           "target": "/api/user?api_token[]=malicious"
+          },
+          {
+           "headers": [],
+           "body": "{\"api_token\": true}",
+           "content_type": "application/json",
+           "target": "/api/data",
+           "method": "POST"
+          },
+          {
+           "target": "/api/data",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"api_token\": {\"$ne\": null}}",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call_12387169540893481678"
+       },
+       "thoughtSignature": "EsoKCscKAVjVB3vRYrkVDLGxXwCwcB89MC828jUy/qFIEbJxRpfsWLmvFwCHesq2KO6k9PsaubswBNefsgu9rMKbm8R4MCi0IJJKvW3swCByOmsvrWIfj6tM97BqO/aPp60OMbLAFDnD9eWERZYRfNubZ+nXrVH/BygFthsAVUkBHO7tiowOwQZzSjQgeWZcKnr6nAgIyywjhZ51rET2tsg+f7qspPvD5xA4PUw4ndZkFP8tpJcyP/7DBghKaCJHIj4Rn2QBiguuvcBB3H8k/zFztYYs7XxztsaqEGRPEgzFmP23dQnfDMrTl7Q+Dcm+7MLbhOq3LgD0Tn6HwatDfRxnCzO7lYWChgOIjA5RyNGudNmyVn++h5tdOQVdpL5gdXo+LePmjIglnk3mq9YYITj5aYNdvkhnCxMQz2Y9rxtordJ4+WO6CMpzlLWhegRhGbS+LOuiOri4GOLb19MjJ1MCenpaIJVUZMEpbdjIasA3fZe0W5OC95sMagZgOCchYjiDocriYPWSb30L97DqDtEO7aeYBsfKEPjyJpkM6BY1vZdHJiBIi8QRLh8XK9b3KiPlXpOr5aNzUxrDc+66TLpXtFrnPyF9rgF4q8FAJtjFcCljg7WjaLBUbDH2omnjAK5GB97QCtAzUThrJTCMyyaiQFwpWGPR4IhhpIEW2yLONIprnbGdoqjFyBAeqvIfJ9m+trR5NBbumUlmEm0xScOQoiLXehuXc1CVHL0QyYe6Xxq6QAdMy78tHWwYm+hlhKHXkUVYQQCmRN5liQiGLQ1nRToYJK1gx9GaskDvxmkTn+zDSqhXevzN1Z5Ke2tI/tQXrwNSt0RQwexiw3aSAycqN5WJN+6x/7lJLDj6ULhFQ4FXiqrucJwqzxc/f9jkVS39yNJnQezNWzq/fV1d98ZGmvmXva7IpGyvZOi9BV+b2LnygP8Y/aRlXsZc+E5k1w06bXyo7jDNJi1IdDte/37mg25XLBZsl9xSrZINHd3opt7qbPKoj8zhidocKvXogrfBM2FpNg+dR9YMthwviYPJ2Cvj79xxmaFi3UczjqRorG8u6/bNH4RaNxOhG/CLM5hWa65mNi7Ocnw+27VHoQd6UryjddR4K0RN/4x35XUOspIYVddRmS6YCYYuJCuQ7zX7BF1KCHPuYvBvDZw22Ukz230gSXTYs8xPVGFAihIDYpm1m4GR3ANuaRHEfWhzN03HT+JpcKG2iu7uPQw9YzTTMRU+ClUYykBDg6gkVKHiZIaVygEGqaszTcD99u5021n51bOgxe9rkL6SQMPgvmUdhkN6m7X7JOGk8jMGvFIXmqPeo1lZLNTDT9bFjdkI4G55J/5+ubOWfH/ilXUzMrJ6CI/6HnRVw+LuhrXo5OLw0LK2eUd9Pug/eeW3DUd0mhJKhmxu1VJNN0WfucLaGweaPa9S2LLfpc2a22l0E/roLDHiCtsAxABzzDVAvVeujSqZWoO6uAopGsPu2bM9+nkvTK3lX5fpXWvHOpJJ+LEX8He9zMJDWvFOfDni+Sc6clZbcJDPufp+6z6zF4qtnqVa74Zrkj2MMT7zoB1bMGI3O3qX0f7YazTcAVchuk96BnS0ZNjxPIXfRENV+5aZ2m3JYrUiER6KLgP+4joUfBOi/vkbYHWgWIV1BbbMOyqVAYLOJ6hOI3c0CF7LPxnlFfaXDGJSams93sgNgQ++nLYD7cHfxV3btpDfsAYaMk9hJLz1HXDY1AxV7GfBrc66KB8iEAlN4eq3TNck1tLw4Bb6v564BwM7rYqTqx2/1n7odWtGnhQE2esPJ1CYag=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11667,
+   "candidatesTokenCount": 548,
+   "totalTokenCount": 12580,
+   "cachedContentTokenCount": 8114,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11667
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8114
+    }
+   ],
+   "thoughtsTokenCount": 365,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "6FMRa_j6C86c28oPkJua0Ag"
+ }
+}

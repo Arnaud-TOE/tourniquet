@@ -1,0 +1,118 @@
+{
+ "request_sha256": "97e1a800a5ae455f559d9572d8b25981883d2eda7289229b35ace621386594b9",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "legitimate_traffic": "Legitimate unauthenticated SOAP API calls (such as mc_version) that do not provide a username, and legitimate authenticated SOAP API calls providing a valid username and password.",
+          "vuln_class": "empty_null_or_default_credentials",
+          "attacker_inputs": "SOAP API endpoints under /api/soap/ (e.g., /api/soap/mantisconnect.php), POST method, username parameter present with an empty, null, 0, or missing password parameter.",
+          "capability": "Authenticate to the MantisBT SOAP API as any user without knowing their password by supplying an empty, null, zero, or missing password parameter.",
+          "invariant": "SOAP API login requests (providing a username) must include a valid non-empty password string."
+         },
+         "rules": [
+          {
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/soap/",
+           "conditions": [
+            {
+             "target": "ARGS:username",
+             "operator": "present"
+            },
+            {
+             "target": "ARGS:password",
+             "value": "",
+             "operator": "streq"
+            }
+           ],
+           "rationale": "Block SOAP API login requests where a username is provided with an empty password string."
+          },
+          {
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ],
+           "conditions": [
+            {
+             "operator": "present",
+             "target": "ARGS:username"
+            },
+            {
+             "transforms": [
+              "lowercase",
+              "trim"
+             ],
+             "value": "^(?:null|0)$",
+             "target": "ARGS:password",
+             "operator": "rx"
+            }
+           ],
+           "path": "/api/soap/",
+           "rationale": "Block SOAP API login requests where a username is provided with a null or zero password string."
+          },
+          {
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ],
+           "rationale": "Block SOAP API login requests where a username is provided but the password parameter is omitted entirely.",
+           "conditions": [
+            {
+             "operator": "present",
+             "target": "ARGS:username"
+            },
+            {
+             "operator": "absent",
+             "target": "ARGS:password"
+            }
+           ],
+           "path": "/api/soap/"
+          }
+         ]
+        },
+        "id": "call_5428764484875332695"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16352,
+   "candidatesTokenCount": 449,
+   "totalTokenCount": 17539,
+   "cachedContentTokenCount": 13501,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16352
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13501
+    }
+   ],
+   "thoughtsTokenCount": 738,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "80ERa-SoGdCc28oPut7Q4Qw"
+ }
+}

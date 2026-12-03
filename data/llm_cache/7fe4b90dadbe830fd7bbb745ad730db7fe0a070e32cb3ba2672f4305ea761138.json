@@ -1,0 +1,176 @@
+{
+ "request_sha256": "7fe4b90dadbe830fd7bbb745ad730db7fe0a070e32cb3ba2672f4305ea761138",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "legitimate_traffic": "Same-origin browser requests, requests without an Origin header (CLI, server-to-server), and legitimate same-origin UI requests",
+          "capability": "Perform arbitrary authenticated cross-origin API requests from malicious websites",
+          "vuln_class": "cross_origin_or_csrf",
+          "attacker_inputs": "REQUEST_HEADERS:Origin from malicious external websites targeting LightRAG API endpoints",
+          "invariant": "Cross-origin requests from external domains are denied while same-origin and origin-less requests are allowed"
+         },
+         "benign_examples": [
+          {
+           "target": "/query/data",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:8020"
+            },
+            {
+             "value": "http://localhost:8020",
+             "name": "Origin"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:8020"
+            }
+           ],
+           "target": "/health",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/query/data",
+           "headers": [
+            {
+             "value": "localhost:8020",
+             "name": "Host"
+            },
+            {
+             "value": "http://127.0.0.1:8020",
+             "name": "Origin"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:8020"
+            },
+            {
+             "value": "https://evil.com",
+             "name": "Origin"
+            }
+           ],
+           "target": "/query/data",
+           "method": "GET"
+          },
+          {
+           "method": "OPTIONS",
+           "target": "/api/v1/documents",
+           "headers": [
+            {
+             "value": "localhost:8020",
+             "name": "Host"
+            },
+            {
+             "value": "https://attacker.org",
+             "name": "Origin"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "localhost:8020",
+             "name": "Host"
+            },
+            {
+             "name": "Origin",
+             "value": "http://evil.com:8080"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/documents"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:8020"
+            },
+            {
+             "name": "Origin",
+             "value": "https://EVIL.COM"
+            }
+           ],
+           "target": "/api/v1/documents/1",
+           "method": "DELETE"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "CORS misconfiguration (CVE-2026-61736) allows arbitrary external origins to make credentialed cross-origin requests to LightRAG API endpoints when CORS_ORIGINS is wildcarded (*). The vendor fix disables credentials when wildcard origins are used. This rule uses path_match='any' with target REQUEST_HEADERS:Origin and operator crossOrigin to block requests from untrusted external origins while leaving same-origin and origin-less requests (CLI, server-to-server) unaffected, preventing cross-origin data exfiltration and unauthorized actions.",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Origin",
+             "operator": "crossOrigin"
+            }
+           ],
+           "path_match": "any",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path": "/"
+          }
+         ]
+        },
+        "id": "call_14230687624344812167"
+       },
+       "thoughtSignature": "EvAPCu0PAVjVB3vw1nx3hCUFIB6cFxtkNux2LDt0ZrEDR/OrEs9udO6ZCqMGYOUMtfYvC6vSYQj5i0yAK1CnfZluX670J4769IEC2PVb1TbtDDuZJEGhwpgIAZ83ESlhTzs/80cukpbd9N9sI2DFPJtv8i5TxJvlHD1vgBen73Cx9y6dYEnIajWjDRhIR7ymvw6KWa8lHELjnpzcwxDRhLGYoz65XTYelfdX6cxv9g5X2wcQOn6mG0XCbXjI3kAtEG1i6FmjzVMY0G+7D2S/NHy2G1vN5mf+CjJBwVzY/4K5MhFZrTOGCnFUfEMGXPfXo16QK2kU3cG/DD5Z7Ox/S8Ha+qJEU25kPXwSAUpx99rOc9KQu2YYE2FtaymI+kqMbKI8RuFWMdlwJSS6/GMt3Mu7cToMaoo2Wgp+8Z++PzBOkVUksAQIk9IDVyR37qtt7T1LGQl/K5uo0u97hLvsf66YML+0tOMeqPlEmkos+YzdnoMgBMyYeSyN6mz/hck7ITw78rQjbsZ4+ObSYzdCI9yumBfTPGTr+kpZWBbra3dICLHY0PrBpIbl3krxl6XCi5mg+nEZj4jLAlzJ1s0mg79AkptpkjQLPCAi+EndYnvLnf78SBzVXEnxIxUWrqZDX4QmxYfjZ7W7hEsOxUcP8LW9H/UxJiGeuEkRSuMVfcNlIwNmjtG6FwuofuRutIULZjvo3meuuJlb2Aq/FWEuetVgIdwwiE6XZaQYgFAyzyD5NDaIlaz3eMUwrEfhMMrjWx28KAjQFdswMwFp3OJAJYge9/6f2KLXFqKQHnsdw96nLzwwAi0IB3CQ88EbEXYR+yx9QXDZRxRAQ00Ngnve81yqvoC8760ajnH0k2AxAjkGjGW3kGu/NtA7oGeRDbwoFgn0hpUVHNHo0I648oyIwOgCIs9sbDku68JhNeh77MF2+xHXiRkxfen7YYIW40QUrZr6uey7RjsbHV87v9W8a2eZNrD1Egt5RN7YzMHmxwrtCZtRvBjujNCdHVz7J1lbqjLLXNFS4Z71fLOyeJ5vC7gbQcnshBF6VQWEWPdLD7tD+3HNHY3NgZOYZE1/3mOYHLlsBqbCZRY8hAAKaQlNiiZDeohiCCkgNwiKv4lb8tAk4kelYBfHGVxJEKOjap0k+4Av6G/C8+L9uSRLEcj7XU8cX7pIOPHTF/H2cboYAZipwssG4MTlL57arI3QsCeGdeiXFBFMH+JRWbTt75n2n5sx8Uv+mAbkRsZGbsfydV1bP0aLDpbgq1mHgniKGwINqzWJ/0Ogk8GZPBke/UovKMenBf6XX3lPonLziVWlkmxzpmzD2wITxaWUJXU1MYoPPg6xh9R83CAJVBmHmcOCiyF4Su6ekMA7MWVfTnCXWEaHsDeFjh1BM3sjSNbs8938QN3CR5qNMLhFa38jA8nfztdNYLhfo1KPZHU1se5JzWPM2Ed+WjC1RZUXIrg2RsZbrcRFJZZOL8r1aHPY5PwLUvPqn9AoRGbEsTkqZ/ADiJS6NA7EeMm7WHdxufAwrgNynL6WeAqHwbRPV41kBSrGY92zZRLTwWrXUvfhCwDnM2XQftgHeQTcsIMPXaXLxM35fmGIWV0QIkfqlMB2xgAR6ciFgoFTc5GZBTeszW47PtkJiv6dXgpev6SW3fdpvOXgwR2UrjURFzybYwQn50A+EmRxl2r3p74QtKdUsf7miIprNURt3DUQ1s8wZo5NMsYhKNdNr1Jq0iCHiIdwzyG+YzMPhk1IC+v5wp9GTxNlVZb9A1r+VJhpt/FgloG5PDAKH6Ilp/Ce+TiwoT4LEWTxSR2XPDW+Nvksi6saqYWeiVnef29P+mvzevoTcpdZCxQKEz1M89Kzl7chIgNmzwL/QNlbmH3uda7Ti1sYwz+zvYpp81K3IOhWdPPkV/1lqWYRTv+/vQhwxSew4yuiKw1rvVFovGybk5MxlzqPGdc6FPbUfKCBIGk67bEKp2qCPlgL0OWFV6qNnSPwH2Qsbyr1Q6ZHXop4Huu+TL2TKY5iNbwU+9b6J9cYAudYZpJpVHuzYM6IImDeq85g9V6jYbEaikUEQ9ACCD87vE9k5Q5HNl6bw8Ov+YuhOAoGlxQIHhp9lFjFCDbmFhAYbQenrgWikt+NvZm98Vt/nozFATUZL4T1AcU0KnJi+RpHFEf4Q4sbl8Y22EuRxX50ivVm9C8spxxd7YgLf1C1k36QeDEofyB5KtnZDDHwnUcChCZJim7O6yFh+yoq/6wsgH8lCH1jXLyZ9ROtLFIFp8VRlMQpULVmKp+sm7dK3w51XdXLVHLGeI0tE1NY4hxqKgqGroYED02ZY7cqjgejQ5WKtLRXv2Mnfv1KTgmqyf262xRuUrd9TcdNE5M7+sj6x1j2+s17dwygP3OOP6RaHL9hjxf16LOaxKL/H1G1GkwqvcwgiqPpp4xMAf/KO/YFX6SQwas1WkvvV8LDi2rFJebokx52kcVboRYgTqVhRspU60NXoll4HsF8VNkhfiOqxVLj6kbmYU0balY7P2wshJsSXfIFaylV8/hKqWyGEP4gVRx39oTTyJttWvzyH5aAfnqUbYhzaTxr9n4MeJLISwBiR0D1uD/bzAyKH9VAq/cNn8+yf953tv51C3zY7ZWe5oX0VRdqVuzFXHBc5VWcj/h/ZfMbC2gKBztdY7lqWuaj8IIaPK4Kel+oWoukP8eJT2lHMoqSiKN51Q=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11732,
+   "candidatesTokenCount": 696,
+   "totalTokenCount": 12901,
+   "cachedContentTokenCount": 8128,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11732
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8128
+    }
+   ],
+   "thoughtsTokenCount": 473,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "GFMRa5qKBtronsEP2qCL0AU"
+ }
+}

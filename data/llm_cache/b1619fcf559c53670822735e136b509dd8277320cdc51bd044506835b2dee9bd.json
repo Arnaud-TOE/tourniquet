@@ -1,0 +1,131 @@
+{
+ "request_sha256": "b1619fcf559c53670822735e136b509dd8277320cdc51bd044506835b2dee9bd",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/api/v2/search/anime?keyword=Naruto",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v2/bangumi/12345"
+          },
+          {
+           "target": "/api/env/set",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "Bearer secret-admin-token",
+             "name": "Authorization"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "body": "{\"key\":\"ADMIN_TOKEN\",\"value\":\"attacker_token\"}",
+           "content_type": "application/json",
+           "target": "/api/env/set",
+           "method": "POST"
+          },
+          {
+           "body": "{\"key\":\"OTHER_SERVER\",\"value\":\"http://malicious.com\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/env/add"
+          },
+          {
+           "target": "/api/deploy",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block unauthenticated POST requests to /api/env/set lacking Authorization header.",
+           "path": "/api/env/set",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "methods": [
+            "POST"
+           ]
+          },
+          {
+           "rationale": "Block unauthenticated POST requests to /api/env/add lacking Authorization header.",
+           "path": "/api/env/add",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            }
+           ],
+           "methods": [
+            "POST"
+           ],
+           "path": "/api/deploy",
+           "rationale": "Block unauthenticated POST requests to /api/deploy lacking Authorization header."
+          }
+         ],
+         "spec": {
+          "capability": "Unauthenticated attackers can modify server environment configuration and trigger deployment.",
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Legitimate users searching anime/bangumi and authenticated admins with Authorization header.",
+          "invariant": "Requests to administrative environment and deployment endpoints must be authenticated.",
+          "attacker_inputs": "POST /api/env/set, /api/env/add, /api/deploy without authentication"
+         }
+        },
+        "id": "call_9579968720368592062"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 27448,
+   "candidatesTokenCount": 513,
+   "totalTokenCount": 29221,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 27448
+    }
+   ],
+   "thoughtsTokenCount": 1260,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "t0sRa8CYHuT6xs0Pr9iTkAU"
+ }
+}

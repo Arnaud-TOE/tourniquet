@@ -1,0 +1,158 @@
+{
+ "request_sha256": "ad90f15f2f03561914116c8f9557f28606e4a9fe43475b4b33bfe9611e09dc9b",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"key\":\"ADMIN_TOKEN\",\"value\":\"attacker_token\"}",
+           "target": "/api/env/set"
+          },
+          {
+           "target": "/api/env/add",
+           "body": "{\"key\":\"OTHER_SERVER\",\"value\":\"http://malicious.com\"}",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/env/del",
+           "body": "{\"key\":\"ADMIN_TOKEN\"}"
+          },
+          {
+           "target": "/api/deploy",
+           "method": "POST"
+          },
+          {
+           "target": "/api/cache/clear",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can modify server environment configuration, trigger deployment, and clear cache.",
+          "legitimate_traffic": "Legitimate users searching anime/bangumi and authenticated admins with Authorization header.",
+          "attacker_inputs": "POST /api/env/set, /api/env/add, /api/env/del, /api/deploy, /api/cache/clear without authentication",
+          "invariant": "Requests to administrative environment, deployment, and cache management endpoints must be authenticated."
+         },
+         "rules": [
+          {
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "path": "/api/env/",
+           "rationale": "Block unauthenticated POST requests to /api/env/* endpoints lacking Authorization header."
+          },
+          {
+           "path": "/api/deploy",
+           "rationale": "Block unauthenticated POST requests to /api/deploy lacking Authorization header.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "methods": [
+            "POST"
+           ],
+           "rationale": "Block unauthenticated POST requests to /api/cache/clear lacking Authorization header.",
+           "path": "/api/cache/clear",
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/v2/search/anime?keyword=Naruto",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v2/bangumi/12345"
+          },
+          {
+           "target": "/api/env/set",
+           "headers": [
+            {
+             "value": "Bearer secret-admin-token",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "target": "/api/cache/clear",
+           "headers": [
+            {
+             "value": "Bearer secret-admin-token",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_1976862851123008266"
+       },
+       "thoughtSignature": "Eo4JCosJAVjVB3sjU+OrvoB4duC9k1T3o4gswJgzxSMDW2zd/fIqVzxDqZw2SZ3mfL3mfhSaQki4CIrnicXOwzaeRUXkwFvAEYLXWa190XLbwLCOHO3GhVow0O/J/MKLiHoM62FYdxXtLkyCj3UErwBy9GkrhPra/y3F7ZIAY0bge+LRrgbYkRGvzBQOnxUD0E5MurtGdTEZHyvnGrAwfvPaCjPFR+Xjdo/yGcwpBKgTHvb9lQjBrJa147jeB/oEGMLkGgr1L6nQ04Ypp1i33j4hCwm2XklJhqU+vtX1Qkuw7Ws3FLdBbFeWulGbfk5thjHNEMV6nM5hDK6s0I6iPKTS5Lf40n3+Y2bLBH4lzR26YHkE9yDgMSlsNrVTvwwA/P3meFg4KeEPZOd1MOk4CwSewbDtn/4ngoUtJjTeYQpOLxvZzlzqnwfCwKJ1glwavup+9ogmhzAEYSKOP9/undg6FVojLMy/S0BZOnvcXbopS/iAtQk612UPe50kG6NsnbVjR+WFLCH8876PwESAwe6PgCXSumsgCBm2xvMFfW7+NqEkDYa46Zy1AWXzB7Ae1cgtgPG7ZimukyxcUo4bFuf8OZC8f4PeLfHpJqx20h/g0kmYRoud4WAh+w1YG6MdydUsJMNq/zCJmwTns9/O5GjD9VQfTkMQ9pWsma0YoHTZ1QIbvmuu7wPAv4MmTjr+Aiq6rLxJNYbZD2vspzVJdukoK85MyKHPqE8P4hJ2m+ROS37h0jwEiI2RFJHW9XQJ9JdJuHujwL+l4EZ5gCJzExaONXGBh0m8PLiWC5ZzJmZtvjX67DKltTjlDE4SxVr/Zgi0FGy6FuGQhcfokK1jzZzHuic4okOEiCJlWyAb3GOudzJ5YJuyjvgzveBvLGHbTzR+zVXgAHrnSxLg26DTXWAWZ+eD/WeYEryW4cCpYqsuhw8oH3MXuRCSki0cRsbKYPDnKSu+Hs3ybimkMt7pOvDb20yyLRMoj7rRgdcGULmkfMFrgQyJvCgNeof1vVUtSRr9I4LrDyU1fH4VQrMGNNk4tqPVF/AjyqlJjfhYvmnCX9t20mowB03qNAjVfAaRteuqkOCekrd4t+UlMwu8S7A9ePV3Foa3T6sV2gVOe/nG9n3Eku6Y+1hprJx2E66iNIY2Al1tcO4LHxKEhw2Vo4fNh4Ntt+kPEG1xik+H2vxd7vRYx5hBSsSm2E2TzcMYc68kM4jPSZm4sgswgpFDh5rQ+ThIZ4W2E32t2ZGmgKDPMXhDmeh+xfcYMnh3Xd3VIqdCQlNbq3jin+1N1HaIQC62fGb/4tCAy4Ads9+tenciz7v/dOP6KwXRz04v1lfl4vhz67zFRzO94Oo4woHu8bGRHZ9nf8A4o/ZmH40WffGVhpRXGq6vfj85d/vDlA+8+MNOrn4ZA61GZAr1eFDTyGvUIksMdMieAY1lo5FVDd55QE5dCPs+gUNiGl9zKJGmZwdrHb+V0oEgjehQssppmmqCbbLl1A8TfmyTWoicUyuk+pX3ACkCmehJWguQY6SHxJZKEQtN4+OAXLoXM1pBcoo="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 29408,
+   "candidatesTokenCount": 627,
+   "totalTokenCount": 30339,
+   "cachedContentTokenCount": 26653,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 29408
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 26653
+    }
+   ],
+   "thoughtsTokenCount": 304,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "vksRa775A5S-kdUP0byEiQo"
+ }
+}

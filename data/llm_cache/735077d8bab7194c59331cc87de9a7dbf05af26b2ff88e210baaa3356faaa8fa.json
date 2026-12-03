@@ -1,0 +1,89 @@
+{
+ "request_sha256": "735077d8bab7194c59331cc87de9a7dbf05af26b2ff88e210baaa3356faaa8fa",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "more_paths": [
+            "/transmission/rpc"
+           ],
+           "rationale": "Block cross-origin requests from null origins, browser extensions, or external domains (not same-site/local) to the Transmission RPC endpoint using negated allow-list regex with lowercase transformation.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path": "/rpc",
+           "conditions": [
+            {
+             "operator": "present",
+             "target": "REQUEST_HEADERS:Origin"
+            },
+            {
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]|192\\.168\\.|10\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.)",
+             "negate": true,
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:Origin"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate requests from API clients (without Origin header) or local web UI clients (same-origin / local network IP origins such as localhost, 127.0.0.1, or private IP ranges).",
+          "attacker_inputs": "HTTP requests sent to /rpc or /transmission/rpc with an untrusted Origin header (e.g. external origin, null, or browser extension) carrying a cross-origin attack.",
+          "capability": "Malicious web pages can send cross-origin requests to Transmission RPC, read the X-Transmission-Session-Id token from the 409 handshake response due to permissive CORS, and replay it to execute arbitrary RPC commands (torrent deletion, download-dir changes, etc.).",
+          "invariant": "Transmission RPC endpoints reject or do not expose sensitive anti-CSRF tokens to unauthorized cross-origin requests, blocking external web origins, null origins, and browser extensions from accessing the RPC interface.",
+          "vuln_class": "cross_origin_or_csrf"
+         }
+        },
+        "id": "call_12009854881674738059"
+       },
+       "thoughtSignature": "EtkOCtYOAVjVB3tDYKtbtfcteANRO+aUQs9/YIIeWKdbO8KA8DOt7SMF/BqJLVNonHDqoy+PR0TZSJN1VFUQVmjJUsmiW8Edqa5KUOlg2b87TPJuPKvLmi6GsSqvLs2ioEmjB+8KzehYqTgEzlOYqMUd5h10aOsnDSaC7rJsr6ex6MkHHEBijDQCtU+RXIfNjVgc5aEuYFTZwNeWumiNf97UBU93WBaiBuCEh8MhwhnRN7daoA8/Py+fWGDvMf4KjDf5GPC1hIkGYvmE4tLhjY6Bg0jZdc2UD/b52SBWZCfQjZA0GxylKdm5CPq7laNfGuEAcGbFTPlKSNMU9bPy0WH3NsKAA6dTQBJCXCGsqgKxwW5CNGgG7ZOM3FqlBOUJY4ACIFTvO1TBxDQy5zs1LfJOudNR1ZxUM/p9xB9WYFIpQCeHhgWLvwQk1UUD9kODb3IzxudNDex2a3WyGtLUi7DSCDmOi03k0kYcempMY/ZlpP83chpXC2usb+XDzQKn/FwTTKOIYCF2wmINKk4cXYTRHUom9xQPLcbzM0OhEw7A9PQ06aVndBpZ5QKFB+thR7o681JtrUxr/wAhPKKC2erxPN5an6KTMQi5XEALaRHMBuKmWplPB+hMwJUxV60CU8axsqj9vO2b7dksWvxAeqNPSTJR2WUPdM7Itn+dsFHj1n+Ul6cZadHpu6yfyZ2UbdX0btcwDCgQRw9Sj0auFTh7I6ZkamT0cN2grOUh0YZVD0JV8Jr3rgSH+lyZmUxhtHJEBkTFU9936nWEmhNbV7zQAsVHFJEg5Xu0RJNyGWqdjtmeLIFXNUlm7+wUyvGhfbytcGLjNhbZiobqih1SVo6+wJ29u1Ft1bPNuGYCw2sNP/GPkA2b6bT2Pc/7M6kHd2qpg30YAn2ojDiwAhUvvEKJb7ZzA/P7sd4K0rnOizEx/5m7pSwxyk1pZcD9V5TU8tQyoP4pPyzUIxunZxBGdXURLBCpgYVzwX+4RXHF/t48RYAjEG6Hz7FVdMl2ghj4K/ztwQzBTaLl4onotIitZ44SRKO0rRwKakFIbscELr6luMOOvGr5K/lh2zyOdwaZYU//KvWHXnOnWcoyZce7PlMyh9hcrJlYMAGILFU7UbxsvTrXrwNZiFe57Njmq6JKyL4M0lvfNf5/DUlm9ZZDjMQVMfDD4Zs4ZF7uwEp51bXR/UfZdFUhjzkqfqVRL8syEc1BQzFekawjtxy9OCX5yfO10R4NpcBPvynfvypvLT7CN5U485jgQCrjaNy+kDt3b8aT9jb0sFjG7QB7bS5cMXIEIhYtR0INLMAvC29Xczs1aJ2o83NhJA4X2p40uta0vIj917OiyvyXbsKTpeVIc6A7+vl+x7d1toyRtFlcZndLXMA8TRsMaUfUBc0GnuNTeBNEwn3KyknYw+0B3GiAt+UQzQdhCArRa7aSSWhKJSgC+sIzrShh/dKh/jqBCA1l0UUbV8XC8SEKyMOpVmRkYe6/HeIyIPyeC2AB5VRBezUaiY/Szx78BA93CUvX+sm2uJQ1U/pngSAc4ZlQCx01qFvWT6rarhnx99jGH6qlc29Yn5/q1/4ELfVN0bzh6TZzJP64EjyZQm33HKEVwfWmYG69XNgFVlWTUwzK4/4vHRB1b8yfRZINnzfhfJ9gTMXGxKJIIHyV3y7XNDPLqKtIMfJwABPSOM8F7rhWgEgxmF+hrjCjhLQbRWdQcsEJ56i3Zs5dQ2awl9V3RGhb+DmpLUhPV2UjibIvFgPlh8cIdaMuo41vyInBbsubmrWjV+wX5BI4lshgUTibgWMLEGI+oqSoc9mOoBUWxKUJr45CD3dvQiO2gMI2IXox8+NV5Zl1M5wdPnVFL3N5oAyudFetcHXY8gsFLfrD/sNaG1Xjo2JOC/cU0w1bw8CxngvHsrsn/Rl7mEC30o0ViGCzWV8xEjz1faAVZP7VApkI6xEztHwhTTl+GjapwqcvAbtFiu+rmtTGIQsTYET8+zqIsfmlU4NV1Hd7whs1yvBivO0ZXcFlcIgs6wdpPGSp8VL/fRuqqBL72NwhUvER4htE2f8i864xrNwPXn1M29QGi9R+6oZuQX44bmfTVElxMgcL5BEtfYQZ3Hzyg1epf51X3OJzyHb3lc7TAcsCIFcI9saboAY53TbzVzHN86kJDl20rjYCGf4P9uBC+fTig0vSfLQ5Hrg3ABAOQyN9ltb6+yExwMSSdNpaASoFCPwULUGvhbg3xUbAA6uMIWnWBipDdpO7ImrJUmXHg0YxH25BI1kcAYbnwyee85NLhQuXvx1wInfKKKE8cFDdGpr/FsrxYF/li/MKOOPq4S3XzhkJQ8UM/k11edNUPDJILQ4Xa9IKwxCl4kHCSNH/4BqRTU2zcYEFduEK8r28PskK+jASeYyzuUbRnSS+vwF+4H2WRyixjdLglALEYxB4UTqArK51lkqteqFB86brV9pvZSkWA17fopOzVfL3WlX3tXgsVhd9UCJldkFHo50GEWE+OJrE"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13776,
+   "candidatesTokenCount": 440,
+   "totalTokenCount": 14681,
+   "cachedContentTokenCount": 10181,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13776
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10181
+    }
+   ],
+   "thoughtsTokenCount": 465,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "hUwRa6OEO-q5vdIP6LzYiAk"
+ }
+}

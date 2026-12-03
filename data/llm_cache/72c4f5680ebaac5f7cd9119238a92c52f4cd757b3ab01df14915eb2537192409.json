@@ -1,0 +1,135 @@
+{
+ "request_sha256": "72c4f5680ebaac5f7cd9119238a92c52f4cd757b3ab01df14915eb2537192409",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:x-pmf-token"
+            }
+           ],
+           "rationale": "Block API write requests when x-pmf-token header is absent",
+           "path": "/api/v4.0/"
+          },
+          {
+           "conditions": [
+            {
+             "value": "^\\s*$",
+             "target": "REQUEST_HEADERS:x-pmf-token",
+             "operator": "rx"
+            }
+           ],
+           "rationale": "Block API write requests when x-pmf-token header is empty or whitespace",
+           "path": "/api/v4.0/",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "x-pmf-token",
+             "value": ""
+            }
+           ],
+           "target": "/api/v4.0/faq/create"
+          },
+          {
+           "headers": [
+            {
+             "value": "   ",
+             "name": "x-pmf-token"
+            }
+           ],
+           "target": "/api/v4.0/category",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v4.0/question"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "validtoken123",
+             "name": "x-pmf-token"
+            }
+           ],
+           "target": "/api/v4.0/faq/create",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v4.0/categories"
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "attacker_inputs": "POST /api/v4.0/faq/create, /api/v4.0/category, /api/v4.0/question with absent or empty x-pmf-token header",
+          "invariant": "API v4.0 write endpoints require a valid x-pmf-token header",
+          "capability": "Create and modify FAQ entries, categories, and questions without valid API token (authentication bypass)",
+          "legitimate_traffic": "GET requests to public API endpoints (/api/v4.0/categories, /api/v4.0/faqs) and authenticated/token-bearing API requests"
+         }
+        },
+        "id": "call_15348619139513354886"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16745,
+   "candidatesTokenCount": 519,
+   "totalTokenCount": 17823,
+   "cachedContentTokenCount": 14354,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16745
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14354
+    }
+   ],
+   "thoughtsTokenCount": 559,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "cEARa8O0LM2jnsEPvIqLyAo"
+ }
+}

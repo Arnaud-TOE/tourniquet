@@ -1,0 +1,170 @@
+{
+ "request_sha256": "04c8f271a019b6726cb65b82fa2c83a3ffd07b3fae264da8d77665333aa0478a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost/key/generate"
+            }
+           ],
+           "target": "/health",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "value": "evil.com/admin/settings",
+             "name": "Host"
+            }
+           ],
+           "method": "POST",
+           "target": "/v1/chat/completions"
+          },
+          {
+           "method": "POST",
+           "target": "/health",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "attacker.com/user/new"
+            }
+           ]
+          }
+         ],
+         "rules": [
+          {
+           "path": "/key",
+           "conditions": [
+            {
+             "value": "[/\\\\?#\\s]",
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:Host"
+            }
+           ],
+           "rationale": "Block requests to management routes with crafted Host headers containing path separators or invalid characters that could be used for Host header injection route bypass.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "more_paths": [
+            "/user",
+            "/model",
+            "/proxy"
+           ],
+           "path_match": "route"
+          },
+          {
+           "path": "/admin",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block requests to admin management routes with crafted Host headers containing path separators or invalid characters.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "[/\\\\?#\\s]",
+             "target": "REQUEST_HEADERS:Host"
+            }
+           ],
+           "path_match": "route",
+           "more_paths": [
+            "/customer",
+            "/team",
+            "/routes"
+           ]
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Standard requests with normal host:port or domain name in the Host header to management routes",
+          "attacker_inputs": "REQUEST_HEADERS:Host containing path characters like slashes targeting management routes",
+          "capability": "Bypass authentication via crafted Host header manipulating route evaluation in get_request_route()",
+          "invariant": "Host header must not contain path delimiters, query strings, fragments, or whitespace on management routes",
+          "vuln_class": "trust_header_spoofing"
+         },
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:4000"
+            }
+           ],
+           "method": "GET",
+           "target": "/health"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "value": "api.litellm.ai",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/models",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "127.0.0.1:8000"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_10010083536977378430"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9022,
+   "candidatesTokenCount": 583,
+   "totalTokenCount": 10043,
+   "cachedContentTokenCount": 6090,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9022
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6090
+    }
+   ],
+   "thoughtsTokenCount": 438,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "KUERa5-QDJSDxN8PwKWC8Qw"
+ }
+}

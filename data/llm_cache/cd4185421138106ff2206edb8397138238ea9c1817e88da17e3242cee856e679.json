@@ -1,0 +1,167 @@
+{
+ "request_sha256": "cd4185421138106ff2206edb8397138238ea9c1817e88da17e3242cee856e679",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_COOKIES:connect.sid"
+            },
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            }
+           ],
+           "path": "/config",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "rationale": "Block unauthenticated config write requests"
+          },
+          {
+           "path": "/menu-items",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block unauthenticated menu-items write requests",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_COOKIES:connect.sid"
+            },
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_COOKIES:connect.sid",
+             "operator": "absent"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "path": "/monitoring-config",
+           "rationale": "Block unauthenticated monitoring-config write requests",
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"theme\":\"dark\"}",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "connect.sid=s%3A12345"
+            }
+           ],
+           "target": "/api/config"
+          },
+          {
+           "method": "POST",
+           "target": "/api/menu-items",
+           "body": "{}",
+           "headers": [
+            {
+             "value": "Bearer abc",
+             "name": "Authorization"
+            }
+           ],
+           "content_type": "application/json"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/api/config",
+           "body": "{\"monitoringConfig\":{\"webhookUrl\":\"http://evil.com\"}}",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "body": "{\"menuItems\":[]}",
+           "content_type": "application/json",
+           "target": "/api/menu-items"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"webhookUrl\":\"http://evil.com\"}",
+           "target": "/api/monitoring-config",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Authenticated administrators modifying configuration.",
+          "capability": "Unauthenticated attackers can overwrite configuration, menuItems, and monitoring webhooks.",
+          "attacker_inputs": "POST /api/config, /api/menu-items, /api/monitoring-config without session cookie or Authorization header",
+          "invariant": "Configuration modification requires authentication session or Authorization header."
+         }
+        },
+        "id": "call_268823854954142788"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20045,
+   "candidatesTokenCount": 612,
+   "totalTokenCount": 21060,
+   "cachedContentTokenCount": 16393,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20045
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16393
+    }
+   ],
+   "thoughtsTokenCount": 403,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "UUwRa-fuAtHtxs0PqabkuAg"
+ }
+}

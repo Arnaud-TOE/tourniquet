@@ -1,0 +1,141 @@
+{
+ "request_sha256": "821f409c7bb3776c6915186a07a33f9b6bfd690c8987c955b47a31e85b242c17",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/",
+           "rationale": "Block requests where the Host header contains slashes or path characters.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:host",
+             "value": "/"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "spec": {
+          "capability": "Bypass authentication on protected management routes by injecting path components via the Host header.",
+          "legitimate_traffic": "Normal client requests with standard Host headers (host and optional port, e.g. localhost:4000, api.litellm.ai, 127.0.0.1:8000).",
+          "vuln_class": "trust_header_spoofing",
+          "attacker_inputs": "REQUEST_HEADERS:Host containing paths, query parameters, or URL schemes (e.g. localhost:4000/key/generate, http://evil.com/proxy/routes)",
+          "invariant": "The Host header must not contain path separators (/), backslashes (\\), query parameters (?), fragments (#), at-signs (@), or whitespace."
+         },
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "localhost:4000",
+             "name": "Host"
+            }
+           ],
+           "target": "/v1/models",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "api.litellm.ai:443"
+            }
+           ],
+           "target": "/key/generate",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/health",
+           "headers": [
+            {
+             "value": "127.0.0.1:8000",
+             "name": "Host"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/v1/models",
+           "headers": [
+            {
+             "value": "localhost:4000/key/generate",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "target": "/health",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com/user/new?user_id=123"
+            }
+           ]
+          },
+          {
+           "target": "/",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "http://evil.com/proxy/routes",
+             "name": "Host"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_16884466438667985100"
+       },
+       "thoughtSignature": "EpsOCpgOAVjVB3uO7aUKtRdYK4wLk65LB4j3thqtnWQjO9xpR7K7mW7oYufdMcb9Y1igmFaLr89IZRDG4xsWMk+QcU/f9JmnBVfWS2VkadNDqsY8rmruPbeEc22Fmio4UVmd2VMbtlG6TOfK4+wrvEswVWp1a0vbjki/p2gWgwmYQYWOUVvYmLzdnY0M1THaGw0yTRtKBaXjitg2NPI5XLYtzWoAssSRtes1TfiQNo7EEybTsZXL4CX6zk5k3CmmxpiL5ZjG4ha/1gKIqxiK4vVNt2/xwJYbO9rCHeuZTm/I12B3AEyX+WqdIJz5y9Bi2Rblm1oIUMK2jzMGYNuDOU24aqWsVJAe7w+qx2j8EvBESL/lL31d7GeSbDBtUNZZfJ1Nv8rjxby5xwJmQB8zGXqoe0sA7w9nKhkWztNWD/23/vkf96HeBqSEoUsfFZm5M89Y+mnoUNGvZTvj1ySbQEq8m2WG5aD4PH1pNupKNRDczKS599hj/Kaqq9C4BMSdr8ItPaRdk1PcO0oxD4COJfrXmx5CAdYs6cMwg+uRptIdwXd0MAO6eDu37XG3CM12N5FzKB3cw6perD/8GFPAjdLpGuDVMgMPm+2CbLwXQSU882oan/6XCWS3fYRmDB06otxBOrNkx0ft3Tf3Wf9Md7KhiEduGSHCh61GJ4dWq5idgoaneH0cz3cVjQDQ+lsvUr3sEf3Kii83VnGUCVnFEzPlkP8DUQKsPLmPoAO4i+4RzkPpOgJdTF5H8PQV7m1+E5Hmv9w/1LwpvkLCCADM/fdKIKRk6OnXZwTxlMsOVItOHLtzS/02EFPAkSRpstJL6Yb5gt64ENddi1X7zp/Lz724EXAjWKgjSxrFJ7lZl/HT5viFewBgKlCdeAeU60uBqfX/00sOuNYSiB2b2p3k9/Y1JpKdAvGWR55oYzMd70lX2TLZxKW6cW3Fd9roYIgHqah0aniDUb+SMO09BowJaAMSfgEhoZGSfstB/i9LTFC9C5q7wqOpeK43wjLs4lsmyyGZP/P+lOMzzH7X4JfgzEPznR99nexCjDD+Di4nQ8wQv7bWX/CLrA7vSh1XcrSWQULiBLZ6RdFlZxDgpv+YcUYW22VokLtmG1XPfNigM0gOYJBFQBJFSTo2kAN9HDX6WzJ+1wzxyzBjCOuw8yhzmiKkEUCG4udqmMzdtO8KGmMSuWuBJDJBWotCn+ZIAvuGkS5+M4HPtSxU8/kdrPRNP9xJOBKAdZgbpsIl02BENZPkqd8YZQTol21jlHeDePRCwFjicXCNfM5SIUWnU6OdeQ3Ax0n1kReCY3SAZCQ1ilSXFa5JJSxsGIU6NSqpdne8acIN2/SvnFxvpTTDkNTnSkgHhY0LJLctLrxgpG+b4RARxjDeyZY/NzbMErAL2cJqXtZMLS7oT27A7aMMuT+omxU+Nb2v8bLAAImYaE5QAmS2enPKjHvszTRZraUbXu5xTSpZGcDeqd7Zi9nAZCjRBa911mSP05sCFdelemE3cGO68RjazMGLEs3Htf9KYf9mk/AdjmdLRedkDgVN4Y1UbYrBjSFQT5WVWYoEIp9LZicu9sAFNBWugoY9fBI/jPpm4hW2+Bkxc6I14kCr/MMyyrenQj+Ot2mXqiQ+RUIug34rk7Rg4BGyVCWh/4I85GuJECPFMEgg5y3VHp+1QX4aIfcU1FAUzUfPv63iv+3vP4CGU0KlpdHI0DiBJtljKgzyZ5APBtXG2oKDCPjkfy60xzi65hcNaA6AS00W2A1wrrVjymzArwARDjg6hy/RKhKZEuAGHh1vnVlfZGhyAfe0X4Y9DeR3bXrotw1gS/6s/DS+Z9co+vJjWqn7j4KMQPOrsIwmZgcP40HYo03byyhlFGxKHpkhDnFvf2orcZiigk0JQZfnNJ3TSf1fH8+JFgREcIoL5q6XJ7Z16NDDFzMmFWhruWsKcth1lLmOxa5ijUv7WATSynUy5m84wV5yiFNfDs5/GY92d86DdE59cZHAsUFoTIwYqzBOaYk2lCcYnMhBCDTV9okjKRTfuctnoAadTNUqbTPFXBHWieQn5adU1PYXGLUTZUIW5RlmC/X78a3B1bfGfFVeyV7p8phdR9tMagPkYPVmkDQyDx6w3aJIYzVULzHShT3ExjsGZtyHRRU1JqXoWsoZa7j18jW03pq7WErrVJmUwdsYM2ocEfujBAv8fMOdBenqz2BHb1LZ32C+6GXxNYZPQ5dRhLRorna2x/rC6301w2QD8TSwQW85E1hC7mGHUVVaSMPtX3Crstd+c4qskHYNK2oh4rlifdcEvpYOOvapp29T9iMtaFHbqFc4RSulZOXKvwT3DAIl82SWdBM+eLkjrbYZJ2rRdLIegUqoUZlEaEGg46Qdi/tyK7QtPsxz+rv5tqYjCz7uY1jaUgqOmFS2RNA0ThsCeQ=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7669,
+   "candidatesTokenCount": 514,
+   "totalTokenCount": 8665,
+   "cachedContentTokenCount": 4064,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7669
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4064
+    }
+   ],
+   "thoughtsTokenCount": 482,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "t0ARa4b8BpernsEP_q_2kAU"
+ }
+}

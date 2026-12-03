@@ -1,0 +1,105 @@
+{
+ "request_sha256": "7cafc61026475c980bcad508ecf72f7efe10af93db590d1dac094053da5d0073",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "value": "password(?:\\s+xsi:nil=[\"']true[\"']|\\s*\\/>|\\s*>\\s*<\\/\\w*password>)",
+             "operator": "rx",
+             "transforms": [
+              "lowercase",
+              "compressWhitespace"
+             ]
+            }
+           ],
+           "path": "/api/soap/mantisconnect.php",
+           "rationale": "Block SOAP login requests where password parameter is null or empty."
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/soap/mantisconnect.php",
+           "content_type": "text/xml",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\"><SOAP-ENV:Body><mc_login xmlns=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password/></mc_login></SOAP-ENV:Body></SOAP-ENV:Envelope>"
+          },
+          {
+           "content_type": "text/xml",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\"><SOAP-ENV:Body><mc_login xmlns=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password xsi:nil=\"true\"/></mc_login></SOAP-ENV:Body></SOAP-ENV:Envelope>",
+           "method": "POST",
+           "target": "/api/soap/mantisconnect.php"
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "text/xml",
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\"><SOAP-ENV:Body><mc_login xmlns=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password>SecretPassword123!</password></mc_login></SOAP-ENV:Body></SOAP-ENV:Envelope>",
+           "method": "POST",
+           "target": "/api/soap/mantisconnect.php"
+          },
+          {
+           "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><SOAP-ENV:Envelope xmlns:SOAP-ENV=\"http://schemas.xmlsoap.org/soap/envelope/\"><SOAP-ENV:Body><mc_version xmlns=\"http://futureware.biz/mantisconnect\"/></SOAP-ENV:Body></SOAP-ENV:Envelope>",
+           "method": "POST",
+           "content_type": "text/xml",
+           "target": "/api/soap/mantisconnect.php"
+          }
+         ],
+         "spec": {
+          "vuln_class": "empty_null_or_default_credentials",
+          "invariant": "SOAP login requests must provide a non-empty password string.",
+          "capability": "Authenticate as any user on MySQL-backed MantisBT without knowing their password by passing a null or empty password in SOAP API.",
+          "legitimate_traffic": "Legitimate SOAP API calls including mc_version and mc_login with a valid password.",
+          "attacker_inputs": "SOAP API endpoint /api/soap/mantisconnect.php, mc_login method, password parameter passed as null or empty string via SOAP XML envelope."
+         }
+        },
+        "id": "call_12854877368785956441"
+       },
+       "thoughtSignature": "EsEKCr4KAVjVB3siYxYqXl9PsVHpGeRi7L6jP/9tmE3wO82InwpOfqzhbCephytXDiviQh5H1lk9X80rHbEyJ/bAW5VzSAxoE/dCDm5+2h04ZwELQoErxWUXWowCPXi3H0/JM/d8MY27DvVnahS3sGVZgkK1LTsrb7BKEYCFoiEVcq7GjIzzKRISZEoEEWUddyqpvEBaBAFs7hv6OQcdm5bmAwmrlYlmpex5qF9HtvQ8VSdYsGmYgf342YAL014YyvDM/Z0f8KoomhpTVQF8csOAZIfD0M6SA9bfASi39dAV4E8CMFiHLoVvaSFVZny7mbB3yelh2Bok6X9oGhTE7Kp04KLbdfEMx0rXE6ntKTLiWh7TunfGS5WDkvhwP9g2XNADeOLrqnwI1ucWDZ+EHQgOGiKjk4hGxftmeTOFrxlbHNtQRfwSF7SVvrXEH0aOPhsMsx+vwSI8LHVuVNeHH6cMc6rC5U8dTvIW/qB5AkqoSZsBTZLoADkXALQrZkIge/tjgb42VvtHhrPjs5yKlRt0eFg1ZoRu721qD4jJku+RAj1220Zm2bnu6UY1ZrXZN5ZTVpIbQLEj6X14qce24IdN4/kT9IBts17tHJNlKcNG8Ss+OUsu7tmTEInMP3z8FaRBj4uIr22yTUsTpxT1mjPhEp6sm9C6uywtq39BHGG/OtMP4UmwBKeoyIwS0Yf1iPC/SoY87GGvKbvTrxOSW9SqXjEH+z6uUXyvB/tW3ur5K5dc8QW60kpnzMsE2KYQM5eEgVup2kHfPm/DByjHFF4eYgbNEIc5IScgXhZCnd1zIeGMMIOQkQsyst+Xsqu31BMaKInrsoYJdVLxbF9+TpmA9BJijeENe+cjjdOzwSrP07TGnXMF82efxAqAhLcQ91b9qC3GKvYvLzYWgjemRLm3xCNr1iw/8Hf2wrvVVuSrms+4MYOxytu7VI7YSva/9U+iFJIiLIvvHSsbmAFnQYLSFLKKJM/LCJC8b2TsMGyvFuu8DarWmOdMkWeGeugMFwzhjTeD6nSKauS8onPnkkVr0Ji2ubHday0Xi17aS1akltjU8zuXm2puyAiLLit6T811/F344+gYrHCoCdA0u/HZxWADF2a0KnG/n1z+G5zQKfJqGmo4Gcv3+0Ets+GJjUrug1Wmoff+FhopYuGgL2l4p25ZmRLNpXWmCncpAEBhmVlGtJTU2ftEhgyQCjZSjz5pe5gacQmtsYqBdewpt3WgQdK3LKJjSRKc8wg8bsB4Ly+HXAFUVNQCrHm8tncuLwNT3YdPca+O9RNsdUXgYC9oWIQ4Pi714Q4kNK48RK6zroknkZ/O6wJ1Qq3c+mJFAkHxak14BiBxFVgzn/Ml7jXFAXjykHLpiT1LArc5orpzN82c+Mt1B2mrR6CZNRehiJePdfJKExrLR9ZvcwXaNZxNnoSoCHVxOHjBLLP6hOkvoD7y7VRRCzrcnKE6j1+SyIrFVWVKy/Rf0L3dnytQLT0TTSm7DVNZfsUs2jxkwX6CdEj3uQWAu51VmTOMzNlJwqXVfd+EAWx1kGcFQ6CyNHqIejkYyNE7AmXaI3ec7pvqUz6vZaBVCd/8ovz+culMUoXQc40eABDRVxz7F9nnayYMEl7JIyebsagfCCcKQbrWEKf9ZH0MA41Vba0XMBfX/NDm4UT4a3TAfCb/PZTfH9xTni13lbrB0l60XfJHtiqpUMwTG0iYkRQyu7WL4u9GW1wEgMOjXT6we/JEsHZRBXDzW+5B81BjiGEVBZpUvZTjUpk/C0vPQvDlDQfj6I9VtWdhoA=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8125,
+   "candidatesTokenCount": 773,
+   "totalTokenCount": 9223,
+   "cachedContentTokenCount": 4066,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8125
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4066
+    }
+   ],
+   "thoughtsTokenCount": 325,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "pkERa5CkCObmvdIPuZy08QY"
+ }
+}

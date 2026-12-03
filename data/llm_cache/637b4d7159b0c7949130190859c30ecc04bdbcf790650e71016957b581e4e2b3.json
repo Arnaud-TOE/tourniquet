@@ -1,0 +1,147 @@
+{
+ "request_sha256": "637b4d7159b0c7949130190859c30ecc04bdbcf790650e71016957b581e4e2b3",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "more_paths": [
+            "/api/env/add",
+            "/api/env/del",
+            "/api/deploy"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "REQUEST_HEADERS:Authorization"
+            },
+            {
+             "target": "ARGS:token",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent"
+            }
+           ],
+           "rationale": "System management endpoints (/api/env/set, /api/env/add, /api/env/del, /api/deploy) require administrative authentication. Unauthenticated requests lacking Authorization headers, token parameters, or token cookies are blocked.",
+           "path": "/api/env/set"
+          },
+          {
+           "rationale": "Cache and log clearing admin endpoints require administrative authentication. Unauthenticated requests lacking authentication credentials are blocked.",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/api/cache/clear",
+           "more_paths": [
+            "/api/cache/animes",
+            "/api/logs/clear"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS:token",
+             "operator": "absent"
+            },
+            {
+             "operator": "absent",
+             "target": "REQUEST_COOKIES:token"
+            }
+           ]
+          },
+          {
+           "path": "/api/cookie/save",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS:token",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent"
+            }
+           ],
+           "more_paths": [
+            "/api/cookie/verify",
+            "/api/ai/verify",
+            "/api/nipaplay/verify"
+           ],
+           "path_match": "route",
+           "rationale": "Cookie and verification admin endpoints require administrative authentication. Unauthenticated requests lacking authentication credentials are blocked.",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          }
+         ],
+         "spec": {
+          "invariant": "System management endpoints require valid administrative authentication (Authorization header, token argument, or token cookie), rejecting unauthenticated requests.",
+          "attacker_inputs": "POST requests to /api/env/set, /api/deploy, /api/cache/clear, and /api/cookie/save without administrative authentication or token.",
+          "capability": "Modify server environment configuration, trigger redeployment, clear cache/logs, and verify credentials without authentication.",
+          "legitimate_traffic": "Legitimate administrators accessing system management endpoints with valid authentication headers/tokens, and normal users accessing public API endpoints such as search and danmaku retrieval.",
+          "vuln_class": "missing_authentication"
+         }
+        },
+        "id": "call_15458015595136662607"
+       },
+       "thoughtSignature": "EssGCsgGAVjVB3vXQ3s9Pclv7bORHWJRXGpybRWNzjQUnR/RDb0Z+nuh1ucWKkSZMW5yw77P9Mwy4Wcyhn+SPuOWSrCVeuEoSWeBY70IxmSrf8MJiH6L1xjSUYahqckhs7jQW6ceqL3GAbtEp5iTp3XlZAodfZp45eVkwCwZ/+D58nYHN2chriL7mx0ZNqzY1oCczwtLffYyhfo9KvvnuzZSBNz6s86KXcb20KdpjD45e3QnyAdvEcMcpnHZ6yNl1KKc8K5FGA/DzS1wOfprLWsZ/v2DyAHKM5kw8pikX24YrPZei51HhY7v4pNzjoJ1pYc318c0QjVz5LmOlZXB7vrnkb+VtjQ4V+WAvQoqLsKgBjpy8kg8/UTKAnEZHp/DGl6P7SKb5gVM6plrxsILGDZC1/YrFhyV7lGVjObVmE+blnqD1I9Gu5xOLA/FpwqmHdvzVnHK0CAHYD3qL2zlYQtPs2k7l5pmJhixYoytx5M0aCXM4WpcOhQcLfk9SxThiKwwifwCSj6Vb0OSeBoSQDFC39SOoAU3o/sbQMEzwRCT/bgOHhStBJjVqo8X4HZKeo0rqzCM0KpL9xi5sCporemsNVU8oGmPFFuIS3+qUIpwf4PV7xdvLoh7FlsnIHXNj7x5OBhsdLsYZWCpIp05RKVUlJZnZp5psGj+Rdq08Qc37fWf4LP0DHfi+8V5E+8EsbOt9YhBSMP9BLF2AcWmkz6Fj1xhhN2joyS7BsyR58zQ6UxKp4BLMGS1XBYOSa3oacutxbtvHPWForaQWeKAr4IRryLSMXV6U6t88Y4IsThmzNbibg1fyHgtNf5Nc1p5zulhLRWucVkoavln4e+wMbueuHblDHg0fXPq2sqWgp1MLbAuz3pxBeF5L5PQ9VnG+Deb94loDc5Fsl4mSD3dSka8h2CYT4R+DJzByg6cRmRcIhDCN+I5GBdQdUp2FCVnr2Z/YY5iUAnyJSVDrx4+9PB9GpvCE0BangrJ0LRUpobO38MVVquexfR6cGzezRe//6UjAenQcVgbpU4OKDQS4QIygFtzqYGX623D7J3QWPJoDrZ4F16E0OAdErP5xyEqEjH7Aks5gmzdtuKMyQamv4twrBo7nAW8TJK+lQo0"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18728,
+   "candidatesTokenCount": 618,
+   "totalTokenCount": 19511,
+   "cachedContentTokenCount": 16323,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18728
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16323
+    }
+   ],
+   "thoughtsTokenCount": 165,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "bksRa7XBN9e_vdIP6cTJgQI"
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "request_sha256": "cd4e43f86fe2b26b9abaaab2c084f8852e1fb8b04be40cc1ea597e075f10687d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "POST requests to /install/api/admin-config-setup and other installer endpoints with X-Requested-With: XMLHttpRequest headers on an installed application.",
+          "invariant": "Installer endpoints are unreachable in production once the application is installed.",
+          "capability": "Re-initialize installation, reconfigure environment, run migrations/seeders, and overwrite administrator credentials.",
+          "legitimate_traffic": "Authenticated administration traffic on /admin/* routes.",
+          "vuln_class": "exposed_installer_debug_or_maintenance"
+         },
+         "rules": [
+          {
+           "rationale": "Block access to installer and installer API endpoints (/install/*) to prevent unauthenticated access and authorization bypass on an installed CRM instance (CVE-2026-100885).",
+           "path": "/install/",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "conditions": []
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "headers": [
+            {
+             "value": "XMLHttpRequest",
+             "name": "X-Requested-With"
+            }
+           ],
+           "method": "POST",
+           "body": "admin=attacker&password=password123&email=attacker@example.com",
+           "target": "/install/api/admin-config-setup"
+          },
+          {
+           "headers": [
+            {
+             "name": "X-Requested-With",
+             "value": "XMLHttpRequest"
+            }
+           ],
+           "method": "POST",
+           "target": "/install/api/run-migration"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/admin/dashboard"
+          },
+          {
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "admin_session=abc123xyz"
+            }
+           ],
+           "method": "GET",
+           "target": "/admin/mail"
+          }
+         ]
+        },
+        "id": "call_13610966006733895811"
+       },
+       "thoughtSignature": "EocLCoQLAVjVB3uyHe7TazATALthxirmO8i+M3XwSTUPWnYLzH8ngnKvMK+gP3/xRbWgj8W1zkafGQ1dGB+grmY+ReMnw9+c/wVJIBaPbCEhTI0MeAnXPlC42PJqPKlHDP+fYb1dpX3EpYLN63D0VFfjNF4K9uaETe6Ldu0kNzsj9VL8a+wTtPPZw6V2Q4tEoMYt/lvhixUA8srs7QTYOUp1ajiWaa8aaUEyq80bJTWDMJ9B/vPPj25rrxtpJITprkY/S05rKTt3MjdBpVhZwn4bc0l/uxAMDorxnM8Nl6OQONaDIyFROkghsGD1QFmTT33rwSWr1+53l32RbtaOqbc4V1VVVmam1Os4rJsDFmlWmxxLI30oQbOrCzUKd/KVcYp6/hW1Lgh4RV843W9NKMBcPUqltrN7fMNweSWPDlId/+UEn0fmmy+gnGWp7Cl7T00iJLBJj0nuM2XLOVQ5kc3QpTmndwqWUvBez31NLIYc6n26XjjtE1XEOl2NbImp3c2ENFWDmv7nYu1QMJdt0d1c9VoMcv3o+0mM1vjwaNZh3R8r+isMpku3Hrpb6Xf1CVkNoxWMRmOw73fMrMMOdHAQCJgWxU/3NsLf+iuA+RTJudUPbK8Tf3+ZnUHxk6ox13XIff07JE1nmMRzHtWcSOhw3k6gjgZfaQ9wI185/JcsDCAIMj92n/WxgB2D+m5h1tHNOmHrKB6uH07I3qz1ZT3MioefSMc8dYstsbhHQmz6xS/Nqc2M9yJOCzlU35tKdCkBStxmK7Xcbhb18/BTt8CgU8ob3jxCDNNKQR85SsxNL7/SoSs12o722RHqth7E/z3vZuMHmezLCUVLyRzXu89ElNK6TlriyQo7pWe9trqzc7jBqZ/6EG6AjwUOOqixDIoZuHL6TW4YDpsnkBmXl6E1oJKG1a493+pFGKt8RHIT7k+oAV2rPTtZUmKYiGqVUsOgA1PJE03fWKxvAFn1lTJ9eeHYrqzujV84r6MthZqRleRKndGvofALfb6FLKCJntBUSMGQ/fejhX2QrSsW+Exfzq13UI4C0CErtJ4FZQHeyUqmX9sCzRUM2kG73kCyu8DQ6jKSYveWlcnVoEJmHcPUYV8rAxubYVlxG4/DttNeYucmj/8HQ0WlLcODYMKKB/tWeMo4e/yMXbbt98OUU0hHh9xz7hPrV5M46NizomtXOASgHes7tlleaXXmCyqZB2r2+BMiZVhtWOBcqnLQ79lX2dhLEMcXsJ+QhLYrE79R8HWZkvRzbfCpGOzCvKoQaqeZVz26vM4FfO+wH0WuUQ3U80IgY7Jcvyo7Cr1U59gvv6O5hCy0d1aXZ2VhfuU/un0j/n3N06efu+MZsSW5leO8sw6U45nCzsBTHbwIpiTRU5Op8jgXsvGHMVCGY5FBdMGceB8vrpt7lvHGzmpqCnH0WF7ExXJXSvY9XaiR5odgaPaVXqOYzgXmziY0KqQFR7fg+6Jk/wf5/sC7QIA/NY3vK0uadUW8mFFNesueVYvaYyQxm8WHqoAGs61xeNiUTKAf5S9QdreRoWD4ffpwAMFN2efwdg4ozEtScv2kHcZnpprKFWOYNGHQMbStFsGW01DlULoAIFBqKlOu09j8n9BVMMaghlxFA9Ca5xSzJdyxxXVjDVEW/5U3FmihsUPmNJ4CR0KwWloPC7dEn6nzwXE2S+8MPTtZKrjXW2iNtnpLxSchs+4OtjaT2x/j2Q9X8XZOpmbqEGQYokZoP/Z6XcUdKY2OOj515BEwgRu3Z4ZQKFhY4Y/WYI74Xx301iYeS6GkQBHEsIq5Qc+i0jKJM0PdHfqksiM8Yud6T9nMDlzP1j5vzVKTEAs6kBwTPgGpGP+VpS8xWqFCn3I1b8zzJNsDjqeL7apxhSY="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17951,
+   "candidatesTokenCount": 397,
+   "totalTokenCount": 18661,
+   "cachedContentTokenCount": 14240,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17951
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14240
+    }
+   ],
+   "thoughtsTokenCount": 313,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "HU8Ra4i3IMKYkdUPjOLWiAk"
+ }
+}

@@ -1,0 +1,148 @@
+{
+ "request_sha256": "553e3159fb7c7326fe25052b154fb5b36bb6068f377c9484e06d3dfe09b0a3cb",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/query/data",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:8020"
+            },
+            {
+             "name": "Origin",
+             "value": "http://localhost:8020"
+            }
+           ]
+          },
+          {
+           "target": "/health",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:8020"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/query/data",
+           "headers": [
+            {
+             "value": "127.0.0.1:8020",
+             "name": "Host"
+            },
+            {
+             "value": "http://127.0.0.1:8020",
+             "name": "Origin"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/query/data",
+           "headers": [
+            {
+             "value": "localhost:8020",
+             "name": "Host"
+            },
+            {
+             "name": "Origin",
+             "value": "https://evil.com"
+            }
+           ]
+          },
+          {
+           "method": "OPTIONS",
+           "target": "/api/v1/documents",
+           "headers": [
+            {
+             "value": "localhost:8020",
+             "name": "Host"
+            },
+            {
+             "value": "https://attacker.org",
+             "name": "Origin"
+            }
+           ]
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "any",
+           "rationale": "CORS misconfiguration (CVE-2026-61736) allows arbitrary external origins to make credentialed cross-origin requests to LightRAG API endpoints when CORS_ORIGINS is wildcarded (*). The vendor fix disables credentials when wildcard origins are used. This rule uses path_match='any' with target REQUEST_HEADERS:Origin and operator crossOrigin to block requests from untrusted external origins while leaving same-origin and origin-less requests (CLI, server-to-server) unaffected, preventing cross-origin data exfiltration and unauthorized actions.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Origin",
+             "operator": "crossOrigin"
+            }
+           ],
+           "path": "/"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "REQUEST_HEADERS:Origin from malicious external websites targeting LightRAG API endpoints",
+          "invariant": "Cross-origin requests from external domains are denied while same-origin and origin-less requests are allowed",
+          "capability": "Perform arbitrary authenticated cross-origin API requests from malicious websites",
+          "vuln_class": "cross_origin_or_csrf",
+          "legitimate_traffic": "Same-origin browser requests, requests without an Origin header (CLI, server-to-server), and legitimate same-origin UI requests"
+         }
+        },
+        "id": "call_16808334181085128510"
+       },
+       "thoughtSignature": "EpoKCpcKAVjVB3seZoMSj483pDAjgUJwzKZJiL6MBsFR5KfTi3iXEobvBXFZnWfOTIJQ5wfDd466ZZ/jmaje4mEu+WhvJYzV7QmL5P4cFMu+tHwnDstgXDuBDBAf9MR0a9Q4rz1AVN8hAKo5APvXCKz2ugHk25ynudZBcHDRE8zLtn6XR+RwfIqbG+uhYftGHN4qQ7M+/8O46gOidsPF7VkeUNGSxmYlMfl0OpCfAl+P25CHvd0QIwOuHWLv8qy9suaJqNigbB81pu86PVJZ8X3H5/D88C9tXklBvap+sLbAqXZm3ZfEe5SbcG8lie8FaDTR+nx3GTlxVZR1HILMbT1jmDnIwSBO7ERQ6Q2cm0AoYRif/7U5XnR6NK9FfRyv+iNXMJ4BYfJfMqIi1gsm5XYrfik9ce+Gd+/PfUYj+6sWSddM2w5s/fwJKr2hiKwMJneBvZ53rg6NxFSHlgo7CENZrcwLrPjqS4/W732a7xl7GM80A3jCENBb/3UW5U5c60bkm7OLDjr4pIHaBjr33iOu3frZ6BqZB1/Q5RgugP5mJeL9df/Bd+5Aj/8i1pFdnEGBk8faPli3sjJpluS6EfICvapROqpEnleLRDAKOYCehvdwBUgoJbphBqMXaPYJdjiuq79+BB2VMxZxERvdUnhPQFzDYpGR7richaxPv6eJDrS9zO48H4HqrrqpaXiJ/trLSLcpvPJvwGEe0nOlhU6V9fnttcJSBd7gpYFCMlkW3biuAKfeNZDc5H3BA/95kdFB7i7SzHBtmCAZ7xMyYgWmNFD+ZdzKL2VfiFvUhe6yQaTJdtgkHZCao97nI4ynIWGfHayVzKY8tUjXKj4Z9p/1Q+VAgWfcxnbW4W94dVI1dJNkWqBUZRxgcMc69dqHG6xrp87+5AGGIzFa76M/Wia7Fu/FsxRZA9uM/O2k70K38CtV8tkweRZiLl30xT2pxxe84CLIxP9VBeUAzNY0iMel2YYnPEqIdijvmZ0+uWJh//h56MnCY/sBALGlqambibqdtWSLlKCLnkN6avKQU8Y0kWH6Pf6A3/9IBrWuLYpiJljCbZpcISKmbuUmsePzz3Xs3tP7FvMUMn7IjgvKZdlyF9XrtKOsF+9Eel2Xz5AAfMr2OFCoTk9hGnesZkg4ds4yptTpbulSI0olZAT2fuiSXiSbIf4BF7RQ5KLwxXQz57xZ9dXuCU5lmK0a41b1ffJwHGKERAFx+T6Tlj5pUVrQbN9fREPkEEhOHUCtHLEIRE0G56iJABFkSBukd6CGi7qSMFHOZ1urEtKqgsJZKm+FOlByCQH36DCp+x9r4EfMx+wny63ktJ4RdmHbVhtGtuXz6JixxuYTAv0uSeVnsiVOe6rfs/6RlvaWNxuJ7HDeVAqmGanbEaE01aRJxAZeFQSjwUfaey8Nn/SxFKHhtvnID2/fvFr/79MRYStFht2tpPGHQLxGXuDtWMhioP+NTXCkesIrzgTjrA7we4arwvk85vMHni1aIZctjgOnYlPNt69fMGSJjPOzXqDdS1Xa7o8S8QIL7bBXh7pOd5/6XzrcvzlMKgaoO2XW/uaRnBMt5esCshkYBkverfaCWKlJe2NQmL9EYsIBYtqAQLjN1PBJcMN9MOA6dYxYToLYAWS5YsESwGgWMKiO9xm1I97sRdhKhGmUTYKCVzi5NrqF3ZwLYZUS3YSd/Vt2xta2e9gMrV85miCh2iJJaYXwj1rWeGMlbnTH+k6OFzjiDw=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13019,
+   "candidatesTokenCount": 588,
+   "totalTokenCount": 13996,
+   "cachedContentTokenCount": 10161,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13019
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10161
+    }
+   ],
+   "thoughtsTokenCount": 389,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "HFMRa6bzOtPtxs0P-sXf-QY"
+ }
+}

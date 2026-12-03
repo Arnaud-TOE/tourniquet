@@ -1,0 +1,191 @@
+{
+ "request_sha256": "19265b28711aa8f09a19a884b729d0ea9e23bd78bb3babfd7fb9e10beaf836ff",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:origin",
+             "value": "(?i)^https?://127\\.0\\.0\\.1[.-]"
+            }
+           ],
+           "rationale": "Block cross-origin requests with spoofed origins on /mcp, /messages, /sse, /ask-extension.",
+           "path": "/mcp",
+           "path_match": "route",
+           "more_paths": [
+            "/messages",
+            "/sse",
+            "/ask-extension"
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ]
+          },
+          {
+           "rationale": "Block cross-origin requests with spoofed origins on agent routes.",
+           "path": "/agent",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "(?i)^https?://127\\.0\\.0\\.1[.-]",
+             "target": "REQUEST_HEADERS:origin"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/mcp",
+           "headers": [
+            {
+             "value": "http://127.0.0.1",
+             "name": "Origin"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/messages?sessionId=123",
+           "headers": [
+            {
+             "value": "http://127.0.0.1:3000",
+             "name": "Origin"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "chrome-extension://abcdefghijklmnop",
+             "name": "Origin"
+            }
+           ],
+           "target": "/sse"
+          },
+          {
+           "target": "/ping",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "Origin header containing prefix-colliding domains like http://127.0.0.1.evil.com against /mcp, /messages, /sse, /ask-extension, /agent",
+          "invariant": "Requests with Origin headers attempting to spoof allowed origin prefixes must be blocked on native server API routes.",
+          "vuln_class": "cross_origin_or_csrf",
+          "capability": "Bypass CORS restrictions to invoke browser automation tools and MCP server methods.",
+          "legitimate_traffic": "Requests with valid origins (http://127.0.0.1, chrome-extension://...) or no Origin header."
+         },
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "target": "/mcp",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/messages?sessionId=123",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ]
+          },
+          {
+           "target": "/ask-extension",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "value": "http://127.0.0.1.evil.com",
+             "name": "Origin"
+            }
+           ],
+           "target": "/sse",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "target": "/agent/sessions"
+          }
+         ]
+        },
+        "id": "call_2342324398852582886"
+       },
+       "thoughtSignature": "EskGCsYGAVjVB3umBhjj2fYl6da0TEBrNko5hKjhJSqXcI0tVxeFvfm9IQl+43b8Qx+J1+1IYcd9r4H95+Z82WcgCovfxT4djtdelggWPNrTonS0c2lRIinlmmrEGRfztdD7qijRdE0VX9+m3SjvgSkSivpPJ/6sPAy0G7IgR1fukMhCpsQxyF1i0gw2N7KyRWydaNhB2r9JRa8wtesSv0obztGkvrTufb7z9BFVdIx5yIDvjsbxuP3AURuZBFUdb9a28DW7Gn74Avd0n1eGxOZ+27RXM+EFi7CfgzyiqmpIqSUTbBQ1kWQomlpNToI5lS18MB4qfOwXeLdMZKcglpPu6nKdzuygVPcW31bSfKWI3tD75NlXcmbPeKeqqv5sKIXDv0lwwVkHAFXEwfSFQx5SOCXQUv2WBsvGiCjIewlX9H7z/ikF8HWumLuxncdrRk63ymz/v/kO0DZoJYmwTGQu9f338nETAlSoOn/QJPV7OtKtcXD7fhX82CBN8OkAj8q10p9/07kv2Q2YNknoZGWXbRDXxiCYPIXwQ6kZIE/K6duwyYVsDyH5gV8zF5LnE8fh4Ot9hSZerMhOxU/+qWEaMJn4otvWVy+FLieV9XC3ufOJA0Y9an/ufO3iTZnhmE4/qWBHKTA835qre5k+VfVcwoHEq3T6IvEXTuPLY5NM0mMVseCKXuS0265xIBP/yQmm4gccF79iScjeH0QxIJI2BMf8oiQmHN7C34m7UC3RPcGC/uKcRNLAGifi+LJTKSXM3f4yeLag3yGMQ3g9gB64mVOe6lWKs0SLnhNbrDvk00sQK4b68aXe4LXP0c+EaQSat/RfvvgP0HPIhA30mxtbXCwR5iI2JwnUdO3ctfsey523i1nky2FsVlCNKtRE2dvgIUlA5NzqB+qDpLSaX0tuA3h4qHk8KR5KX6vTeVA4GZ8tC4fimi2S89/PTRUbB2MMK9eRiOhqDNPRz0hGnVyF7zjK834+bdDYlxJOdkKlTWNghqS3hxpkRlASLDI2AhIGPrSJm2ssSgtgINhPQ1BjLU787D2F6wgHgo6eogsaNQO/5NnJGCMaxAdf7g6Qj6oe6xPJKTE1duusAyIQ/z8rdFsZPjzq7U4huQ=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18343,
+   "candidatesTokenCount": 762,
+   "totalTokenCount": 19324,
+   "cachedContentTokenCount": 16250,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18343
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16250
+    }
+   ],
+   "thoughtsTokenCount": 219,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "FkoRa9XbKMyNkdUPxdDrsAY"
+ }
+}

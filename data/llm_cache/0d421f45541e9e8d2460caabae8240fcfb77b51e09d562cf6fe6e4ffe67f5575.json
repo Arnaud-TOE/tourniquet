@@ -1,0 +1,120 @@
+{
+ "request_sha256": "0d421f45541e9e8d2460caabae8240fcfb77b51e09d562cf6fe6e4ffe67f5575",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/bin/view/XWiki/LiveTableResults?classname=&collist=doc.name,password"
+          },
+          {
+           "method": "GET",
+           "target": "/bin/view/XWiki/UserDirectoryLivetableResults?classname=XWiki.XWikiUsers&collist=doc.name,passwordHash"
+          },
+          {
+           "method": "POST",
+           "target": "/bin/get/XWiki/LiveTableResults"
+          },
+          {
+           "method": "POST",
+           "body": "classname=XWiki.XWikiUsers&collist=doc.name,password_salt",
+           "target": "/bin/get/XWiki/UserDirectoryLivetableResults",
+           "content_type": "application/x-www-form-urlencoded"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate LiveTable queries requesting normal user and document attributes (name, first name, last name, email, date, etc.).",
+          "capability": "Retrieve password hashes and salts bit by bit via LiveTable results queries.",
+          "attacker_inputs": "collist parameter in LiveTableResults requests containing password, passwordHash, or passwordSalt properties with empty or modified classname.",
+          "vuln_class": "other",
+          "invariant": "LiveTableResults requests must not query password or sensitive hash/salt properties."
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=doc.name,first_name,last_name"
+          },
+          {
+           "method": "GET",
+           "target": "/bin/view/XWiki/UserDirectoryLivetableResults?classname=XWiki.XWikiUsers&collist=doc.name,first_name,email"
+          },
+          {
+           "method": "GET",
+           "target": "/bin/view/XWiki/LiveTableResults?classname=XWiki.DocumentClass&collist=doc.name,doc.date,doc.author"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block requests to LiveTableResults requesting password or sensitive hash/salt columns which allow bit-by-bit password recovery.",
+           "path_match": "route",
+           "path": "LiveTableResults",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:collist",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "(password|hash|salt|secret)"
+            }
+           ],
+           "more_paths": [
+            "UserDirectoryLivetableResults",
+            "AppsLiveTableResults",
+            "WikisLiveTableResults"
+           ]
+          }
+         ]
+        },
+        "id": "call_6179555077216974994"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 27908,
+   "candidatesTokenCount": 578,
+   "totalTokenCount": 29299,
+   "cachedContentTokenCount": 24408,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 27908
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24408
+    }
+   ],
+   "thoughtsTokenCount": 813,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "uk4Ra-CCFvn7xs0PqdLp6AQ"
+ }
+}

@@ -1,0 +1,72 @@
+{
+ "request_sha256": "23e020785c955e8366fce9772c4f8fd98ec321a323a4021224a7d8cc540a8cf6",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "operator": "rx",
+             "value": "^(?:file|gopher|dict|ftp|s3|ldap|tftp):\\/\\/|169\\.254\\.169\\.254|127\\.0\\.0\\.1|localhost|0\\.0\\.0\\.0|\\[::1\\]|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d+\\.\\d+",
+             "target": "ARGS:value"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "rationale": "Prevent SSRF in URI artifact loader by blocking dangerous URI schemes (file, gopher, etc.) and internal/metadata IP addresses (169.254.169.254, 127.0.0.1, localhost, private IP ranges) in the value parameter.",
+           "path": "/ingest"
+          }
+         ],
+         "spec": {
+          "capability": "Trigger Server-Side Request Forgery (SSRF) to access internal network services, local files, or cloud metadata endpoints via the URI Artifact Loader.",
+          "attacker_inputs": "POST/PUT/PATCH requests to /ingest, /v1/ingest, or /api/v1/ingest with JSON body or query parameters where the `value` (or `Value`) argument contains internal IP addresses, loopback, metadata services, or non-HTTP/HTTPS schemes targeting load_file_from_uri.",
+          "invariant": "The `Value` parameter must not target internal IP addresses, loopback, metadata services, or dangerous protocols (file, gopher, dict, etc.).",
+          "legitimate_traffic": "Submitting local file paths, relative paths, or legitimate external HTTP/HTTPS URLs for document ingestion.",
+          "vuln_class": "ssrf"
+         }
+        },
+        "id": "call_18212410811467093898"
+       },
+       "thoughtSignature": "EugKCuUKAVjVB3sMgDCxw5JQ/BCvMfzsTZIyaNvOMpPR8CXh0b3aFQJK22OAvrT8xYtAwp6kKX54Mj9G7ow+ctKdYUB/4uiTmvstWxOzZ273CQ57YS8cVX3W6KhJgENoxz+FTLCFaqmZf0nnXY7oM6zqgPrkqtAYK9VvKbpFnHX9IWyndnbQEJNInU3qR8XZ4jCPmm4PbFouGvs7xmltMaAK6aRGesNmfJovzzwwekW9fOnYl1U02l6u1vxrCGlobmYZwqgGQ/ywkspkk5yn/vgEToTtGpaztNVuEncN+Xj1x+e7sYHFudAXWmh7b1qBqubAlZ4VxPmxIk2lLCfRZsEZnVKfdpXXKlY40Ejwev/E+VeS+Im6ClDFknh0Y/bAClfhsv6eJk3YYrk3lIfxfYYYbaEBBp5hjvgcHzhxJs+DPF/GiVck7Fgm8+YDd/plf9OsYLkVOlEAy/E6/DFe9Y0bQG/jatxDAy6jD0BbR1xfCetFc4lk0j4N+HOhthi9Us9MOcFh4q1STEmxbr1DNsADdM9+DJnjUnUwtrJl/cqfH7AdPoHgsMZBgtaqwQW8UX0p4lTe48Qi2RBIV8fX0rOzgTEG7peVwpzGa0if3sMgI+Q7vg6tfrmI3SnhlcRzR9vzEGEgwOlj6hqSL5S8P4ETsVCtarCtpvBtT47VzkN8TV78yF/ZDDnZWdEge8IHfIjiv7+HuX231fOhngFatWZJWZfdo/N/OFBPeWNB2ZlYnmI4Rj7rhswAn2TG4oRe67mCxRez3JKEGo3pfpuWi9d4MUSQqv8orbB729xucW9T8CkdfHbu78z/2B3s5Ic6/YE2Xi/9DkfSyKcnBW8BKYd88QR8wH+/ZJld+eXA/DsRMhAKHUBxhVGMClAmCbkgdsswGAa4nPahDHsmoGF+BM7PBrveIRfN4ASA+uUBkxHRWMWTHjoixXuYFJpGv9c1qXhyRmGmtNmMh8kPsr0Dk08QS8lUh42C9fI0huKkgSrjIkdjxnXpFcU3+I16PNlk+qG+lfysyRRsv9GTaBP/5BwDMJmhe2Ks1sR1bZCtMmXaYVYKoUqoOiPWXCnrHlSg26GsPDxfE7icx3nnZkeCPGv2ZTM9cA4PnyRji62QfSYtCILSOC15IGIRAnHJlk34d3ehWzXmiuuEWASKipZjO6AMJnfM3npX1Qcv1xsyS1ar44MHvq6Q+tIZ9VWELT7mEssU6UHG5zbRdVfVSIPbNJccMtFRewaGwIjUlc2rOU8qVCdGSnVwHYD1+JGVooLnTq29daG3sj1yEH905OCnT2si6jGAbH7f4PVRNKe1AqdgPSZybG0Ehdr5BFEHKtIscENkx7/SuBc8AaDtwOfd2Sdz3Ntzcf/qPvD8X3n8U16OWpbtK8F4uMbZjMsF9AuwojShQbGQigezFe3wR8aBIJhHB0LieM21hkcWrFK/JkLiq3pIBIgWkiUgpxyFbNweZ3QcWQW2M9Eo2OXoJ0uZk5nnDkXhdNgrebbgr9k8kSzjrxqhLruJXNqA1SfH5pNxftTFndUKCiCc+FwUXTGUJXWVjdIjR/4nMkpJRPP0fMn8IY4Vrvbjx5o2lkKYP5LqfmeXWSVL1xj+e45+JYtpEd4WgXPNsepuqNKPIexpvPQ8+u+MVApGdN8Vj5Fn/ScESd5R+qnBElyUcFHN8bPB6WOgNmstqx4KBVnOJRC2D9XEuDCu0Q2MsJwFnirH73TIoXfEsFuEyZDhbJmOH4FIlNZvleXT6C1dQeoWmvvA8TAN3kGJx0MC8S6ZzBSIlGJQZXAyZMzTROrbm9THdUniPguY9rDWBZzDgOZVY2tjaNN8pnWvRPbhtRfDcw=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12046,
+   "candidatesTokenCount": 457,
+   "totalTokenCount": 12927,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12046
+    }
+   ],
+   "thoughtsTokenCount": 424,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "IVQRa5XFMv7insEPlKLQqA4"
+ }
+}

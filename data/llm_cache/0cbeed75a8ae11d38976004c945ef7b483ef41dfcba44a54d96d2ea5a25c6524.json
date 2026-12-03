@@ -1,0 +1,131 @@
+{
+ "request_sha256": "0cbeed75a8ae11d38976004c945ef7b483ef41dfcba44a54d96d2ea5a25c6524",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/",
+           "conditions": [
+            {
+             "value": "[/\\\\?#\\s]",
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block requests with crafted Host headers containing path separators or invalid characters that could be used for Host header injection route bypass."
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/health",
+           "headers": [
+            {
+             "value": "localhost/key/generate",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "evil.com/admin",
+             "name": "Host"
+            }
+           ],
+           "target": "/v1/chat/completions",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "vuln_class": "trust_header_spoofing",
+          "legitimate_traffic": "Standard requests with normal host:port or domain name in the Host header",
+          "attacker_inputs": "REQUEST_HEADERS:Host containing path characters like slashes",
+          "invariant": "Host header must not contain path delimiters, query strings, fragments, or whitespace",
+          "capability": "Bypass authentication via crafted Host header manipulating route evaluation in get_request_route()"
+         },
+         "benign_examples": [
+          {
+           "target": "/health",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:4000"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "api.litellm.ai"
+            }
+           ],
+           "method": "POST",
+           "target": "/v1/chat/completions"
+          },
+          {
+           "headers": [
+            {
+             "value": "127.0.0.1:8000",
+             "name": "Host"
+            }
+           ],
+           "target": "/models",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_12053627410042075840"
+       },
+       "thoughtSignature": "EscLCsQLAVjVB3vhmnNNjBmdHzIli8AtgZ1UqCwsvc8mnDKCQZFwOi2YYf+sVWEiHMHPHpYrWHmwjVuf73aEBzyx0bQI9zOgoT2FMxdpl0uGwgVJAMDFq+XF9I6n84LpwhEkbN6VdSO5WZMAH+mxMRE5yaALzW/zgiIBSQiOfRw0LFIwuODwTYYqkE3MuQTXQXTKq29c5NynCRwuBMwAoWzZTb6zqdrA1QDsIO9fx9CUof2JtsHXEiMsnlCc65PNKzmiJ8NQuv+pZcFPjLiHPn8aVwOrllIvFqTPeseRZvJYouxtWckGSTAjl8C6WWRoZtRLR81hU2n49xZGphxavthH/bmTttcHEzuRKjgTKVL5ebYnAiALrZGF7+vHy14+joGDJ0t3UnsBbGhnIdSMIqCsfGOpl3AAoacBM1zVY//8iHghD2LRZeEhcb4RAjWVGUsNfg2TqSTwwfPxzseNrc/4Cq/1pQiNBxVmippVRtalRUGDkprMvH56H5iZ3PKx0j1PU7Nsn13IIX1SUtTiZqHwke5zcT9JncxJ3NBlxLNn6QWO76Lv4RSYD6pnjpzgUz7CNrtCuynD5JYAXAXYOy3RAfR0rFELje91ze8OGMUQ6IkGQweKR0iYx1uUHaoFLWtDw9oh4bEa27hhvN6MrLdYotUvj0BswTqKzL0x04mXeK4CxLeU0LuVglIdBvyPx/8UF1GUyrJtPGPsFv4hB62MeQlEB/yo4UEOE0UPVNDq3pyxz75YL+WpaJ0O93pfxFYuE5Vrgw8FaCQ6xnF+w7bJvERVJs3P7tlWnjDSzxDKP5xSoKjRiITZxPAlMpNlOx6y97e41CgK0wK/yCy4Tckssl1w/UXWuXIdZ9DrWO0yoGVuC3kxPcZnghfsTpGx08xI0fShlTDlLMfzjgfUd5P9He/BHtRGwhqIkQjl71SDTSIHemJ6mmL2scu/VyByclL9qvbPj460an2nhFlJpp9Q6qbgzj1jiafJyDN5Y+AWbIW4e63CYu4p6qs14P5Co/sDo8Lvv7pI1DT7Yp0rrh4sEJS/S9nRbkwRy2xmVefjF+XzdSwVK7fsg+5vAGT0sHATymb9FNemRTEhTWnnzsXd02cngAqUEJ3j3/F21XLl6Nxpi4Kxzvmx0BBsUz7FQM4xnHYi0NEteKEcXSI3FB31X8vHVaFOxXPzz7dtHariwpBKrJfY5YW0AFMMW/KvRk9emu0qX33nmV639VE+ybWah2aSMXxSETyV6mz2L+G/xVgfJIwfo6RBPuox7XZ3p4J1WqqQc2QlbD8tgno5XQc0sUJCeJNAEFODXNznMQtDMdGsCsgMWW2qXf3F2Le23aE0X/hIUjthXwR7RLVm7izdzvceo6Kbp56UCLS9qfNwClrBRpKfm32aCXg8HYUbfuf2Ne2OeePYOkfifna/BboWKyCAo/kdqBVx7uoF0g8r5hiCQXNBu4LjzFx3M+ymOgCeKcdFfq0esytLQZtpUkXs2HBB0e+xYMUX17eUojj3XsCXXO/rvhuithQDRL9ZCON9Kde0P7dckVovkjXzKa7WSaZtuFjKpUyWSd+enh6ktmJbhqCbjT6b4EsvCL/eebao3KjXHePW6iopPFACz3FCLgUY7Vp1ot5y7S6OQjedaXvWu6M4QVtPZxBBxBOFfUponeSl0T4mFbX9Z/8Rr96/CPkDDrC9VpVEVgavj4PShmP8npAAaUOxDojBCFTqHPD1EjzTb2Goh2Xrv5zA1P5ATt/7bzijHQof5hcI8QcWTzSNmnejSHXeWphjG9LPVZ42roeQ8Silsouzsl1d0Psw1cNox9fd2O6dfj85tAW+h9V6VnDpTM16PBnJQekwVpAMretnHLeIzQnS8SrW7Tt+uDWKXRkloqRlqYW1ou4cTcn6gb1ahcaQxspi/lh21ygzk4ohJINeDoarftBQBj+xxA+kLQYzvc6FeGxeAz8i9ypf9HAWQFW4"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6878,
+   "candidatesTokenCount": 405,
+   "totalTokenCount": 7633,
+   "cachedContentTokenCount": 4061,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6878
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4061
+    }
+   ],
+   "thoughtsTokenCount": 350,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "B0ERa8eCCI3d7M8P9KmE0Qk"
+ }
+}

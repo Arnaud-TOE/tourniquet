@@ -1,0 +1,148 @@
+{
+ "request_sha256": "b4691d7da4c687128c7229a63614e8dfeddd72ab517164e0d041f29f43080a56",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "headers": [],
+           "target": "/rpc",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "target": "/rpc",
+           "headers": [
+            {
+             "value": "http://localhost:9091",
+             "name": "Origin"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://192.168.1.50:9091"
+            }
+           ],
+           "method": "GET",
+           "target": "/rpc"
+          }
+         ],
+         "rules": [
+          {
+           "more_paths": [
+            "/transmission/rpc"
+           ],
+           "conditions": [
+            {
+             "operator": "present",
+             "target": "REQUEST_HEADERS:Origin"
+            },
+            {
+             "negate": true,
+             "target": "REQUEST_HEADERS:Origin",
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx",
+             "value": "^https?://(localhost|127\\.0\\.0\\.1|\\[::1\\]|192\\.168\\.|10\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.)"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "rationale": "Block cross-origin requests from null origins, browser extensions, or external domains (not same-site/local) to the Transmission RPC endpoint using negated allow-list regex with lowercase transformation.",
+           "path": "/rpc"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate requests from API clients (without Origin header) or local web UI clients (same-origin / local network IP origins such as localhost, 127.0.0.1, or private IP ranges).",
+          "vuln_class": "cross_origin_or_csrf",
+          "attacker_inputs": "HTTP requests sent to /rpc or /transmission/rpc with an untrusted Origin header (e.g. external origin, null, or browser extension) carrying a cross-origin attack.",
+          "invariant": "Transmission RPC endpoints reject or do not expose sensitive anti-CSRF tokens to unauthorized cross-origin requests, blocking external web origins, null origins, and browser extensions from accessing the RPC interface.",
+          "capability": "Malicious web pages can send cross-origin requests to Transmission RPC, read the X-Transmission-Session-Id token from the 409 handshake response due to permissive CORS, and replay it to execute arbitrary RPC commands (torrent deletion, download-dir changes, etc.)."
+         },
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "value": "https://evil.com",
+             "name": "Origin"
+            }
+           ],
+           "method": "POST",
+           "target": "/rpc"
+          },
+          {
+           "headers": [
+            {
+             "value": "null",
+             "name": "Origin"
+            }
+           ],
+           "method": "GET",
+           "target": "/rpc"
+          },
+          {
+           "method": "POST",
+           "target": "/transmission/rpc",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "chrome-extension://abcdefghijklmnop"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_18433064920641311246"
+       },
+       "thoughtSignature": "EuoKCucKAVjVB3tVqLG4gCWL1bikSgSaZ02D5z8tMwlhuyn64a9sFrtKTn0ZvfhiTCOgwaQ741G8TEMvoBxH18LBjxJALKXficHHECpMqPWT8u/aGsrZlq1CYN474oRW7E1VzmBVUfF0YaBpYz1ikJdRMTIc0YGGJKSYu0lg236Z1nqYid6cmBRVp5mQ+k1/u4mRfLmrzqIv8DEdKA9UwAOQZxzzWFQRkE7EeLG5tiaWHF4JE2aMbxfLVmAYm/ZFYiPVVN9HBJHkAKhASaSdeEAi7/6MQwvjGJ3vAz76EBmbgkhFv4AcdoGBVrKOVqRXR/VOJHLUiiPsCb5NnRA8fIs0gIEhCPVsBnPCdP7eyMU+ciCTVB/JfJV2PgQ7N4j3a3e9Uvk6K7LOJOXryXXEjfeTHTtOOalM+pzkQEv3gbvDHt6FUtGGMyPVKMrAUwkFOPCHbihv1TttUXOb58IFQ+MKoCxvYyXl00O+8lxLQIced6wu/s328zmB+MNjIQV+Vic3Bad83HxUxUZk9LJvb0fIcEG8kExhHFDAgikyF3/aNg6g+kupKQetcTgr05x5nof9THreS9c83o/uyySYwwxYOEP0Vm5kYgDDcycAlLlzr+Z8y607WDqZacc5VTNr67PL4Br+c/kHqB2q8bAL1KIkkXjsUQ9h0vNE4zHnVDWyXfkTDsTyhdre0Rl/Cp21BWFwASdqNDnpcDJyh9PFv3+vKE9kx+45dROfBDjm2wzq30z9LiqCV5CfHdGzTulipdXUYl0sDDhFnw5tBlSEu0UdJ7YCrE7hRUiI6y/XYZ1Griahc8HuIGG2ZMpTF3kEhvUe+lZp29v/obU/6EWbJTidItE8Q22OqnVyBkm6vb4ZtIkxft6K2qkwa4iwC4RJMkKoyBUkE8ldervXxGNZK29qAV8GzUTCcifgk/I3XRONt2T0O4IN/HKw7LwHAA1s42dVZXmYz1i/r2ZMgnpN7zxEpqSwefOXQPRQERcpaaNLHOy3wxXppzT+EvW5aQtV9jpN0XXDfIuNb+ODIwwIpoqZkWKZK34B+TzYPFc9J4lz3Q+n6P9f3Am7JyWgtIDusbaeew7zUQ4xdjEJ1wwSEVF72/ZXHfh1Q4ypP6t75YdNywCR63oMOhGhV3I2etJgFUXu4QcQNj37FsOgKwAgP+KaomsElg0IsDGEKFZ5kMA0HdJwi6m8W/jm/qS3sRauybT8TcmXUjUC5ZD6HkgSBA4rdmXeA52Y3iiJES1L9wngH09fzSk3dF8bDFKi+4EuuK7YDEkJUs+1xUEuIDnf3FlHaic0jMblxMO07sJunjJ04dAvk9JWJ5py8MQBXfQJjRsMtYWlDNzKRGwyR2eUvPUeHOJSF7uZa7cKCtqoSoS6ycToUsluNTfGiX7etHs2h4R194TO66NFIBceT5SLeURbM6xkripu9kOgsYRQEdqs+JlvZa3quTIgbCUoYT2/k3uk1WtbGtxGRcb2v5Bf3ekOsVE3mkQFkbEvtXhj+kuLN8kKS5lejk9HdnpldEftPPYOB1MGtfCNyF5kq3sh/GyYz+YXAUkID6eMroLDVrUG3EgiVNbJh2FbgfDP+FsTrLisFYbDPMxbV+3L4XVtFnzbPc2/hJE4Wt1sz+Y1uLXebkcCw5mM5WUi5NCDYlHALV+bWo2idKrMZAtfE6x6iry/FxPhkCzDd+16224vopeq8ssmBm+PsYBCFxbIKtpZxBPW7DzNnPjQ6XmhnbHbpfBfVMRxWMUCRcC6HfOMb0zAZTKEd96mgPEcK7GNcq5Iko1PXBm6Q58itG/V4crSxsd164RfarAXfyKBHxMG95NaSnhcYDYOB/3rbv3w"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12548,
+   "candidatesTokenCount": 644,
+   "totalTokenCount": 13550,
+   "cachedContentTokenCount": 10183,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12548
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10183
+    }
+   ],
+   "thoughtsTokenCount": 358,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "gUwRa_LqGtGxvdIPufWWiAs"
+ }
+}

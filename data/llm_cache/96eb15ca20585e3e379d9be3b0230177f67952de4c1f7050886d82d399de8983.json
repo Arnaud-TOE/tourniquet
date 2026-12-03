@@ -1,0 +1,106 @@
+{
+ "request_sha256": "96eb15ca20585e3e379d9be3b0230177f67952de4c1f7050886d82d399de8983",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Authenticated users (carrying session cookies, bearer tokens, or API credentials) managing configuration or monitoring, and unauthenticated users accessing public endpoints (such as GET /api/config for public fields or documentation).",
+          "attacker_inputs": "POST /api/config, POST /api/, GET /api/monitoring-config, and POST /api/toggle-monitoring requests sent without credentials (no Cookie, Authorization header, or token).",
+          "invariant": "Requests that modify application configuration or access sensitive monitoring and control endpoints must carry authentication credentials.",
+          "capability": "Unauthenticated attackers can read sensitive monitoring configuration (webhook URLs, Telegram bot tokens) and overwrite application configuration (proxyDomain, webhook destinations, menu items)."
+         },
+         "rules": [
+          {
+           "rationale": "Require authentication for configuration modifications via POST/PUT/PATCH/DELETE on /api/config to prevent unauthenticated overwrite of settings.",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path": "/api/config",
+           "path_match": "route"
+          },
+          {
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/api/",
+           "rationale": "Require authentication for configuration modifications on the root /api/ compatibility route.",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "exact"
+          },
+          {
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path_match": "route",
+           "path": "/api/monitoring-config",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "more_paths": [
+            "/api/toggle-monitoring"
+           ],
+           "rationale": "Require authentication for monitoring configuration and control endpoints to prevent unauthenticated access to sensitive webhook URLs and bot tokens."
+          }
+         ]
+        },
+        "id": "call_12992726493499123429"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14510,
+   "candidatesTokenCount": 434,
+   "totalTokenCount": 16514,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14510
+    }
+   ],
+   "thoughtsTokenCount": 1570,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "e1QRa4feL8_OvdIP-JexmQg"
+ }
+}

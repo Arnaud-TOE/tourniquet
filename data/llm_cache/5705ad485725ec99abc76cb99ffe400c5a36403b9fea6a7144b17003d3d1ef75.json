@@ -1,0 +1,124 @@
+{
+ "request_sha256": "5705ad485725ec99abc76cb99ffe400c5a36403b9fea6a7144b17003d3d1ef75",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\"}",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            },
+            {
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg",
+             "name": "X-API-Key"
+            }
+           ],
+           "target": "/api/ai-scanner/status-webhook",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Legitimate AI scanner worker processes sending status updates and callbacks with a valid X-API-Key header.",
+          "invariant": "Requests to AI scanner webhook and callback endpoints must include a non-empty X-API-Key header.",
+          "capability": "Unauthenticated remote attackers can write arbitrary data to the database, causing storage exhaustion, corrupt scan history records, and database pollution.",
+          "attacker_inputs": "POST requests to /api/ai-scanner/status-webhook and /api/ai-scanner/callback without X-API-Key or with empty/whitespace X-API-Key header."
+         },
+         "rules": [
+          {
+           "rationale": "Block requests to AI scanner webhook and callback endpoints when X-API-Key header is missing or empty/whitespace.",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "value": "^\\s*$",
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:X-API-Key"
+            }
+           ],
+           "path": "/api/ai-scanner/status-webhook"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\"}",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/api/ai-scanner/status-webhook"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/ai-scanner/callback",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\"}",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "value": "   ",
+             "name": "X-API-Key"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_4826739397975109221"
+       },
+       "thoughtSignature": "ErsLCrgLAVjVB3sikuy8UjtcwskEwiU2oM2iPaVzbiWmmJTzfaoh0UNuYdifDmRbY+8j/2xtjz2VKWsxdBJOmL0b4GXbFKnvxdN4kDLqEno2nEPERiR6QZVgL6vEA7PyONJrXl2Uv+NZhaAKmSi4hqScb6ERpSAxhz+78q+oa0bUFRNVIJ73sFrUfkAxkmk1QpEkucZnmUnBIC9D4dp2ChVwnVCXsobOayVbfhrnVNPbdxlkwJx7n7B3ZHqbynkMpgec3R0iuZX00IwWYxguXxFOdUAdvxzxJN6gJnfH40kuWpEQriQ9b7xO/xheUI/NjINTaXkoLuJwUNnk6q/mGF3eMUEkwXUHKbqrcWSlYjhoEtuX+fWMq/szgSn18bhdC2WVHsGiDcLVzLMlBMAHwh7fvVS6a8LcrWjZoSiWwqsfBkrJ7zeYialOBFqCYvzEWtU7a1lZcFijOJHb3QzXRyu4DOFuuL+IOGdYME2zrzOBYevvQ4/jt5LUmwMgQROk2V+aSKwmFkJnJq+KWqRyjae5Us/fhacumKC8DLK7WVJ+dzNdkl6bVh46u/CqfpHujAp1HV5ur3VAi1Lph3FpgJJ8eh4WFi7nWZkbYVlq4peVLa9v3JOFQNhLU6r2zoeYs1MYsPD49DdpmGdbCGl8TO2rm6JA5WCPd14UWpw8Xft1CzNo9e6dQsFUM0ppR10mDSFf/3WIUKuL/3YD1gHJdA29uoGsdd+UYU4KlLJlfkA/ZFQ4uDoASg21WFxZ9oz4+8yu+hwncJMeuF8r+NY+OQA3PtG8zUL2t/BkPd3f8mqegQXBXvGQDN3Bvwscc7a5UBBxVav8cuSoUqg1x79bFXtswfjXKirH2hb7yyaBw8u/tdE8AsRnWyQnTQRjamik+QI6QFoz+rwPFpzdaDAunC3iOw0YatQIzJ61O3RaWsRV7e27gWffp0In9FogiHNpAzi9h8vfqrbR1546nM7BIrbiXs9zSk68Jsw8nxqLRx/23MwqGRUW/MBbBGLyWk1tY6HfRJRBQf/ZeCDo74prK3mPCLxIvVulbDwo0Zv8PgHOehmRbfmExXXP2E2yUWkk/NdZs1cHNK/SHhJ1+3xrqPPgYeF9Cu1pFlAX55grCNqeOar0PFKOqDyr/OGOdGoS8Q7Bk36DHQVHANVOEAeX/OMdguVzg9gnEtXfCGdikgAXYg3PoL7nZZOtRw2I45eIvCYOPAiZD0D+0OXR17oKLT5PN5tiSyW6NXNu8VYfQq9WB6qHLRHN0TRq2qeTSdcD2CndLWMb4iTMvl0krhUHcOF01R8UmY1UKczippluwyy1uE6LGDup21qF4Sn73GhoWoKHyZ6ANs/NLBwpe9CPFgO+2aer6rYYTjGcIcXU7CNfM8ZpTDI8sc1xKKE8ftfKDNQvqs8Ifu59cxc3xppfE1awIKXIZMJhLslGRVfIG9BNhN7wPSflQQQvIiv10PEG7Cor4QpWa4FG2k8yYYr3mHvu1JzdCcUDAvZeGNy8Hk2+u0Eky7hJBEineaueJv/bMSZ0soEMpnVCPT6YqSnrJea0/XeL8QF8xTZ7nXnecCwQRqzHlR9nTiYFL9v8Dny6aSAcob8Ys7ZKDftvaHb76QTlLLnxdmIcJTTht90F2IjKOKWRp1aPS7WZXt12ezRZ7E7kGUW/unkaIER33IL0y80XaUsLGuC00Gj82GInMyEy3dOYB50OiflqeQBkT3HABz163z4PBORfIpUKitQj4QunGWQ9MqFI7GFh0UoAbb0TWbVmoLr0a3gU9eT/gyGKxh8XCnaqYK0VmB17uVFLpHzB7F0U3/nVBJ1ErvayWfUu/MuC1SZIasKU+cwRBpnX/6QvcEnPkNscG7ReUlSZwb+3+3xNIZinC0hOfKSNTIoPHjN2nUotolkG0pOSf+IHLIZO39wuGDas5y+GXXAkJ7BmNyGXdJKD0AbHuBvD"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14372,
+   "candidatesTokenCount": 628,
+   "totalTokenCount": 15412,
+   "cachedContentTokenCount": 12229,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14372
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12229
+    }
+   ],
+   "thoughtsTokenCount": 412,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Pk8Ra8C5A4KExN8PtPrlwAo"
+ }
+}

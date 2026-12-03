@@ -1,0 +1,158 @@
+{
+ "request_sha256": "3d883646d20bd18ce847d2f011b8fa9368f640eee982b74cf10dd1365a47eb4e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/api/v4.0/faq/create",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:x-pmf-token",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block unauthenticated API requests where x-pmf-token header is absent.",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "more_paths": [
+            "/api/v4.0/category",
+            "/api/v4.0/question"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/v4.0/faq/create",
+           "method": "POST",
+           "body": "{\"title\": \"Valid FAQ\", \"content\": \"Good content\"}",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "x-pmf-token",
+             "value": "secret12345token"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v4.0/category",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "x-pmf-token",
+             "value": "secret12345token"
+            }
+           ],
+           "body": "{\"name\": \"Valid Category\"}",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "invariant": "Requests to API mutation endpoints must include a non-empty x-pmf-token authentication header.",
+          "legitimate_traffic": "Clients sending valid x-pmf-token authentication headers to create or modify FAQs, categories, or questions.",
+          "capability": "Unauthenticated users can create and modify FAQ entries, categories, and questions via API endpoints by omitting or supplying an empty x-pmf-token header.",
+          "attacker_inputs": "POST requests to /api/v4.0/faq/create, /api/v4.0/category, and /api/v4.0/question with an absent, empty, or whitespace x-pmf-token header."
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"title\": \"Malicious FAQ\", \"content\": \"Bad content\"}",
+           "target": "/api/v4.0/faq/create",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v4.0/category",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            },
+            {
+             "name": "x-pmf-token",
+             "value": ""
+            }
+           ],
+           "body": "{\"name\": \"Malicious Category\"}",
+           "content_type": "application/json"
+          },
+          {
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            },
+            {
+             "value": "   ",
+             "name": "x-pmf-token"
+            }
+           ],
+           "target": "/api/v4.0/question",
+           "method": "POST",
+           "body": "{\"question\": \"Malicious Question\"}",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_13347501022415149777"
+       },
+       "thoughtSignature": "Eu8MCuwMAVjVB3sb8XXJzn4mEUAMd1SsqSMI7bcKavmxCLYORt1X8Ks44tNTFHjZ74EslhsvohRDofMi+awZfKSWKXiOSyU4dSSCiVrVFvYgqb+AgUr0EdR7rAsbfFsWpegtiGNbb699n7G63F0aQ3TAkO68C4sSIGcMM/0WyVBLKgRWICV0orBqAhpns9YNhLsNwZ4l/oBrNUh7267WtVm1Nkuv9tkjhJ5OD47SWyTgujXqVCif1KGGi01TzUawQcyIZmNUX/208I/qyYtLYWg748u63+ZAnNUQwCZlxJfj7yS3ynqNxi/BkHt7RVdbhG91oKQ4ttnoNJqFqdrGc8ihlMNmrHukGWKQeSdDcgRIzBY6wTADtrR4y+F68niyxMjO6aQHEmjAuTc0JU6Ab1wJHPcDTK6cLS/2ahPyZmcpm0Aq4V4TUh+gJmsXQJoiydFAymaZonqNqfYdJh5oRGQJyrwp5Lpkz581jAC9PkGTgHkETREV3oxhQmEXQh+z/59EfMMpZFXYmN4Shqwgzc703avmdb9oFO+g8Jf+LEHzhv4HEGAnmjXP2uaS78ef9E8sqcGuxK9s9rhbZ7EYnwJYDN7AoDBoM242GjSrGsLxQsaAb+4h9w2duFy6F2pk44Rvz5iP7xu0Y4sypd2BVWFkG88YLmH92azA3IFvrR26Lydkjz5R/85lEpKZu2m/x45wBDqYqSijR4xNPEQiTm2KT0evM7XBzJgddJvNpgBBKGX8cF9z/IiwJpEbrL70FWrjxZhcXHhx+wxs1j+TlIZagHsMY4yvynpyvUMCvEGyg5pthJpwgJsW1WD+3DO2IeSKC8rZpks2Vc78AzDzFXngB/0OBv5h1wNHQhrZzCU1RtSUZckV0gIbjXsxODt6Sdh227BJhr9a93sjSlxcAi7IMUeEHmP1WCgsxMzJB1/OlJK6mpA/Lv6cHJ6/vU6QrV/GDKGMejzvMMecploGsCcEuB0RHUmlmRqQN1fcW+n4xTeEKhRdCdZnYlPXTtRr5UdThVatbFGU0EpuhGNyCWplffENj03ouFR0Pb125FYVL8YikkGPiob6KFZEWIO8+fk2JCyD/rx5RNT6Px/WGxnTCkzUotsvZoVqB6KVkGbAaXnQ00In1X/kOmZ4OECdJ2s8UnabA7+Kt4NcdM8eyFL9uH2o5fwuc600Dsovv1YY5OLVA8sPTgzwVqKyQCEcWjh9/A2nxn0s5yFV6O6J3yE/QnpqPHEqgfGSXJhGV+Veo1wuj1oqGx9MNuKok8hEHgpBimfiIjow3HkYq3uoOP+cy6lv2LpinO69UgivOLp7u+2YKFlWbsZ+LsfP+31yipEN2sdYnENt2PJUausworkSPflCQo9Z2zGPDicP8E0028KXDmq0wGViVKGEJu6o8z58aa5r9Az/6Y0TesxfrJj+GLkjHJjzPO1V6jjJIFDJciJAwcuFVlOVqPPaH11m7TZ5O/hPHUH3+TxuyQZjhaoHUpziPHYIeIhOeT7oxt63U2a/NR7b/lvXn9FAVabL37h8vFzVR3oIvkkzI4LztkG1WydIQwHoDCGXtdNQJoB2CCjtK5HbkZKiBnXV2/dNUFBUtM0blqzl9c027s7nUioiZqGykzO73HFW+bov0GJsAN0u+h/tyiT2eS+8JsVmFFbe280Vtz4ExidODT8+COYKfneKf7H/hIC5NQ+1+5uZwvx4HwYUHhh1qgPBPFE+3K7tdW7MFmk2vr9Ml2O69AbhxvDmsRnFO7DvokBWJsrM9GClw5yj7/j7pEaAxpjP+jdVNhU5aRUD2nd895EXrTypKvX4pr0tDo80n/y6+Oqh8DIDCCZFc1VKxTtLhDstVAUe032IgbLMTsROASHacX9UzWvSmeLQQsgBR2HuiaZhawF+L6hTiLCVW5lXiL+Q9wNT5yYmKziXyOR2llaQz89WxQvJhSh16yTQjvhP8+uAwIl+rPFyOakn1o9bhdBywSeA6uYEIs2aTGbkIT+OxfyUjWSqwy+gU3GOjGtx6KESOzyJvAjPki3UmSc1friAl9n+34tfdWSCD5poi8pPKveVXMigkkb83JAz+femw/8N+x8wobg9t1+BryksB1JyOoyB60fo91hQ6PQYIznj4hppamVV7Qg+ZMzky+lA74X6dfQJumV7MszAdDi/ncJgbUhpWNurnrDBVlbLR/qjwGjn"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8556,
+   "candidatesTokenCount": 704,
+   "totalTokenCount": 9736,
+   "cachedContentTokenCount": 4067,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8556
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4067
+    }
+   ],
+   "thoughtsTokenCount": 476,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "gD8Ra4KOKbyTvdIPu-TgsAk"
+ }
+}

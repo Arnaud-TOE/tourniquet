@@ -1,0 +1,114 @@
+{
+ "request_sha256": "cc85341f8372520f417b565cf9182088d9883052f16b0152c2baa6df0886a30a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid_string_token_12345"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/user"
+          },
+          {
+           "body": "{\"api_token\": \"valid_string_token_abc\"}",
+           "target": "/api/data",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/api/profile?api_token=valid_token_string"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/",
+           "path_match": "any",
+           "conditions": [
+            {
+             "target": "ARGS_NAMES",
+             "value": "(?i)(?:^|\\b)(?:api_)?token[\\.\\[]",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ],
+           "rationale": "Block non-string credential arrays/objects passed to token parameters in TokenGuard."
+          }
+         ],
+         "spec": {
+          "capability": "Bypass authentication by supplying non-string credentials (arrays, objects) to TokenGuard, causing unintended user matches in MySQL/MariaDB.",
+          "invariant": "Token credentials processed by TokenGuard must be strings (enforced by is_string check in fix).",
+          "legitimate_traffic": "Legitimate requests passing string tokens via Authorization header or string parameter values (api_token=...).",
+          "attacker_inputs": "Token parameters (api_token, token, etc.) passed as arrays or objects via query, form, or JSON.",
+          "vuln_class": "missing_authentication"
+         },
+         "attack_examples": [
+          {
+           "target": "/api/user",
+           "body": "{\"api_token\": [\"bypass\"]}",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "method": "GET",
+           "target": "/api/profile?api_token[]=1"
+          },
+          {
+           "method": "POST",
+           "target": "/api/data",
+           "content_type": "application/json",
+           "body": "{\"api_token\": {\"foo\": \"bar\"}}"
+          }
+         ]
+        },
+        "id": "call_14406333455158837798"
+       },
+       "thoughtSignature": "Eq0JCqoJAVjVB3uqKags70EDaDQXRGPz9juhjFMO55+qmfS7c87bcaMemRBgFfB3D6fZrVIu0RczH/5JDHxpPNUOjQX0SM5kUYMvXyalzZJN37He/iJA+470QSBTb7H9FIfB+SFhpRRmo/tuoY7+S4or/EKDaMsi/jFSUzxgAwzNeugosTLjEA8kRcFeqtVvkK9GtN0fyQdAfBtIi9Alf3dtQnlLXGK4lb2ZTK25BC375tG7vu0J3QZCnUT3+DxltEXiYJCupY97PYDsAwjKUIiGwvfmALa0wsBO1KIm6rl3CAXQyOV/wFWW2rKT9Bxf8an+cah01JBHKbbBaItiJu2XWEUSg84zh0/B2lSdBDy6qGGiRYPuunkBPh8igZA63SLcSsYWe/bU69hSiuaFd08BmymWntfhXH9YSXHTigZjeiwki+3c3+CcgrY/JkL/YhOKJAAyUHcb2jZS6OtpNmbAum2/RhmgwpfptOqwbBe1wfeeRo7B9LXfk2R2ujbfKLdcgLE/jPmTjRioryh2X9GqHDEEvOtlOj210yjyqvRyht98ShHl14+rM0TcierJyAnc3jTIf6v9LKJ0GPogfbEVMnaTnekDmjQ697syDrKKJqWZ/7oFaOBh3SNxe1MinCc2GHbYIgCAMQ0zKumV7IcAA9oK4mtWyyKvs0ZW98MnCkSr126lKh5Na/+k78eseiJ5xSW/eWx72tI4Nw105y1nE9S8qwK9KH8p4DyAFcD1zCK2UQ4K2a4CZuif+lLhOJtBZ1nnVN/d/hzOSkwZnOcIOkKs/PhaSYTJLL85paWxRVkXr6Tx4bh3iACIXGM4Nb3gIP4wi/ZT8xGwZ+Ez/wB5Egwakb7opuPZB8Xri5J/XzRkVWkEcRCWeapeiKxkuHqGedmVUK5sCK3Uddkb8hK8G+OzOZn3rOVuX0gsi1htB8x2NVLx9o+CMGjIsR2yEZLInjnH2huk5uHunS6cproxoq1pP5J5KAFeJdOH8YBHN7AzZBRbCuLah3FX8FjL0pXxR6LTzFLFGQrbvcSSWXmU6cjP00UJiDVEVXefxdWM56tx6lZSMyiNxg2hOmp5ceQRTp9T8q7kbIntw3z1gcnC037/S8iy8P6OGdvSiLqzQJvY69pxuVZrXlRiSoDJ7ksbbYYdOYKSRhfMISxgtTFGk8f6nRO6KAKhG63FkrsAgaYQrllF0PzMlppXxBRSzw9uOsivMPSB15wY6sgh2kN50kdtNdqm34XSdIKS5xWTEIruwNbVrwPWBRQLLFeieUx7+KPUBk1J50T1YorHultrYhgZ6sMi0Onz0t9NOhs2Us/2dPUEYYGglaXcBrgDtuyugaNL7r6AhMkUdoFqwLqwz83MIlG8lNqCXMQah3X2FmWFb3DeZ0lpZG4iZ8D/qoVhw9xhLvwr2kY47tsE0ZgVHpgiVZvaYKKjRb9zyjQo/mu8qI6rBZnjHEr++n6nYUWXAcQ1jbxom5DZW/WSeMdTObZ9engv9dfxBxYT5wPDAsg/ulxKXd85+sUV/LkShWnOUUwLx7eGcKv3cldwwXZZqqqQN+8D54m03uzDPUUtSw91JCaWVjUhT/UTuUPb"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9714,
+   "candidatesTokenCount": 472,
+   "totalTokenCount": 10491,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9714
+    }
+   ],
+   "thoughtsTokenCount": 305,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "aFMRa6KZMIWM28oP4fyRgQk"
+ }
+}

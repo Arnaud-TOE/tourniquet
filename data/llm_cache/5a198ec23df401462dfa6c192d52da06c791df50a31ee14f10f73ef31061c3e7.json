@@ -1,0 +1,172 @@
+{
+ "request_sha256": "5a198ec23df401462dfa6c192d52da06c791df50a31ee14f10f73ef31061c3e7",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "target": "/mcp",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "target": "/messages?sessionId=123",
+           "method": "POST"
+          },
+          {
+           "target": "/ask-extension",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/sse",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "value": "http://127.0.0.1.evil.com",
+             "name": "Origin"
+            }
+           ],
+           "target": "/agent/sessions"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/mcp",
+           "conditions": [
+            {
+             "value": "(?i)^https?://127\\.0\\.0\\.1[.-]",
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:origin"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "more_paths": [
+            "/messages",
+            "/sse",
+            "/ask-extension",
+            "/agent"
+           ],
+           "rationale": "Block cross-origin requests with spoofed/prefix-colliding origins targeting native server API endpoints (/mcp, /messages, /sse, /ask-extension, /agent)."
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1"
+            }
+           ],
+           "method": "GET",
+           "target": "/mcp"
+          },
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1:3000"
+            }
+           ],
+           "method": "POST",
+           "target": "/messages?sessionId=123"
+          },
+          {
+           "target": "/sse",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "chrome-extension://abcdefghijklmnop"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/ping"
+          }
+         ],
+         "spec": {
+          "vuln_class": "cross_origin_or_csrf",
+          "capability": "Bypass CORS restrictions to invoke browser automation tools and MCP server methods.",
+          "invariant": "Requests with Origin headers attempting to spoof allowed origin prefixes must be blocked on native server API routes.",
+          "attacker_inputs": "Origin header containing prefix-colliding domains like http://127.0.0.1.evil.com against /mcp, /messages, /sse, /ask-extension, /agent",
+          "legitimate_traffic": "Requests with valid origins (http://127.0.0.1, chrome-extension://...) or no Origin header."
+         }
+        },
+        "id": "call_2199518968116830644"
+       },
+       "thoughtSignature": "EtEHCs4HAVjVB3vjq18MpXSubzztXo5Jrh7w9v9ElInBfP2/fH6XOkE8pcBqPW6ci0+ejvrbYnk3Az0tAhbjI+a41m0BTmbsgKOCyLRpkmzAT8hLrGwMLMHog06pU4F/FgVj768uJUh+inQkY6zp1PC3f3Iwfcevr0iHx/UpuTsOVP1gia1ZDK9DflfhA+7AddFtGtC86yJWZIVhD28C4GdD5qKDuwjCfj92MR2VXseYTCHAKNy3zudtzgMalw+hXjAR6uV3tvkeOjoWstZ350soHG81mEm7q2Ac7RL/aCWRM5WG/hnX3cD/AqqvBr6qWJx9wdoxy4+ElpYFM463JhyMAuh9MMpwzntEB7vZUdE1PNIJluSDMp1ctzTrrHu+rVcg0kIKV6aX8gZYVCcPMx1M6cQD3h04n6CuBwEIXyRAcAqMg7MDr8ZA3BRU6PoY79GoQVh5hDWL2U91MVt0nGPpZ5e8YKiZxvg0X4bn9r8PfyV1useHM4q7Hy1bk7laZI2z0HMTk5ikJ+zwpBnAT4G8MERiMgH4wHhoBRDjuh/D+k/vFuTeN97VIwcUmZPnTBiD1bQ4puPn9o8CBrnzXOToGExTUcEq3cFa005pKCk4J8+7scFNmOtIcBp6MFU9BI+tqYDDVbOzmUc/UvqitvO0beQiCNhG/Ec8G2W64PJRhhxJAo8cjJpx0gIjSkTOhpGjAVj1fZdMACnDuWY/vrxxMIuix2Gt6OKQOsuZO9uEiEwPK66sVx2tElV+psTu18LVS1dIf5hc3lNKS9ViOFP1xOJRYHaK/Z1kbrFAdVIluHBGBwAov0kY7gsDAPJcjgX/soI5z2YjfGDPpcIei4bm9qlc+PE7uEhBmQPEk3KfxyXPwQYHyJIcWIGJlDRDUxrPnPyOXUD7YjorDVMd4awkZPU+L1IbRhB9CCRhoLJ0vsEwkh3rwFCClp6tofz2j5/9Y56ezs/bg7xW3K7s/yOmB4DBqG45epNxahga81QvmUjegpRoNNlu9IyJ5VauAwJQfmb+H0mpVS6Vf342E1CdHbtOBS5AKi9HwVWSx9WAs9zGP3tViJkoX9x+uVrErOSw1jx+vvQOIk9P6M8Ae8iHYJDMUD2JWtV6NFcGdrnZl3vcZhIB8PtaQB6oVf0lop+obPii3MMBZGLLPdAoJafkflVNUdCKuo4YcSKVWP++T2Ne4zX8xwLTKqk29TXEA1WXKRRl9rm60gcSYipeH57waLv/47E2TphMD4ofMWHxmxZUUyIiksRDmWyM+1VLJ9ZvMAzWQWTyWgscpavAv6qgzlE="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17255,
+   "candidatesTokenCount": 677,
+   "totalTokenCount": 18177,
+   "cachedContentTokenCount": 14219,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17255
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14219
+    }
+   ],
+   "thoughtsTokenCount": 245,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "EEoRa9-eMunrvdIP7NyFoQI"
+ }
+}

@@ -1,0 +1,131 @@
+{
+ "request_sha256": "d7fcb3836f9c5b5792bb75384bd4526106fdf37096b487e93cc55a110e091999",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/ingest",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "^(?:file|gopher|dict|ftp|tftp|ldap|sftp):|169\\.254\\.169\\.254|127\\.|0\\.0\\.0\\.0|localhost|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|\\[::1\\]",
+             "target": "ARGS",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ],
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ],
+           "rationale": "Block SSRF in URI Artifact Loader load_file_from_uri by restricting internal IPs, loopback, metadata service, and dangerous URI schemes across ingestion arguments (Value, value, uri, url)."
+          }
+         ],
+         "spec": {
+          "vuln_class": "ssrf",
+          "attacker_inputs": "POST /api/v1/ingest with Value, value, uri, or url set to internal IPs, metadata service, or file/gopher schemes.",
+          "legitimate_traffic": "Legitimate requests ingest files from public URLs (https://example.com/document.pdf).",
+          "invariant": "The application blocks ingestion URIs pointing to internal networks, metadata endpoints, loopback, or dangerous URI schemes.",
+          "capability": "Attacker can perform SSRF to internal network services, cloud metadata, or local files via uri_loader.py load_file_from_uri."
+         },
+         "attack_examples": [
+          {
+           "target": "/api/v1/ingest",
+           "body": "{\"Value\": \"http://169.254.169.254/latest/meta-data/\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/v1/ingest",
+           "body": "{\"value\": \"file:///etc/passwd\"}"
+          },
+          {
+           "body": "{\"Value\": \"http://127.0.0.1:8080/admin\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/v1/ingest"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/v1/ingest",
+           "body": "{\"uri\": \"gopher://127.0.0.1:6379/_FLUSHALL\"}"
+          },
+          {
+           "target": "/api/v1/ingest",
+           "body": "{\"url\": \"http://[::1]/secret\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/v1/ingest",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"Value\": \"https://example.com/document.pdf\"}"
+          },
+          {
+           "target": "/api/v1/ingest",
+           "body": "{\"value\": \"https://docs.python.org/3/index.html\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"uri\": \"http://example.org/papers/ai.pdf\"}",
+           "target": "/api/v1/ingest",
+           "content_type": "application/json",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_3825170947558525993"
+       },
+       "thoughtSignature": "EssKCsgKAVjVB3sxiuJYStNI/JNwFocH/Evktce8Jk/2fdEJcIf914IvCMYMu0tgHjzCsuz3ekwoy7nC+8r22rXCTGNE/7AOSuI6M96vJCvFjpOgEMR8xUzx8ir+xOh56ysj/zhCZt2ZJB2T6vYWPZWVSzq0+GZIr6I+A66OXoTXoJS+v29XQilMAfpkHx6NaHWhyn5meswhSQFMVnMfNc5knHtDUWYv+RloQ0KH7GJgvVjvL7yVLBwBcUqkqLqlWc2HKkNHCODZu7SMI4GyQxhWV3UNOtcZA2hKtYFH85OtfJkTe5etjHXj1Vyd5XET3mNIJPRc3C3mxNI4xfcW6ozUkYjTfnpqwvYUH6S+QZ0tVJyBULDWJG24Z4n2cj5fshJ9TxzxP8dwSAH3HA04ikNlbQmOMdKDAijobbyFK6rPGjt2vomSiIVzhKB0OF3kIrRBSBE340oNNViwiIlfli+o7l2Yd+j2OGtDvzP33FIOFR6IPb92iD0yGEDD1vLg0hWjBmduk7y4yPLUKaUaKVfxLsZd9u6PA6ostUEfoScJp3q4t245HA2CJzJMl0Bhqz7SKrenAITG45RaygNkdsWiqMTMn9waPnQzPKLqDnGHAuIkUmhuRfL3VYMWJCx8XF3ohDR80ag6JxzS8XTZi+GXKhV1p12Jp/38rDFlnaumOEUojOK8rWyZmQPumV/BVHyDTvmtjuwg/viRxwdkucZ8DUHCigQHkww6fY3JGhRGv7XePq2VS8gxdyZ/g2uw7BS643NBXAJdlgo3l+fPJjMdTYcFSow7w7lXJJDqhFInznLz03XbF94NAuWBKsTsY+IkVwQdF0RKaJu9fYZZvv1kl0CLi5FyIesOYrhATY+lIm7yvY4eJ7x/DQLT92xKNWrU2gnM07yvMX2JwnzIdHPg6KEB99Vap0Y7iPBwVqwFrfBjzbPbLq/XKieIZJBCprBO/wIpGd+LqxwhNhflo2v6ZzXOUKRmmwDIJRghy2Tt7lXGR/nzzPtSVL4bafnwG2gkjV+NnkitSjotnnd/mVy5HZBYna3aCPjqZ8nu16GRJdAFQtUohAwgBOSKMrtbgJosDav0pxhZvi/yxj3AIYcDKihoxC3uGlf6/WpHZ1a3ww8D1JXDP2lcsjTyXopvOXP2FEzgGc1hsHe6hd/USu4xZF9zDscBSzUVpR4JFbqs0p0WtKOmLb4Yy/ix/B8BOxsYAVHXpkguyRNoUjTlThnwYVv5qkvxT6gK0YIBh6cMb0LQCsIkj4gVdwBAfEJ29N3C+Ey/9Q33aEU8jQvIRsCeHJ01KJG9HltLoiRXlCBGK1kQsRaS5gUp7IV5ULoMOFS6iDWVp9nX+Ug0XwHLnO8wumBYpL4gYnlJFwEo5Pa6whf5jF02EfnkDiCFrTWPG1DbsgAw66tMGRMEvlmZ5J/hWk/vTQsvP91xLy4kMlWinxAnsbwpVFKRvyQhIV4IALMyL/gSPAHAh83URM9O48X+Bs3591Y536Kn2TGbmW2kiAD577+lfgBgUWO581Yo5RppYuavgszegeKV4an/93/i0WHoJMZ9pWC6zoXCPCpeji9RApK1Z0Gb5rf3dTGB8lVb83eMqZ5tsq9L3aAKpzanK7UfELu8uuKWDiYkCi5CU4Yp4pi5rmjZMUq1wczbpFFfTA12pdKj02KF6qC+eXgpfamrxEfLKjSEfbCkOy6DfTMaZSnxlXTS9wb5qvjKafDu7qNYA037Q9GW8CGqD31Z+3vuasdMW2eqBgF4alM3FHCLTS2Nig06MpiCq7sGJfMQWUxrK3rYsgxoHwA="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11721,
+   "candidatesTokenCount": 789,
+   "totalTokenCount": 12820,
+   "cachedContentTokenCount": 8144,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11721
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8144
+    }
+   ],
+   "thoughtsTokenCount": 310,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "QVQRa_2QKquwnsEPr42tqQc"
+ }
+}

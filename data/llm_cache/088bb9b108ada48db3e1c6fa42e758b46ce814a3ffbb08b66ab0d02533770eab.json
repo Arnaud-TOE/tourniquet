@@ -1,0 +1,110 @@
+{
+ "request_sha256": "088bb9b108ada48db3e1c6fa42e758b46ce814a3ffbb08b66ab0d02533770eab",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "empty_null_or_default_credentials",
+          "attacker_inputs": "POST /api/soap/mantisconnect.php with SOAP request containing null, nil, zero, or empty password parameter.",
+          "capability": "Bypass authentication and login as any user via SOAP API without knowing their password on MySQL.",
+          "legitimate_traffic": "GET requests for WSDL (?wsdl) and POST requests to SOAP API with valid non-empty string passwords.",
+          "invariant": "The SOAP API login function must require a valid non-empty string password (or valid token) and reject null, nil, zero, or empty password parameters."
+         },
+         "benign_examples": [
+          {
+           "content_type": "text/xml",
+           "body": "",
+           "method": "GET",
+           "target": "/api/soap/mantisconnect.php?wsdl"
+          },
+          {
+           "content_type": "text/xml",
+           "body": "<?xml version=\"1.0\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><ns1:mc_login xmlns:ns1=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password>ActualSecurePassword123!</password></ns1:mc_login></soap:Body></soap:Envelope>",
+           "method": "POST",
+           "target": "/api/soap/mantisconnect.php"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/soap/mantisconnect.php",
+           "content_type": "text/xml",
+           "body": "<?xml version=\"1.0\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><ns1:mc_login xmlns:ns1=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password xsi:nil=\"true\"/></ns1:mc_login></soap:Body></soap:Envelope>"
+          },
+          {
+           "body": "<?xml version=\"1.0\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><ns1:mc_login xmlns:ns1=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password>0</password></ns1:mc_login></soap:Body></soap:Envelope>",
+           "content_type": "text/xml",
+           "method": "POST",
+           "target": "/api/soap/mantisconnect.php"
+          },
+          {
+           "content_type": "text/xml",
+           "method": "POST",
+           "target": "/api/soap/mantisconnect.php",
+           "body": "<?xml version=\"1.0\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><ns1:mc_login xmlns:ns1=\"http://futureware.biz/mantisconnect\"><username>administrator</username><password></password></ns1:mc_login></soap:Body></soap:Envelope>"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block SOAP authentication requests targeting mantisconnect.php that pass null, nil, zero, or empty password values (CVE-2026-30849).",
+           "path_match": "exact",
+           "methods": [
+            "POST"
+           ],
+           "conditions": [
+            {
+             "value": "(?i)<(?:\\w+:)?password\\b[^>]*(?:xsi:nil\\s*=\\s*['\"]true['\"]|\\/?>\\s*(?:0|null|\\s*)?\\s*<)",
+             "target": "REQUEST_BODY",
+             "transforms": [
+              "urlDecodeUni"
+             ],
+             "operator": "rx"
+            }
+           ],
+           "path": "/api/soap/mantisconnect.php"
+          }
+         ]
+        },
+        "id": "call_4586467998799598677"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15757,
+   "candidatesTokenCount": 828,
+   "totalTokenCount": 17028,
+   "cachedContentTokenCount": 10161,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 15757
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10161
+    }
+   ],
+   "thoughtsTokenCount": 443,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "zlIRa5uaCfXwnsEPu7OniAk"
+ }
+}
