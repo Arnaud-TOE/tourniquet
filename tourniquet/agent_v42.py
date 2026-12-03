@@ -77,6 +77,9 @@ _c["target"] = {**_c["target"], "description": (
     "ARGS:name (the field wherever the code reads it: query, form, name[] arrays, JSON at any depth), "
     "REQUEST_HEADERS:Name, REQUEST_COOKIES:name, ARGS_NAMES, REQUEST_HEADERS_NAMES, REQUEST_BODY (raw form or XML "
     "body), REQUEST_FILENAME (the path), QUERY_STRING, FILES_NAMES, REQUEST_BASENAME, CREDENTIALS (with 'absent').")}
+_SCOPES = ["one_route", "several_routes", "shared_prefix", "global_middleware"]
+_METHODS_V42 = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+_LOCATIONS = ["path", "query", "form_body", "json_body", "xml_body", "multipart", "header", "cookie", "none"]
 _SPEC = {
     "type": "OBJECT",
     "properties": {
@@ -87,8 +90,17 @@ _SPEC = {
                                                              "names and where the code reads them."},
         "legitimate_traffic": {"type": "STRING", "description": "What normal users send to this endpoint and must "
                                                                 "keep working (are they authenticated?)."},
+        # Request-surface coverage (v4.2): checked against the rules at test and submit time.
+        "surface_scope": {"type": "STRING", "enum": _SCOPES, "description": (
+            "Where the vulnerable check lives: one handler, several handlers, every route under a shared prefix, or "
+            "middleware / request parsing that runs for every request.")},
+        "methods": {"type": "ARRAY", "items": {"type": "STRING", "enum": _METHODS_V42}, "description": (
+            "Every HTTP method that reaches the vulnerable code (read the route registration; reads count).")},
+        "input_locations": {"type": "ARRAY", "items": {"type": "STRING", "enum": _LOCATIONS}, "description": (
+            "Where the attacker-controlled input travels.")},
     },
-    "required": ["vuln_class", "capability", "invariant", "attacker_inputs", "legitimate_traffic"],
+    "required": ["vuln_class", "capability", "invariant", "attacker_inputs", "legitimate_traffic", "surface_scope",
+                 "methods", "input_locations"],
 }
 _PATCH = {"type": "ARRAY", "items": _RULE_V4, "description": f"1-{MAX_RULES} independent rules; a request is blocked "
           "if ANY rule matches (use several rules for several routes, headers or attack families)."}
@@ -326,6 +338,11 @@ def _class_warnings(args: dict[str, Any], ir: RuleIR) -> list[str]:
     if single and vclass == "missing_authentication" and not any(c.target == "CREDENTIALS" for c in ir.conditions):
         out.append(f"'absent' on {', '.join(single)} blocks legitimate users who authenticate with another credential "
                    f"(session cookie, bearer token, API key); use {{target: CREDENTIALS, operator: absent}} instead")
+    spec = args.get("spec") or {}
+    want = {str(m).upper() for m in (spec.get("methods") or [])} - {"HEAD", "OPTIONS"}
+    if want - methods and (ir.conditions or vclass == "missing_authentication"):
+        out.append(f"your spec says {sorted(want)} reach the vulnerable code but this rule only covers "
+                   f"{sorted(methods)}; add {sorted(want - methods)}")
     origin = [c for c in ir.conditions if c.target.lower() == "request_headers:origin"]
     if origin and "OPTIONS" not in methods:
         out.append("this Origin rule does not cover OPTIONS: cross-origin preflight requests pass; add OPTIONS")
@@ -472,6 +489,16 @@ def self_check(irs: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benig
         probs.append(f"generic benign traffic is blocked: {generic}")
     args = {"spec": spec or {}}
     vclass = str((spec or {}).get("vuln_class") or "")
+    scope = str((spec or {}).get("surface_scope") or "")
+    if scope == "global_middleware" and not any(ir.scope is not None and ir.scope.path.match in ("any", "prefix")
+                                                 for ir in irs):
+        probs.append("your spec says the flaw is in global middleware (every request), but every rule is scoped to "
+                     "specific routes; use path_match='any' (or the shared prefix) with a condition legitimate "
+                     "requests never match")
+    if "xml_body" in [str(x) for x in ((spec or {}).get("input_locations") or [])] and not any(
+            c.target == "REQUEST_BODY" for ir in irs for c in ir.conditions):
+        probs.append("your spec says the input travels in an XML body: XML is not parsed into ARGS, so match "
+                     "REQUEST_BODY (the raw XML) instead")
     if vclass in ("ssrf", "open_redirect") and not any(_matches_url(c) for ir in irs for c in ir.conditions):
         probs.append(f"spec says {vclass}: no rule fires on an absolute URL to an arbitrary external host (e.g. "
                      f"http://attacker.example/x); deny any absolute URL in the input, not only internal addresses")

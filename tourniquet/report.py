@@ -207,7 +207,8 @@ def render() -> str:
            *condition_table(KILL, ["E1", "E3"]), "",
            "The kill test failed (0 surgical). Pools A and B were then analysed and used to develop agent v3; v3 runs",
            "on them are development data and are not reported here.", "",
-           "## Every protecting patch", "", *surgical_rules(KILL + HELD + ["pool-d", "pool-e"], ["E3", "E5", "E6", "E7"]), "",
+           "## Every protecting patch", "",
+           *surgical_rules(KILL + HELD + ["pool-d", "pool-e"], ["E3", "E5", "E6", "E7"]), "",
            "## Controls", "", *controls(HELD + ["pool-d", "pool-e"], ["E3", "E5", "E6", "E7"]), ""]
     return "\n".join(out)
 

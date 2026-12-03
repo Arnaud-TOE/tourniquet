@@ -16,7 +16,7 @@ pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on 
 
 | Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| E1 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |
+| E1 | 18 | **0** | **0** | 0–18% | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 0 |
 | E3 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | E6 | 3 | **0** | **0** | 0–56% | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 |
 

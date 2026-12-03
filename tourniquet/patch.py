@@ -2,7 +2,7 @@
 
 1. Fetch the public advisory (GitHub Security Advisories + NVD) and the vendor fix diff; snapshot the vendor
    repository at the fix commit (read-only, scrubbed).
-2. Run the frozen agent (v4.1, the configuration measured on held-out CVEs) to write a virtual patch.
+2. Run the frozen agent (v4.2, the configuration measured on held-out CVEs) to write a virtual patch.
 3. Verify the final patch in Coraza without any exploit: the agent's own attacks and their 8 mutations must be
    blocked; its legitimate examples, tricky-but-legitimate values and generic anonymous traffic must pass.
 4. Write a deployable patch for the `gate` proxy (or any Coraza / ModSecurity v3 deployment):
@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import agent_v4
+from . import agent_v42 as agent_v4  # the current frozen agent
 from .agent import DATA
 from .judge_client import Judge, Profile
 from .llm import Gemini
@@ -88,7 +88,7 @@ def _specs(transcript: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def verify(rules: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benign: list[dict[str, Any]],
            judge: Judge) -> dict[str, Any]:
     """Exploit-free verification of the final patch in Coraza (rule only, no CRS)."""
-    prof = Profile(crs=False, rules=compile_patch(rules, cve))
+    prof = Profile(crs=False, rules=compile_patch(rules, cve, robust=True))
     a_reqs = [agent_v4._example(e, i, "attack") for i, e in enumerate(attacks)]
     b_reqs = [agent_v4._example(e, i, "benign") for i, e in enumerate(benign)]
     out: dict[str, Any] = {"attacks": len(a_reqs), "attacks_blocked": 0, "mutations": 0, "mutations_blocked": 0,
@@ -130,13 +130,13 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
     client = Gemini(model or agent_v4.DEFAULT_MODEL, cache_dir=DATA / "llm_cache")
     try:
         with Judge() as judge:
-            print("[2/4] agent v4.1 is writing the patch (advisory + fix diff + vendor code)", file=sys.stderr,
+            print("[2/4] agent v4.2 is writing the patch (advisory + fix diff + vendor code)", file=sys.stderr,
                   flush=True)
             p = agent_v4.propose(cve, client, judge)
             cfg = agent_v4.config_sha256(client.model, client.thinking_level)
             report: dict[str, Any] = {
                 "cve": cve, "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "inputs": inputs,
-                "agent": {"version": "v4.1", "config_sha256": cfg, "model": p.model, "served_models": p.served_models,
+                "agent": {"version": "v4.2", "config_sha256": cfg, "model": p.model, "served_models": p.served_models,
                           "turns": p.turns, "tests_used": p.tests_used, "tokens": p.tokens},
                 "decision": p.decision, "abstain_reason": p.abstain_reason, "explanation": p.explanation,
                 "spec": _specs(p.transcript)}
@@ -155,7 +155,7 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
     print("[4/4] writing the patch", file=sys.stderr, flush=True)
     if report["decision"] == "RULE":
         for mode in ("count", "block"):
-            text = compile_patch(rules, cve, mode)
+            text = compile_patch(rules, cve, mode, robust=True)
             (out_dir / f"{cve}.{mode}.conf").write_text(text, encoding="utf-8")
             report[f"{mode}_sha256"] = rule_sha256(text)
     else:
@@ -166,7 +166,7 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
 
 
 def summary(r: dict[str, Any], out_dir: Path) -> str:
-    lines = [f"{r['cve']} · agent v4.1 ({r['agent']['config_sha256'][:8]}) · {r['agent']['turns']} turns"]
+    lines = [f"{r['cve']} · agent v4.2 ({r['agent']['config_sha256'][:8]}) · {r['agent']['turns']} turns"]
     if r["decision"] != "RULE":
         lines.append(f"  NO PATCH ({r['abstain_reason']}): {r['explanation']}")
         v = r.get("verification")

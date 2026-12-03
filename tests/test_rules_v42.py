@@ -113,3 +113,14 @@ def test_self_check_really_replays_the_final_patch():
                                      [{"method": "GET", "target": "/api/image?format=png"}], j, tested=True,
                                      spec={"vuln_class": "ssrf"})
     assert any("not blocked" in p for p in probs)
+
+
+def test_surface_spec_drives_method_scope_and_body_checks():
+    spec = {"vuln_class": "missing_authentication", "surface_scope": "global_middleware", "methods": ["GET", "POST"],
+            "input_locations": ["xml_body"]}
+    gate = rule(["POST"], "route", "/api/config", [{"target": "CREDENTIALS", "operator": "absent"}])
+    assert any("only covers" in w for w in agent_v42._class_warnings({"spec": spec}, gate))
+    with Judge() as j:
+        probs = agent_v42.self_check([gate], "CVE-2099-0402", [{"method": "POST", "target": "/api/config"}],
+                                     [], j, tested=True, spec=spec)
+    assert any("global middleware" in p for p in probs) and any("XML" in p for p in probs)
