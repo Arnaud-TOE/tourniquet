@@ -262,3 +262,10 @@ pools.
   development row (pool C CVE-2026-35672) as a crash check, then **E6 on pool D and live**, then E3 (agent v2) on
   pool D as the same-rows baseline; the chain stops at the first error.
 
+- 2026-12-03 10:12–10:40 UTC — v4.1 run on pool D under way (first rows: no protection). As a safeguard, before any
+  pool-D failure analysis and before any further agent code, **pool E frozen** (templates first added
+  2026-07-01 → 2026-09-01; 57 CVEs, eligible 57, disjoint from every other pool and from the 90 design CVEs;
+  manifest sha256 `1818c20e31f160999e08ceac7eab8109811ba0f3221184e7bf6b2490b1e964a9`) and prepared by code only
+  (CRS baseline PL1 27/57, inputs, twins v2 + v3, leak log; 17 E6 rows of which 2 leak-flagged). Nobody has
+  looked at its probes, twins or inputs. Rule: if pool D is used to develop a later agent, that agent is
+  evaluated on pool E (and live), never on pool D; the v4.1 result on pool D is reported as is.
