@@ -196,6 +196,13 @@ def cmd_run(a: argparse.Namespace) -> None:
     run(a.pool, a.condition, a.model, cves=a.cve or None, limit=a.limit, force=a.force)
 
 
+def cmd_patch(a: argparse.Namespace) -> None:
+    from .patch import patch, summary  # imported lazily: only this command needs the model client
+
+    out = Path(a.out) if a.out else ROOT / "patches"
+    print(summary(patch(a.cve, a.ghsa, a.fix, a.model, out), out))
+
+
 def cmd_agent_hash(a: argparse.Namespace) -> None:
     from . import agent, agent_v3
 
@@ -270,6 +277,14 @@ def main(argv: list[str] | None = None) -> None:
     rn.add_argument("--limit", type=int)
     rn.add_argument("--force", action="store_true", help="re-run rows that already have a candidate")
     rn.set_defaults(func=cmd_run)
+
+    pa = sub.add_parser("patch", help="write and verify a virtual patch for any CVE (no exploit needed)")
+    pa.add_argument("cve")
+    pa.add_argument("--ghsa", action="append", help="GitHub advisory id (default: looked up from the CVE)")
+    pa.add_argument("--fix", action="append", help="fix commit or pull request URL (default: from the advisory)")
+    pa.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite")
+    pa.add_argument("--out", default=None, help="output directory (default: patches/)")
+    pa.set_defaults(func=cmd_patch)
 
     ah = sub.add_parser("agent-hash", help="print the SHA-256 of the frozen agent configuration")
     ah.add_argument("--version", default="v2", choices=["v2", "v3"])
