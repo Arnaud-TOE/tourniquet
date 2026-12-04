@@ -328,3 +328,12 @@ pools.
   live. Scheduled for 2026-12-05 after the quota reset (08:10 UTC), in this order: `refresh-live`, E7 on the live
   rows, **E6 (v4.1) on pool E** for the paired comparison, E7 on CVE-2026-32255, then the E3 baselines on pool E and
   pool D.
+- 2026-12-04 ~13:55 UTC — **pool F frozen** as the held-out test of the next agent, **before any analysis of the
+  pool-E failures**: nuclei templates first added 2026-03-01 → 2026-07-01 (78 CVEs, eligible 78; manifest sha256
+  `da59f307ce08351f8ebd85efc037f28b6d439fe018d51e66e38f59391284b77f`, nuclei-templates @ `0790c92`), disjoint
+  from every other pool and from the 90 design CVEs. A first freeze over 2026-05-01 → 2026-07-01 gave 42 CVEs
+  (about 11 runnable rows); the window was widened before anything was prepared or looked at. Older templates
+  raise the memorization risk; the memorization control is reported per row. From now on **pool E is development
+  data** for agent v4.3; the v4.2 result on pool E stands as recorded. The 2026-12-05 schedule above is cancelled
+  (quota goes to v4.3 development and to pool F); E6 on pool E and the E3 baselines are dropped unless quota is
+  left.
