@@ -304,7 +304,7 @@ pools.
   `PROTECTED_AUTH_GATE`); (3) a class warning for path-only rules under `missing_authentication`. Online retest
   (11:09–11:11 UTC): 116000 `PROTECTED_SURGICAL`, 116485 `PROTECTED_AUTH_GATE`. Pool D CVE-2026-114509 (type
   confusion) was not retested. Evaluator, twins and gates unchanged.
-- 2026-12-04 11:20 UTC — **agent v4.2 frozen**: `agent_v42.config_sha256` =
+- 2026-12-04 11:12 UTC — **agent v4.2 frozen** (commit 11:12:00, pool-E run started 11:12:08): `agent_v42.config_sha256` =
   `f9a863d3d8947cb0e490c7c45c5ebc20b67c8d9a8e8fab3b91fd4a8156adcf76` (`python -m tourniquet.cli agent-hash
   --version v4.2`), code at commit `6c0f3fc` (compiler robust mode, lint, self-checks, merge and evaluator
   included), model `gemini-3.5-flash-lite`, thinking `high`, twins v4. Held-out test, in this order: **E7 on pool E**
@@ -322,13 +322,13 @@ pools.
   by PID). **HTTP 503 answers count against the free-tier quota**: it ran out at 13:01 UTC after ~294 successful
   requests and ~165 503s. Live was refreshed at 12:54 UTC (4 E7 rows): 100885 probe not blocked; 41473, 61500 and
   31882 are pending.
-- 2026-12-04 ~13:30 UTC — deployment demos (`gate` proxy, count then block mode) for the five pool-E patches behave
+- 2026-12-04 ~13:10 UTC — deployment demos (`gate` proxy, count then block mode) for the five pool-E patches behave
   as the evaluator predicted (`data/demo/*.E7.json`). Report: the stock-CRS baseline now counts every evaluation
   pool (255 probes, templates first added 2026-07-13 → 2026-12-04; CRS PL1 blocks 104), not only pools A, B, C and
   live. Scheduled for 2026-12-05 after the quota reset (08:10 UTC), in this order: `refresh-live`, E7 on the live
   rows, **E6 (v4.1) on pool E** for the paired comparison, E7 on CVE-2026-32255, then the E3 baselines on pool E and
   pool D.
-- 2026-12-04 ~13:55 UTC — **pool F frozen** as the held-out test of the next agent, **before any analysis of the
+- 2026-12-04 13:25 UTC — **pool F frozen** as the held-out test of the next agent, **before any analysis of the
   pool-E failures**: nuclei templates first added 2026-03-01 → 2026-07-01 (78 CVEs, eligible 78; manifest sha256
   `da59f307ce08351f8ebd85efc037f28b6d439fe018d51e66e38f59391284b77f`, nuclei-templates @ `0790c92`), disjoint
   from every other pool and from the 90 design CVEs. A first freeze over 2026-05-01 → 2026-07-01 gave 42 CVEs
