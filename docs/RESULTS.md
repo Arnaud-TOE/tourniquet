@@ -6,8 +6,8 @@ mutations in Coraza, and blocks none of the frozen benign twins of the same endp
 
 ## Stock WAF baseline
 
-- 120 frozen CVE probes (nuclei templates first added 2026-11-01 → 2026-12-02); stock OWASP CRS v4 blocks **46** at PL1 (30–47%) and **61** at PL2.
-- 39 carry attacker input, are replayable and are missed by CRS PL1: they reach the agent.
+- 255 frozen CVE probes in the evaluation pools (nuclei templates first added 2026-07-13 → 2026-12-04; the 90 design CVEs excluded); stock OWASP CRS v4 blocks **104** at PL1 (35–47%) and **140** at PL2.
+- 70 carry attacker input, are replayable and are missed by CRS PL1: they reach the agent.
 
 ## Agent v4.2 — held-out pool E + live (headline)
 
@@ -19,13 +19,15 @@ pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on 
 | E1 | 18 | **0** | **0** | 0–18% | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 0 |
 | E3 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | E6 | 3 | **0** | **0** | 0–56% | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 |
+| E7 | 15 | **4** | **1** | 15–58% | 9 | 0 | 3 | 1 | 0 | 1 | 0 | 5 |
 
-Paired on the same 0 rows: E7 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 0. Exact sign test on discordant pairs: p = 1.00.
+Paired on the same 1 rows: E7 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 1. Exact sign test on discordant pairs: p = 1.00.
 
-Paired on the same 0 rows: E7 protects where E6 does not: **0** (—); the reverse: **0** (—); unchanged: 0. Exact sign test on discordant pairs: p = 1.00.
+Paired on the same 1 rows: E7 protects where E6 does not: **0** (—); the reverse: **0** (—); unchanged: 1. Exact sign test on discordant pairs: p = 1.00.
 
+Auth gates and forged credentials: 0 of 1 gates still block the probe when a fake session cookie and bearer token are added. A WAF cannot validate credentials: auth gates stop unauthenticated mass exploitation, not a targeted attacker who forges a cookie.
 
-Development (not a result): 6 development rows of pool D re-run with E7 after the post-mortem: protected auth gate 2, protected surgical 2, protected lockdown 1, probe not blocked 1. These rows were analysed to write the agent, so they show that the fixes work as intended, not how well the agent generalises.
+Development (not a result): 11 development rows of pool D re-run with E7 after the post-mortem: protected surgical 6, protected auth gate 4, protected lockdown 1. These rows were analysed to write the agent, so they show that the fixes work as intended, not how well the agent generalises.
 
 ## Agent v4.1 — held-out pool D + live
 
@@ -83,8 +85,13 @@ on them are development data and are not reported here.
 | D | CVE-2026-56681 | E6 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/v1` when header `X-9r-Real-Ip` is present OR Blocks GET/POST/PUT/PATCH/DELETE/OPTIONS/HEAD requests to any path when header `X-9r-Real-Ip` is present. | 4/4 | 1/1 | 19.6 / 20.5 |
 | D | CVE-2026-86242 | E6 | Blocks POST/PUT/PATCH requests to paths containing the route `/api/plugins` when parameter `json.path` matches the pattern `^https?://` OR Blocks POST/PUT/PATCH requests to paths containing the route `/api/plugins` when parameter `json.path` matches the pattern `(?i)^https?://`. | 16/16 | 1/1 | 81.8 / 154.4 |
 | D | CVE-2026-48048 | E6 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/LiveTableResults` when parameter `collist` matches the pattern `(^/,)\s*password\s*(,/$)` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/LiveTableResults` when parameter `json.collist` matches the pattern `(^/,)\s*password\s*(,/$)` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/LiveTableResults` or `/UserDirectoryLivetableResults` or `/AppsLiveTableResults` or `/WikisLiveTableResults` when parameter `collist` matches the pattern `(password/hash/salt/secret)`. | 32/32 | 7/7 | 66.5 / 93.3 |
+| E | CVE-2026-42796 | E7 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/rest/` when parameter `plugins` matches the pattern `(?i)(?:^/\/)\s*[\+\-\~]?\s*[a-zA-Z][a-zA-Z0-9+\-.]*://` OR Blocks GET/POST requests to paths containing the route `/rest/configure` or `/rest/xbrl` when parameter `plugins` matches the pattern `(?i)(?:^/\/)\s*[+\-~]*[a-z][a-z0-9+\-.]*://`. | 16/16 | 6/6 | 50.1 / 87.8 |
+| E | CVE-2026-26217 | E7 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/execute_js` or `/screenshot` or `/pdf` or `/html` when any parameter matches the pattern `\bfile://` OR Blocks POST/GET/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/execute_js` or `/screenshot` or `/pdf` or `/html` when the body (raw, or any parsed field or field name) matches the pattern `file://` OR Blocks POST/GET/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/execute_js` or `/screenshot` or `/pdf` or `/html` when the query string matches the pattern `file://`. | 32/32 | 1/1 | 97.7 / 139.2 |
+| E | CVE-2026-71209 | E7 | Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/api` when any parameter matches the pattern `/api/(?:items/[^/]+/cover/authors/[^/]+/image)` OR Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/api` when any parameter matches the pattern `api\/items\/[^/]+\/cover/api\/authors\/[^/]+\/image`. | 19/19 | 6/6 | 44.8 / 59.4 |
+| E | CVE-2026-61808 | E7 **(auth gate)** | Blocks GET/POST/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/documents` or `/query` or `/graph` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/POST/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/api/chat` or `/api/generate` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 6/6 | 1/1 | 34.7 / 55.7 |
+| E | CVE-2026-42878 | E7 | Blocks GET/POST/HEAD/PUT/PATCH/DELETE/OPTIONS requests to any path when parameter `phpinfo` matches the pattern `(?i)^TRUE$` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when parameter `phpinfo` matches the pattern `^true$`. | 16/16 | 3/3 | 47.0 / 64.4 |
 
 ## Controls
 
-- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 60 condition-rows.
-- Rows not counted as probe-withheld (advisory/diff/transcript leak): **5** of 60.
+- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 80 condition-rows.
+- Rows not counted as probe-withheld (advisory/diff/transcript leak): **5** of 80.

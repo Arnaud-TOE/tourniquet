@@ -310,3 +310,21 @@ pools.
   included), model `gemini-3.5-flash-lite`, thinking `high`, twins v4. Held-out test, in this order: **E7 on pool E**
   (untouched since its freeze on 2026-12-03), then `refresh-live` and E7 on the live rows. 2026-12-05: E6 (v4.1,
   frozen 526f6700) on pool E for the paired comparison on the same rows, then the E3 baselines.
+- 2026-12-04 11:12–13:01 UTC — **v4.2 held-out run, pool E** (14 of 15 E7 rows; frozen agent, nothing changed
+  during the run): **4 `PROTECTED_SURGICAL`** (42796, 26217, 71209, 42878) **+ 1 `PROTECTED_AUTH_GATE`** (61808),
+  1 lockdown (53976, count mode only, not a success), 3 benign hits (46339; 8237 and 56270 are auth gates on CVEs
+  whose template metadata does not class them as missing authentication, so anonymous twins must pass), 4 probes not
+  blocked, 1 `NOT_WAF_PATCHABLE`. No leak, no memorization flag. CVE-2026-32255 is unfinished: one long request of
+  its repository member got HTTP 503 seven times in a row on four attempts; it is retried later from the response
+  cache (earlier turns replay identically, so a retry cannot change what was already decided). Infrastructure
+  events, none of which touched the agent or a result: a network outage (~11:45), a driver script that kept running
+  after it was stopped and a second one that passed CVE ids with a trailing `\r` (both runs did nothing; stopped
+  by PID). **HTTP 503 answers count against the free-tier quota**: it ran out at 13:01 UTC after ~294 successful
+  requests and ~165 503s. Live was refreshed at 12:54 UTC (4 E7 rows): 100885 probe not blocked; 41473, 61500 and
+  31882 are pending.
+- 2026-12-04 ~13:30 UTC — deployment demos (`gate` proxy, count then block mode) for the five pool-E patches behave
+  as the evaluator predicted (`data/demo/*.E7.json`). Report: the stock-CRS baseline now counts every evaluation
+  pool (255 probes, templates first added 2026-07-13 → 2026-12-04; CRS PL1 blocks 104), not only pools A, B, C and
+  live. Scheduled for 2026-12-05 after the quota reset (08:10 UTC), in this order: `refresh-live`, E7 on the live
+  rows, **E6 (v4.1) on pool E** for the paired comparison, E7 on CVE-2026-32255, then the E3 baselines on pool E and
+  pool D.
