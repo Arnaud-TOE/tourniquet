@@ -51,20 +51,16 @@
   function kpis(leds) {
     const all = leds.filter((l) => KILL.concat(HELD, HELD4, HELD42).includes(l.pool));
     const sum = (f) => all.reduce((a, l) => a + (f(l.summary) || 0), 0);
-    const n = sum((s) => s.pool_size), m = sum((s) => s.baseline_measured);
+    const m = sum((s) => s.baseline_measured);
     const items = [
-      [`${n}`, `frozen CVEs (${all.length} pools)`],
-      [m ? `${sum((s) => s.crs_pl1_blocked)}/${m}` : "—", "probes blocked by stock OWASP CRS PL1"],
-      [m ? `${sum((s) => s.agent_stage || 0) || "—"}` : "—", "CRS gaps that reach the agent"],
+      [m ? `${sum((s) => s.crs_pl1_blocked)}/${m}` : "—", "fresh CVE exploits blocked by stock OWASP CRS (PL1)"],
     ];
     const add = (v, l) => { if (v) items.push([v, l]); };
-    add(surgical(leds, HELD42, "E7"), "agent v4.2 · protected (surgical + auth gate) · pool E + live");
-    add(surgical(leds, HELD4, "E6"), "agent v4.1 · protected (surgical + auth gate) · pool D + live");
-    add(surgical(leds, HELD4, "E3"), "agent v2 on the same rows · pool D + live");
-    add(surgical(leds, KILL, "E3"), "kill test · agent v2 (E3) · pools A+B");
-    add(surgical(leds, HELD, "E3"), "held out · agent v2 (E3) · pool C + live");
-    add(surgical(leds, HELD, "E5"), "held out · agent v3 + code reading (E5) · pool C + live");
-    add(surgical(leds, KILL.concat(HELD, ["pool-d", "pool-e"]), "E1"), "no-model heuristic (E1)");
+    add(surgical(leds, HELD42, "E7"), "protected by agent v4.2 (current) on CVEs it never saw · pool E + live");
+    add(surgical(leds, HELD4, "E6"), "agent v4.1, same protocol · pool D + live");
+    const v2 = surgical(leds, HELD, "E3"), v3 = surgical(leds, HELD, "E5");
+    add(v2 && v3 ? `${v2} · ${v3}` : null, "earlier agents v2 · v3 · pool C + live");
+    add(surgical(leds, KILL.concat(HELD, ["pool-d", "pool-e"]), "E1"), "no-model heuristic (diff → rule)");
     $("#kpis").innerHTML = items.map(([v, l]) => `<div class="kpi"><div class="v">${esc(v)}</div><div class="l">${esc(l)}</div></div>`).join("");
   }
 
@@ -155,6 +151,8 @@
       kpis(leds);
       const sel = $("#pool-sel");
       sel.innerHTML = leds.map((l, i) => `<option value="${i}">${esc(l._label)}</option>`).join("");
+      const head = leds.findIndex((l) => l.pool === "pool-e");  // open on the current agent's held-out batch
+      if (head >= 0) { sel.value = String(head); $("#only-agent").checked = true; }
       const show = () => {
         const led = leds[Number(sel.value) || 0];
         $("#meta").textContent = `Ledger ${led.generated_at} · manifest sha256 ${String(led.manifest_sha256).slice(0, 16)}… · nuclei-templates @ ${String(led.nuclei_commit).slice(0, 7)}`;

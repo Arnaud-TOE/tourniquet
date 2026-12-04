@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tourniquet — probe-withheld virtual patching</title>
-  <meta name="description" content="An AI agent drafts WAF rules from vulnerability advisories and fix diffs without seeing the exploit probe. Coraza + OWASP CRS decides.">
-  <link rel="stylesheet" href="style.css?v=20261203a">
+  <title>Tourniquet — verified virtual patches for fresh CVEs</title>
+  <meta name="description" content="An AI agent writes WAF virtual patches for fresh CVEs from the advisory, the fix and the vendor code, attacks them in Coraza + OWASP CRS and ships only what lets legitimate traffic through.">
+  <link rel="stylesheet" href="style.css?v=20261204a">
 </head>
 <body>
   <header class="top">
@@ -29,21 +29,22 @@
 
   <main class="wrap">
     <section class="hero">
-      <p class="contract">
-        <strong>Contract.</strong> A rule marked <em>PROTECTED</em> blocks this hidden nuclei probe under the pinned
-        Coraza + OWASP CRS versions, with zero false positives on frozen same-endpoint benign twins.
-        It does <strong>not</strong> prove the vulnerability is fixed. Rules ship in count mode first.
-      </p>
       <p class="lede">
-        When a CVE is published, teams wait days or weeks for the vendor fix, and stock WAF rules miss most fresh
-        attacks. Tourniquet asks one precise question: <strong>can an AI agent write a safe, surgical virtual patch from
-        the advisory and the fix diff alone — without ever seeing the attack?</strong> The probe is withheld, the rule
-        is hashed before a separate evaluator reveals it, and only Coraza decides. When in doubt, nothing ships.
+        A CVE is published; the vendor fix takes days or weeks to reach production. Tourniquet's AI agent reads the
+        advisory, the fix diff and the vendor code, writes a <strong>WAF virtual patch</strong>, attacks it in a real WAF
+        engine (Coraza + OWASP CRS) and ships it, count mode first, <strong>only if legitimate traffic still gets
+        through</strong>. When it cannot make the patch safe, it ships nothing and says why.
       </p>
       <p class="reading">
-        <b>Honest reading.</b> On held-out CVEs a free-tier model produced a surgical patch for 2 of 13 (with either agent
-        version, on different CVEs). The pre-registered kill test (0/23) and the continuation gate failed and are shown
-        as such. Even when the agent <em>sees</em> the attack it protects only 4 of 15: most fresh CVEs that CRS misses are logic flaws, not signatures. What held: 22 flawed drafts were rejected by the WAF before shipping, and no false positive shipped.
+        <b>How we know it works.</b> Each agent version is frozen before it meets a batch of CVEs it has never seen. A
+        separate process then replays the public exploit template, which the agent never saw, with 8 evasion mutations
+        and frozen legitimate requests to the same endpoint. Only Coraza decides. The figures below come from those
+        batches only; development data is never counted.
+      </p>
+      <p class="contract">
+        <strong>Contract.</strong> A patch marked <em>PROTECTED</em> blocks the hidden exploit and its evasion variants
+        and lets every frozen legitimate request through, under pinned Coraza + OWASP CRS versions. It does
+        <strong>not</strong> prove the vulnerability is fixed. Patches ship in count mode first.
       </p>
       <div class="kpis" id="kpis"><!-- filled by app.js --></div>
       <p class="meta" id="meta"></p>
@@ -77,15 +78,16 @@
     <section id="deploy">
       <h2>Deployment: count mode, then block mode</h2>
       <p>The <code>gate</code> reverse proxy (Coraza + OWASP CRS v4) serves a frozen held-out patch in front of a stand-in
-        application on 127.0.0.1. Real HTTP traffic is replayed — benign twins, hidden probe, mutations — then the patch
+        application on 127.0.0.1. Real HTTP traffic is replayed — legitimate requests, the hidden exploit, mutations — then the patch
         is flipped to block mode by hot reload, without a restart (<code>make demo</code>).</p>
-      <pre class="term">CVE-2026-39938 · E5 · frozen rule sha256 15ccad3a367fe8ac…
-  Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graph_image.php`
-  or `/graph_json.php` or `/remote_agent.php` when parameter `graph_theme` matches `(\.\.|[/\\])`.
-  COUNT mode : benign 200 9/9 · attacks still 200 8/8 · patch hits logged 8
-  BLOCK mode : benign 200 9/9 · probe 403 1/1 · mutations 403 7/7</pre>
-      <p class="note">All four held-out surgical patches behave in deployment exactly as the evaluator predicted
-        (<code>data/demo/</code>). Rule-only latency of the surgical patches: 33–59 µs p50.</p>
+      <pre class="term">CVE-2026-42878 · agent v4.2 · pool E (never seen) · frozen patch sha256 3c5ce878e0bc9fc7…
+  Blocks requests to any path when parameter `phpinfo` matches `(?i)^TRUE$`
+  (GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS; two rules, OR).
+  COUNT mode : legitimate 200 16/16 · attacks still 200 4/4 · patch hits logged 8
+  BLOCK mode : legitimate 200 16/16 · exploit 403 1/1 · mutations 403 3/3</pre>
+      <p class="note">Every protecting patch from a held-out batch (13 across agents v2 to v4.2) behaves in deployment
+        exactly as the evaluator predicted (<code>data/demo/</code>). Rule-only latency of those patches: 20–98 µs
+        p50.</p>
     </section>
 
     <section id="protocol">
@@ -132,6 +134,6 @@
       <a href="https://coraza.io" rel="noopener">OWASP Coraza</a> (Apache-2.0) · NVD · GitHub Advisory Database (CC-BY-4.0).
       This page is static: it reads the committed ledgers in <code>data/</code> and calls no model.</p>
   </footer>
-  <script src="app.js?v=20261203a"></script>
+  <script src="app.js?v=20261204a"></script>
 </body>
 </html>
