@@ -356,3 +356,14 @@ pools.
   agent that needs ~20 per CVE, so v4.3 keeps `gemini-3.5-flash-lite` like every earlier version (its gains come
   from the agent, not the model). Planned: E8 development check on five pool-E rows after the quota reset
   (2026-12-05 08:10 UTC), then the freeze, then **E8 on pool F** and on new live rows.
+- 2026-12-04 ~20:45–21:20 UTC — **second model provider**. With the owner's approval, agent v4.3 may use the free
+  NVIDIA NIM endpoint (OpenAI-compatible, `integrate.api.nvidia.com`, about 40 requests a minute, no daily token
+  cap announced; inputs are logged by NVIDIA, and only public advisories, fix diffs and open-source code are sent).
+  `tourniquet/llm.py` gained an adapter with the Gemini client's interface (`OpenAICompat`, `make_client`); frozen
+  agents v3–v4.2 still run on Gemini only. Why: on the pool-E development rows most remaining failures are the
+  model misreading the attack (wrong field, wrong request shape), and the free Gemini models stronger than
+  Flash-Lite allow about 20 requests a day. Tool calling probed on six NIM models (small and ~55k-token requests,
+  all answered): `moonshotai/kimi-k3.1-pro`, `mistralai/mistral-large-4-1t-a52b`, `nvidia/nemotron-3-ultra-550b-a55b`,
+  `z-ai/glm-5.3-flash`, `minimaxai/minimax-m3.1-flash`, `stepfun-ai/step-5-preview`. Model selection is done on
+  development data only: v4.3 with the three fastest (Kimi K3.1 Pro, Nemotron 3 Ultra, Step-5) on the 15 pool-E
+  rows, judged in-process with twins v4 (development, never a result). The chosen model is part of the v4.3 freeze.
