@@ -58,7 +58,7 @@ first.
 | v2 | advisory + fix diff → one rule | 0/23 (kill test), then 2/13 |
 | v3 | + reads the vendor code | 2/13 (different CVEs) |
 | v4.1 | spec-first playbook, header-aware self-tests, 2-member ensemble, auth-gate outcome | 4/22 |
-| v4.2 | any-credential auth gates, `crossOrigin` operator, global-middleware scope, fields matched at any JSON depth, raw XML/SOAP bodies, surface spec (methods, scope, input location), a self-check that really replays the final patch | pool E + live, Dec 4–5 |
+| v4.2 | any-credential auth gates, `crossOrigin` operator, global-middleware scope, fields matched at any JSON depth, raw XML/SOAP bodies, surface spec (methods, scope, input location), a self-check that really replays the final patch, route segments checked against what the agent read, no rule may lock logged-in users out of a gated route | pool E + live, Dec 4–5 |
 
 Each version was written from failures on development data only, then frozen before it met new CVEs. Every
 amendment to the protocol is dated in [`docs/EVALUATION.md`](docs/EVALUATION.md), including our own bugs. One

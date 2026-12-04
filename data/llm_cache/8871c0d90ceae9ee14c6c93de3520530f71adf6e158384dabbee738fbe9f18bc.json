@@ -1,0 +1,160 @@
+{
+ "request_sha256": "8871c0d90ceae9ee14c6c93de3520530f71adf6e158384dabbee738fbe9f18bc",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block malicious origins abusing startsWith prefix matching on 127.0.0.1 or localhost (e.g. http://127.0.0.1.evil.com).",
+           "path": "/",
+           "methods": [
+            "GET",
+            "POST",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "value": "(?i)^https?://(?:127\\.0\\.0\\.1|localhost)[^\\s:/]",
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:Origin"
+            }
+           ],
+           "path_match": "any"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Valid origins (http://127.0.0.1, http://127.0.0.1:3000, http://localhost, chrome-extension://...)",
+          "vuln_class": "cross_origin_or_csrf",
+          "surface_scope": "global_middleware",
+          "capability": "Bypass CORS restrictions via crafted Origin headers.",
+          "methods": [
+           "GET",
+           "POST",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "attacker_inputs": "REQUEST_HEADERS:Origin (malicious domains exploiting startsWith prefix matching)",
+          "input_locations": [
+           "header"
+          ],
+          "invariant": "Origin headers must not match allowed prefixes without proper boundary separation."
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/automation",
+           "headers": [
+            {
+             "value": "http://127.0.0.1",
+             "name": "Origin"
+            }
+           ]
+          },
+          {
+           "target": "/api/v1/automation",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1:3000"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://localhost"
+            }
+           ],
+           "target": "/api/v1/automation"
+          },
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "chrome-extension://abcdefghijklmnop"
+            }
+           ],
+           "target": "/api/v1/eval"
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "value": "http://127.0.0.1.evil.com",
+             "name": "Origin"
+            }
+           ],
+           "target": "/api/v1/automation",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v1/eval",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1-attacker.com"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "http://localhost.evil.com",
+             "name": "Origin"
+            }
+           ],
+           "target": "/api/v1/eval",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_5531365444220517543"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12896,
+   "candidatesTokenCount": 604,
+   "totalTokenCount": 14139,
+   "cachedContentTokenCount": 10177,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12896
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10177
+    }
+   ],
+   "thoughtsTokenCount": 639,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "UpoSa9_6NP_RvdIPpOyosQk"
+ }
+}

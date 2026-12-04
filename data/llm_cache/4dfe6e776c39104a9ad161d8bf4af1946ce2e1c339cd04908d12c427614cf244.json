@@ -1,0 +1,123 @@
+{
+ "request_sha256": "4dfe6e776c39104a9ad161d8bf4af1946ce2e1c339cd04908d12c427614cf244",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/ingest",
+           "content_type": "application/json",
+           "body": "{\"Value\": \"document.pdf\"}",
+           "method": "POST"
+          },
+          {
+           "body": "{\"Value\": \"folder/document.pdf\"}",
+           "method": "POST",
+           "target": "/api/ingest",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate users providing relative file paths or local document references.",
+          "vuln_class": "ssrf",
+          "capability": "Perform SSRF by supplying absolute URLs in the Value parameter.",
+          "surface_scope": "global_middleware",
+          "attacker_inputs": "POST request with JSON body containing Value set to an absolute URL.",
+          "input_locations": [
+           "json_body",
+           "query",
+           "form_body"
+          ],
+          "invariant": "The application must not accept absolute URLs in Value.",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD"
+          ]
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF via argument Value by denying absolute URLs.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:Value",
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//)",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ],
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "any",
+           "path": "/"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"Value\": \"http://169.254.169.254/latest/meta-data/\"}",
+           "target": "/ingest"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"Value\": \"https://evil.com/payload\"}",
+           "target": "/api/ingest"
+          }
+         ]
+        },
+        "id": "call_7601018320069254476"
+       },
+       "thoughtSignature": "Et8KCtwKAVjVB3sMTt8Penm+6rXBmHalSptd0zv71G1cNnIZ3iJ/Fg1VaxlzbrOToGvuKePDdXpBbZCtZL9ii+VpdKr1XRHBANURiD0aJh/9hETs1dpP0GEGna/VPWgkrrbVzk2R/MmwyeFiaBGQco5C71EMKDenlMBNPyC1/Mn2d80UIgg2Y69ko+DielCLPSyGy9P0TtpP6T80fYt+ijgQcC1IyK0EYOmL6sMAxU0Rx2ttx9ocPnibfnzYzHWcXBiC7FMHBKPsCyUoWMqRmxfaqZCp1ukwNpM8astllNXisEfW1BwkiEQmIavrzQqlRGWbOIsTAQSI+/oit8dhROhiecU9IBqUAOeY3YXNA9lUNR0OAZ5toRHOdRv2s+cRKDqDJ7NI3btCLc3VJBYU0r1K9DJ6vErUAtngeDE5wdbtZ7872MP6Gc9EWIHwL4s0B5ZxZFJ8RiB+9WrdswSFoemF8uB5PLB1RADnkeAYfbnvKUCOLt5CXBFm+wYma0JMed9UtPHXfpmbDYtThoywTYKenX/O7S8OAIsb16BBdO2z1wB4c3UDoOHEdw5beuoFyWDgXFfKtKUuU2vZXV/rwXwlDKrKrLA9e2E1+JQ35nmzrWNPZOPHUxwMxkeDLZiUsAsFhPOVzr9R8PZR6euo95DPkeyvDoNnZlo8N/g/srKZvBDZhYI3iUkyMYN82HNhYBC8UZBHIuutolswEaw3rFlurUtCUZ1ZBEP+QH0o/bo5Ffl/+XMW4Ku78pW3QSsgaAQzo0RHMf4FoqbsU3ZeIGCS6zFO4e1x6WL8B5SL4AlIjEWq/MgWZBGh1nVdPCaEkB/4Lfp3sMJ6j1bjUMtcYK/c7rSDzLZlg6F+Kf+lI+eji+nytifqfN1KjcGjtEfZHE0KCbbQzWlww/LdsXSmOuRYaozYmjL/gG22fK3gsP5z3yBsTzSgVEFwmK5bAkHyxQ5KIjGeDCPW82ny1hnYSQxSH2pxhGirETJfnm0ho2QGRnuBTNSG1lztP17Nc3ZtcscUwOtGeF4U18d8O89JLLJvYs/JBdYXuilJysP/5+H39BrY4GitbwtEAA5vJHMBqwFBHUvVIxrl//1PCVemyDNnRoClLC7hxDGzsmDhVGFaLmEz6IfstvjDsZ/S69JFMS/uFcyhvXp/It7vjk7fmzhjAhX0Cj572NsbgrSgnZpFQPhs8hccaQa4CFGbwBJymT7H+ID5pCkYpKThMGFsIDc2fdF/laLAhTREzKw35Qt1riAg537Jh216Pz8K83fbyA7Ah806/VLVKQFIdBjwUM1119geIoCHSAD8qYQEPlZJZpVCv3ZWKK/sfUYnfn/y634Nz8Sm2aRJvsq1gb+fx4GPAIUJ590NwFSE6vUVVcm00OF04P7SB9ij71EP4J38+z8P2wl3dlMnJUBClYX8Sdqac5z8224nUiShQBBWeWSQ/0bipxAoMglGiGOLUhmWpRnhzAMB2xLfFAra0XcK4Aw0nAEexa6E29Zi1X9f6WvKAQHmoWyY9H0LdPY+4StZNQ4ET7TMSY/U1YdDSCgrwVr3kg/aW8oidcXLtbPIq8bvF7ZwRkiNGz9baEYMV8zuNxHhGwiDiu+h9wc1HdQ8Cv0QlTrSDd4ABBudkhqUoB9kQJwPSGqcsBFJr8ec/KuCbTkgEfhFmy6aLqeRMbihLtmcynvmwMBvc7ltKL48QkwF7Wvtzl/xxahgOwCYEcXAYPL828MkShdW5hU6Zz2ZYl/KVBMT3dyNrPOaq64FtLt5lMBRAYXVCSjGOrDatkmgF4lrhBnZvkL+/EEsiQSyR2eZumcy6PKsGATeqXU+ua3ZKQ=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10786,
+   "candidatesTokenCount": 447,
+   "totalTokenCount": 11639,
+   "cachedContentTokenCount": 8132,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10786
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8132
+    }
+   ],
+   "thoughtsTokenCount": 406,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "QJ8Sa4iYHeuhkdUPsrTZ2Q4"
+ }
+}

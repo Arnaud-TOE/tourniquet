@@ -204,12 +204,17 @@ def cmd_patch(a: argparse.Namespace) -> None:
 
 
 def cmd_agent_hash(a: argparse.Namespace) -> None:
-    from . import agent, agent_v3
+    from . import agent, agent_v3, agent_v4, agent_v42
 
+    model = a.model or "gemini-3.5-flash-lite"
     if a.version == "v3":
         print(agent_v3.config_sha256(a.model or agent_v3.DEFAULT_MODEL, a.thinking_level))
+    elif a.version == "v4.1":
+        print(agent_v4.config_sha256(model, a.thinking_level))
+    elif a.version == "v4.2":
+        print(agent_v42.config_sha256(model, a.thinking_level))
     else:
-        print(agent.config_sha256(a.model or "gemini-3.5-flash-lite", a.thinking_level))
+        print(agent.config_sha256(model, a.thinking_level))
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -288,7 +293,7 @@ def main(argv: list[str] | None = None) -> None:
     pa.set_defaults(func=cmd_patch)
 
     ah = sub.add_parser("agent-hash", help="print the SHA-256 of the frozen agent configuration")
-    ah.add_argument("--version", default="v2", choices=["v2", "v3"])
+    ah.add_argument("--version", default="v2", choices=["v2", "v3", "v4.1", "v4.2"])
     ah.add_argument("--model", default=None)
     ah.add_argument("--thinking-level", default="high")
     ah.set_defaults(func=cmd_agent_hash)

@@ -1,105 +1,113 @@
 # Devpost submission — draft
 
+<!-- Numbers marked ⟦…⟧ are filled from docs/RESULTS.md once the v4.2 held-out run (pool E + live) is finished. -->
+
 **Name:** Tourniquet
 
-**Tagline (≤ 200 chars):** Probe-withheld, evidence-driven virtual patching: an AI drafts a WAF patch for a fresh CVE
-without seeing the attack; a deterministic WAF decides whether it ships. When in doubt, nothing ships.
+**Tagline (≤ 200 chars):** A CVE drops; the fix is weeks away. Tourniquet's AI agent writes the WAF patch now, attacks it in a
+real WAF engine, and ships it only if legitimate traffic still gets through.
 
-**Links:** live judging site (GitHub Pages) · public repository · 3-minute video.
+**Links:** live site (GitHub Pages) · public repository · 3-minute video.
 
 ---
 
 ## Inspiration
 
-When a CVE is published, the vendor fix often takes days or weeks to reach production. Virtual patching — a WAF rule
-that blocks the attack in the meantime — is the standard stopgap, but writing a *surgical* rule quickly is hard, and
-stock rule sets miss most fresh attacks: on 120 CVE probes added to nuclei-templates between Nov 1 and Dec 2, 2026,
-OWASP CRS v4 at paranoia level 1 blocked 46 (38%).
+When a CVE is published, the vendor fix often takes days or weeks to reach production, and attackers start scanning
+within hours. Virtual patching, a WAF rule that blocks the attack in the meantime, is the standard stopgap. It is
+slow to write well, and stock rule sets miss most fresh attacks: on 253 public exploit templates for 2026 CVEs, OWASP
+CRS v4 (paranoia level 1) blocked 104.
 
-LLMs can write WAF rules. The question nobody answers honestly is whether those rules are **safe** — whether they
-block the attack *without* blocking legitimate users — when the model has **not** seen the attack.
+An AI can write WAF rules in seconds. Shipping one is the hard part: a rule that blocks the attack but also blocks
+your customers is an outage. Tourniquet is built around that problem: the AI proposes, a real WAF engine decides.
 
 ## What it does
 
-Tourniquet asks one precise, falsifiable question: *can an AI agent write a surgical virtual patch from the public
-advisory and the fix diff alone?*
+```
+python -m tourniquet.cli patch CVE-2026-XXXXX
+```
 
-- The **attack is withheld**: the agent never sees the nuclei probe. The proposer process cannot even load it.
-- The agent fills a **constrained rule IR** (scope + ≤3 conditions) via Gemini function calling; code lints it and
-  compiles it deterministically to SecLang. The model never writes SecLang and never grades itself.
-- The rule's **SHA-256 is frozen** before a **separate evaluator** reveals the probe and replays it in Coraza + OWASP
-  CRS, with **8 pre-registered mutations** (encoding, case, parameter pollution, GET→POST, path normalisation…) and
-  **frozen benign twins** of the same endpoint (apostrophes, accents, e-mails, file names, sentences, an
-  authenticated variant).
-- Only Coraza decides: `PROTECTED_SURGICAL` (blocks probe + every mutation, zero benign twin blocked),
-  `PROTECTED_LOCKDOWN` (count mode only, never counted as success) or an explicit abstention with its reason.
-- Surgical patches ship through **`gate`**, a Coraza + CRS reverse proxy: count mode first (log only), then block mode
-  by hot reload, without a restart.
+1. **Reads** the public advisory (GitHub Security Advisories, NVD), the vendor's fix diff and, read-only, the vendor
+   code at the fix commit.
+2. **Writes a security spec**: the agent (Gemini, function calling) states the vulnerable capability, the invariant
+   the fix enforces, the attacker inputs, the HTTP methods, where the input lives (query, JSON, XML, header…) and
+   the scope (one route, several, or global middleware). Then it derives 1–3 rules from that spec.
+3. **Compiles deterministically.** The model fills a small constrained rule IR (scope, conditions, operators such as
+   "no credential of any kind is present" or "Origin is another site"); code lints it and compiles it to SecLang. The
+   model never writes SecLang.
+4. **Attacks its own patch** in Coraza + OWASP CRS v4: every attack the agent imagined plus 8 evasion mutations of
+   each must be blocked; its legitimate requests, tricky legitimate values (`D'Angelo`, `naïve résumé`, e-mails,
+   sentences with "select … from") and generic anonymous traffic must pass. Any failure goes back to the agent once.
+5. **Ships a count-mode patch and a block-mode patch** for `gate` (our Coraza + CRS reverse proxy with hot reload) or
+   any Coraza / ModSecurity v3 deployment, with a report: each rule in plain English, the spec, the verification and
+   the hashes. Count mode first (log only), then block mode, without a restart.
 
-## Results (pre-registered, every number reproducible from the repository)
+When the patch cannot be made safe, Tourniquet ships nothing and says why: not patchable at the HTTP layer, advisory
+too thin, or a failed verification.
+
+## Does it work? Proof on CVEs it never saw
+
+Before each batch the agent is **frozen** (configuration hash recorded and committed). A **separate evaluator**
+then replays the public **nuclei exploit template** for each CVE, which the agent never saw, plus 8 evasion mutations,
+plus frozen legitimate requests to the same endpoint (anonymous and authenticated). Only Coraza decides.
 
 | | |
 |---|---|
-| Fresh CVE probes / blocked by stock CRS PL1 | 120 / 46 (38%) |
-| CRS gaps that reach the agent | 39 |
-| Held-out A/B (13 probe-withheld CVEs, both agents frozen first) | agent v2 **2/13** · agent v3 (+ reads the vendor code) **2/13**, on different CVEs |
-| Pre-registered kill test (agent v2, 23 CVEs) | **0/23** — failed, reported |
-| No-model heuristic | 0/38 |
-| Flawed drafts rejected by the WAF before shipping | 22 |
-| False positives shipped | **0** |
-| Probe-visible ablation (same agent sees the attack) | 4/15 surgical — seeing the attack adds one CVE |
-| Memorization control (model asked with no document) | 0/30 |
-| Surgical patches through the real proxy | block mode: probe + all mutations 403, all benign twins 200; 33–59 µs p50 |
+| Stock OWASP CRS v4 (PL1) on 2026 CVE exploit templates | 104 / 253 blocked |
+| **Agent v4.2**, held-out pool E + live (CVEs CRS misses) | ⟦x / n protected⟧ |
+| Agent v4.1, held-out pool D + live | 4 / 22 protected (18%, 95% CI 7–39%) |
+| Agents v2 / v3, held-out | 2 / 13 each |
+| No-model heuristic (diff → rule) | 0 / 69 |
+| Patches shipped that blocked a legitimate request | **0** |
+| Flawed AI drafts rejected by the WAF before shipping | ⟦n⟧ |
+| Protected patches replayed through the real proxy | count mode: everything 200 and logged; block mode: exploit + mutations 403, legitimate 200 |
 
-**Honest reading.** Without seeing the attack, a free-tier model produced a surgical patch for 2 of 13 fresh held-out
-CVEs that CRS misses (15%, 95% CI 4–42%), with either agent version. Reading the vendor repository fixed specific failures on development data but
-did not beat the simpler agent on held-out data, so the pre-registered continuation gate failed and agent tuning
-stopped. What held is the system around the model: every draft is constrained, linted, frozen, attacked and checked
-against legitimate traffic by a deterministic WAF — 22 flawed drafts were caught, none shipped.
+"Protected" means: the frozen patch blocks the hidden exploit and its evasion variants and lets every frozen
+legitimate request through, under pinned Coraza and CRS versions. It does not prove the vulnerability is fixed.
 
 ## How we built it
 
-- **Judge:** Go service embedding Coraza v3.8.1 + OWASP CRS v4.25.0 (JSON lines, cached WAF instances,
-  clock-resolution-safe latency bench). **gate:** the same engine as an HTTP reverse proxy with hot-reloaded patches.
-- **Data:** nuclei-templates rendered deterministically into HTTP requests (unsupported DSL → explicit abstention);
-  advisories (GHSA, NVD) and fix diffs scrubbed of PoC sections, tests and fixtures; a leak rule flags any probe value
-  visible to the agent; benign twins generated by code and hashed before any rule existed.
-- **Agent:** Gemini function calling (free tier, `gemini-3.5-flash-lite`, thinking high), tools to self-test drafts
-  (compile errors, lint, warnings, its own example requests, generic benign traffic — never anything probe-derived);
-  v3 adds read-only `list_files` / `grep` / `read_file` over a scrubbed snapshot of the vendor repo at the fix commit.
-- **Protocol:** pools frozen by date with SHA-256 manifests; development, kill-test and held-out pools kept apart;
-  every amendment dated in `docs/EVALUATION.md`; `docs/RESULTS.md` regenerated from committed files; CI checks that
-  every ledger and the results page match the committed evidence.
-- **Site:** static page reading committed JSON — no backend, no model call.
+- **Agent:** Gemini function calling (free tier, `gemini-3.5-flash-lite`, thinking high). A two-member ensemble (with
+  and without the vendor code) writes the spec and the rules, self-tests drafts with a `test_patch` tool, and must pass
+  a submit-time replay of its final patch. A playbook covers the classes stock rules miss: missing authentication
+  (gate on "no credential of any kind"), cross-origin abuse (`crossOrigin` operator comparing Origin with the request's
+  own Host), SSRF, path traversal, type confusion, XML/SOAP bodies, flaws in global middleware.
+- **Rule IR and compiler:** Pydantic-validated IR, lint, deterministic SecLang with fields matched at any JSON depth,
+  raw XML on the patched route, transformations against evasion; a plain-English explanation generated from the IR.
+- **Judge and gate:** Go services embedding Coraza v3.8.1 + OWASP CRS v4.25.0; `gate` is a reverse proxy with
+  hot-reloaded patches and a JSON hit log.
+- **Evaluation harness:** nuclei templates rendered deterministically into HTTP requests; advisories and diffs scrubbed
+  of proof-of-concept sections; a leak check flags any exploit value visible to the agent; legitimate "twin" requests
+  generated by code before any rule exists; CVE pools frozen by date with SHA-256 manifests.
+- **Site:** static page reading committed JSON, no backend, no model call.
 
 ## Challenges
 
 - **Real WAF semantics bite.** A negated test on a missing header never fires; Coraza leaves `REQUEST_BODY` empty for
-  JSON; `t:normalizePath` behaves differently on Windows. Each became a compiler fix or a lint warning, with tests.
-- **Honest benign traffic is hard.** Our first twin generator produced "benign" requests identical to the attack. We
-  found it on the development pool and fixed it before any held-out run (dated in the changelog).
-- **Free-tier reality.** Stronger free models returned HTTP 503 for days; we kept one model on both sides of the A/B.
+  JSON and parses XML elsewhere; JSON field names get prefixes. Each became a compiler feature or a lint rule, with tests.
+- **Most fresh CVEs are logic flaws, not signatures.** Early agents declared authorization flaws "unpatchable". The
+  fix was a spec-first playbook and new IR primitives, not a bigger prompt.
+- **Keeping ourselves honest.** Each version was developed on CVEs it would never be scored on, then frozen. We found
+  and disclosed our own bugs: an evaluator flaw that copied a malformed attack `Host` header into "legitimate"
+  requests, and a v4.1 self-check that silently never replayed the final patch.
+- **Free tier:** 500 requests a day; one CVE costs about 18. Every evaluation day was planned around the quota.
 
 ## Accomplishments
 
-- A pre-registered, leak-checked, hash-frozen benchmark for probe-withheld virtual patching, with its negative
-  results published rather than hidden.
-- A safety layer that held: 22 flawed AI drafts rejected, 0 false positives shipped.
-- Surgical patches that behave in a real proxy exactly as the evaluator predicted.
+- An agent that turns a fresh advisory into a verified, deployable WAF patch, measured on CVEs it never saw.
+- A safety layer that held across every version: ⟦n⟧ flawed drafts rejected, 0 false positives shipped.
+- Patches that behave in a real proxy exactly as the evaluator predicted.
 
 ## What we learned
 
-Hiding the attack is not the main limit. With the probe *visible*, the same agent reaches only 4/15 surgical
-(3/15 without it): six of these fresh CVEs are authorization or logic flaws it judges impossible to separate from
-legitimate traffic at the HTTP layer, and the rest fail on robustness (a missed variant, a mutation bypass, a benign
-hit). Code reading fixes some surface errors and introduces others. A deterministic judge is what makes an unreliable
-generator usable.
+A deterministic judge is what makes an unreliable generator usable. Progress came from understanding *why* patches
+failed (wrong scope, missing methods, fields nested deeper than guessed, a single credential type checked) and giving
+the agent the right primitives, not from showing it more data.
 
 ## What's next
 
-Run the frozen agents on every CVE published from now on (the `live` pool is refreshed with one command), add
-authenticated benign traffic so access-control patches can be judged fairly, and package `gate` for Caddy/Envoy
-users.
+Run on every CVE as it is published (the live pool refreshes with one command) and open a pull request with the
+count-mode patch; learn from production hit logs before switching to block mode; packages for Caddy and Envoy.
 
 **Built with:** Go, Coraza, OWASP CRS, Python, Pydantic, httpx, Gemini API, nuclei-templates, GitHub Actions,
 GitHub Pages.

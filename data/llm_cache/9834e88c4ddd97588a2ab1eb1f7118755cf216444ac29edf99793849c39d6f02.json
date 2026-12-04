@@ -1,0 +1,155 @@
+{
+ "request_sha256": "9834e88c4ddd97588a2ab1eb1f7118755cf216444ac29edf99793849c39d6f02",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [],
+           "more_paths": [
+            "/api/deploy",
+            "/api/cache",
+            "/api/logs"
+           ],
+           "path": "/api/env",
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "DELETE",
+            "PATCH"
+           ],
+           "rationale": "Block unauthenticated/default-token access to administrative environment, deploy, cache, and logs management endpoints (CVE-2026-116485).",
+           "path_match": "route"
+          },
+          {
+           "path_match": "route",
+           "rationale": "Block unauthenticated/default-token access to administrative cookie and verification management endpoints (CVE-2026-116485).",
+           "path": "/api/cookie",
+           "conditions": [],
+           "more_paths": [
+            "/api/ai/verify",
+            "/api/nipaplay/verify"
+           ],
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "DELETE",
+            "PATCH"
+           ]
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "methods": [
+           "POST",
+           "GET",
+           "PUT",
+           "DELETE",
+           "PATCH"
+          ],
+          "attacker_inputs": "POST requests to /api/env/set, /api/env/add, /api/env/del, /api/deploy, /api/cache/clear, /api/cookie/save without ADMIN_TOKEN or with default token.",
+          "invariant": "Administrative endpoints require ADMIN_TOKEN and must not be accessed unauthenticated or with default token.",
+          "capability": "Modify server environment configuration, trigger redeployment, or clear cache without authentication.",
+          "legitimate_traffic": "Normal API requests for search, bangumi, comments, and favorites.",
+          "input_locations": [
+           "path",
+           "json_body"
+          ],
+          "surface_scope": "several_routes"
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"key\":\"ADMIN_TOKEN\",\"value\":\"attacker_token\"}",
+           "target": "/api/env/set"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/87654321/api/env/set",
+           "method": "POST",
+           "body": "{\"key\":\"OTHER_SERVER\",\"value\":\"http://evil.com\"}"
+          },
+          {
+           "method": "POST",
+           "body": "{}",
+           "content_type": "application/json",
+           "target": "/api/deploy"
+          },
+          {
+           "body": "{}",
+           "target": "/api/cache/clear",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "target": "/api/cookie/save",
+           "body": "{}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v2/search/anime?keyword=test"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v2/bangumi?url=http://example.com"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v2/comment?url=http://example.com"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v2/favorite"
+          }
+         ]
+        },
+        "id": "call_14707895264497637603"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 31450,
+   "candidatesTokenCount": 709,
+   "totalTokenCount": 33351,
+   "cachedContentTokenCount": 28553,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 31450
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 28553
+    }
+   ],
+   "thoughtsTokenCount": 1192,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "oZ8Sa9n7MpKN28oP0u-F6Qg"
+ }
+}

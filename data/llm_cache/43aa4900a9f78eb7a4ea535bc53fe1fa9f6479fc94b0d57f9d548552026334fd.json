@@ -1,0 +1,168 @@
+{
+ "request_sha256": "43aa4900a9f78eb7a4ea535bc53fe1fa9f6479fc94b0d57f9d548552026334fd",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block cross-origin requests whose Origin names another site than the request's own host using the crossOrigin operator.",
+           "path_match": "any",
+           "methods": [
+            "GET",
+            "POST",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Origin",
+             "operator": "crossOrigin"
+            }
+           ],
+           "path": "/"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/ping",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "http://127.0.0.1.evil.com",
+             "name": "Origin"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "target": "/mcp",
+           "content_type": "application/json",
+           "body": "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"params\":{}}",
+           "method": "POST"
+          },
+          {
+           "method": "OPTIONS",
+           "target": "/ask-extension",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.attacker.example"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "http://127.0.0.1.subdomain.evil.net",
+             "name": "Origin"
+            }
+           ],
+           "target": "/agent/projects"
+          }
+         ],
+         "spec": {
+          "surface_scope": "global_middleware",
+          "capability": "Bypass CORS restrictions via prefix match on allowed origin http://127.0.0.1 to drive browser automation, read page content, execute scripts, and access MCP/agent tools from a malicious third-party website.",
+          "methods": [
+           "GET",
+           "POST",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "attacker_inputs": "REQUEST_HEADERS:Origin header containing a rogue domain starting with http://127.0.0.1 (e.g. http://127.0.0.1.evil.com) accessing any native server endpoint via GET, POST, DELETE, or OPTIONS.",
+          "input_locations": [
+           "header"
+          ],
+          "vuln_class": "cross_origin_or_csrf",
+          "invariant": "Requests with an unauthorized cross-origin Origin header exploiting the 127.0.0.1 prefix match are rejected, preventing unauthorized cross-site access.",
+          "legitimate_traffic": "Legitimate requests sent with no Origin header, exact origin http://127.0.0.1, http://127.0.0.1:port, or chrome-extension:// / moz-extension:// origins."
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/ping"
+          },
+          {
+           "method": "GET",
+           "target": "/ping",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/ping",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1:3000"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "chrome-extension://abcdefghijklmnopqrstuvwxyzabcdef",
+             "name": "Origin"
+            }
+           ],
+           "method": "GET",
+           "target": "/ping"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "moz-extension://1234567890abcdef1234567890abcdef"
+            }
+           ],
+           "target": "/agent/engines"
+          }
+         ]
+        },
+        "id": "call_11027254861310144741"
+       },
+       "thoughtSignature": "EoEICv4HAVjVB3uZmz8SIgPj2jqIH3TzVSnj2QmGfec/jCHGlBGGOPxZf9CiVvbBThpbSYsqGX2RDeZ/wQWFuO+0JKJIwrKLV15j4i972ypplmN1xZzAuj1VlvsvXrv1Ms2VoYg9goyQVYP6H6nM0/I6LwtBLHHgR+mgWpY6NwX4myAGxQiD++NXgvxWB24q8xHpnOZF2lmNprCiNZIKLwybeVLFMG/1PGyj8bqCvpMfazWUXRYNlbBynFKSU1bxh9Wd57nkw8AqZUoG7HJJnPS0HyAhU0PCYzJ9t6zNd/bD66pCNy5Fs0pUx9ADz+7TJ8vzWfR/OjSs5Ta1ZoStdflJKlpVScY6FDsEFBUjJAg3BQFBK7B+ravDx7yxLcYHE07ox5Y0Tr09cV1Bt9rA+KRT9b3QnmhKfj9dH7WpsssirQHlJEcLXQe0rTOvovIsdWUqYiuEfW87U11EJiISZYdKzdFApaP1PBZ7kyfhPT3x+rnsG3r7mCssF1RADJdaXjCdEnPzqqznXoc0DE8hDBjcVSyQStGfAq6r+eDVkcEYbZxC4Ru0NpurgfclbAsJkUxoO+aMExr5sRZMQKQi7LBTwVOfwg4RmOOV6nDrnyaZ8YbLRmGeRZJgk2CZBohbPGvTGgoubxjCAHCC0x7r855AAfti5/0+eU1tr2IYfX8lDrwgullt+b/Y2nHBByUU0f7kW9EegYpkbLcUNPGdGO2jcFYFHGhvaGAy+GLooWScz/rO2OS2mf+Eb30lmpz9cNVxwGF2gI6ter5qlEg23JCU9wTsmccW0lU7VTMCT/FImIt2L+HK/Qj3RvL51HkwGGC5RoGmALtOn9MLMCnLnsYEwJF8/pnHtMSgIY7a8N5Sh+dmCJSlCGS+QW77m7kLPNFr52xda+3N6Q9tgLnnO6/sEaOlc6VlvcHpufiFwex21Q9Fzl+6u/+MRX27Ir+N+mj8nP12P1UeTjUcur1wLEKRQJ3aCPaHMXsVEbAjmfdf9zjXxvWi97x5nQzLDcSPEqAyKHisFYpX7rYob/9yC3cTtHjlPGJE7PDm1DKeta+7rfyKzplLtQc1RTQ/9Y80Khm030RQ/WIqFJHEOAvgk7U4lx92m7wsL6mwLZcf8HRC158VqEPaDWjBudVsQhfu0htaaaUmNuRM318mo4mOAFcy212AXZVghgP/Wy9Qwav/9sQdcz9RpbfDCUyIoU4VBWQYkXgzUBPG5hjc4mL3fCgmz1+HwK1DQ3HG/Nu3gXNUPs+ytw9biRPy/OPaxMMJwykaZgz2/68Yr6Al65YdNZ0FIubu4wC9dfmoRSOZ53OHX7+VbnTQXWTKmHfPiChCeO4Wkkr7tpKEHcObmjNhKaW1GUA="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21455,
+   "candidatesTokenCount": 762,
+   "totalTokenCount": 22431,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 21455
+    }
+   ],
+   "thoughtsTokenCount": 214,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "DpsSa46oErDukdUPmZbQsQg"
+ }
+}

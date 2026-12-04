@@ -1,0 +1,137 @@
+{
+ "request_sha256": "73c09792f1f951d64a6d8bfa627401de88338997175587e1f33d0fc4280ec13a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/xwiki/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=%70assword",
+           "method": "GET"
+          },
+          {
+           "target": "/xwiki/bin/get/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=PASSWORD",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "target": "/xwiki/bin/get/XWiki/LiveTableResults",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "collist=doc.name,password"
+          }
+         ],
+         "spec": {
+          "input_locations": [
+           "query",
+           "form_body"
+          ],
+          "surface_scope": "one_route",
+          "legitimate_traffic": "Normal livetable queries for pages and user non-password fields",
+          "attacker_inputs": "GET/POST to LiveTableResults with collist or columns containing password",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "invariant": "LiveTableResults queries must not include password property",
+          "capability": "Retrieve user password hashes via LiveTableResults",
+          "vuln_class": "other"
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/xwiki/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiPages&collist=doc.name,doc.date"
+          },
+          {
+           "target": "/xwiki/bin/view/Main/AllDocs?outputSyntax=plain&classname=XWiki.DocumentClass&collist=doc.name,doc.space",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/xwiki/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=first_name,last_name,email"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:collist",
+             "value": "\\bpassword\\b",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block LiveTableResults requests where collist parameter contains password property.",
+           "path": "LiveTableResults"
+          },
+          {
+           "rationale": "Block LiveTableResults requests where columns parameter contains password property.",
+           "path": "LiveTableResults",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "conditions": [
+            {
+             "value": "\\bpassword\\b",
+             "operator": "rx",
+             "target": "ARGS:columns",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_12297092065476987294"
+       },
+       "thoughtSignature": "EpoICpcIAVjVB3uqR7pZo6AUQSDR6U6SRd2RsVW1PI4NmuUEm10olwdFykMe5U2nF3kBr33pn6AeEc6oAIv3MdcCVNyRq4v53ztHwjwmRolBiSaZH9qVyLuUMRnZBhXhDuTcq4DQBbCJEdpx7wpiOXhAwvpyxr2RkqO8t8zOhjSk/IZ0rFavzPY3r1RHh3TJY/MOjJZyd3KVzJqSIrKPPzwpdbvVHwRkSilLv0vZ5skHEm6ryFnegBcWWRHv7jPcCjkMBKx5A+z5Dn4AF7MPwmg6vsjdz7/Q1WFKvPMe26cVSMzt5ZCSbOASg2nC6TwUBD0HVU07f/pu/cyrNJP0y2po0+g3xnhNc8mKM+Uyrt3cMGgzcwGdjawGFojvdMTd9dkEher++ktCw4elchq+KivRKaHM5esvSqnRQrqkWvuZy/vrSxHstRXFD5ZBTUpemy7TvfGLBBG0hixfyzAyBHWhKkahc+F8+E11z6jLZW7zGc3q8Nv1owx0uVH0tJcdpUQ7e3UQjZA3QqgRtR+Tzaa4O9ZImwyrbMKyuf81PLUhtEkpXjTUHe68tWEfoPHZK8o0EDt0UYts8h+GUvl9opJXGmVKOo6b3e7Ym5wO8hK33npL6CA7OmgNvXtbSmHco4ZO5uHFiIvTijYviBDg8/SMtRn6xojCsOsU3HvHh95QH4eA1zT78VdIE8oBGXlHEOPIXeQ64eqE/6W9BiMjgSoYzZXAK3Q4oHWQHNH//nZX11aBXz1Xrb/mGe+M41ikmkrBYS8J5tbCpWVVeFjEfFMAI+EGrpn+3kK4PCCpKHMF0T6KnYdfnRFpNbtj6PkLK//o0+WJSGyvGRgMwt3W8J98UyTUZ8XWncVIW02fBSoYuhK2CnSxDAJuiuJhTb+2qJMaGTH2R5cic4AlJCvGFB1yBF3YNfWpNxMcOgdzajuB3CbmLsKyRHb7IUKALzjgK5PZznyypUU9yTsvYMN6cfdTSa6BR1AG6SaRBvx+tVe3Spv9Yr/kTwE29Jvd/OLHMygyToE/Uib0yb5qszlD38Ongf16DgzkaJF3IPC5tRGT4wwPLu/Pidfc6FtZYVtFJMBRESJ+blGIp8Gnp8K6qxVAbjQCpLbua1IQIOWo7kcTQb3o7DGBHER72oGKnyDYHBMNwvbCsBnGUhGn5mV7to1k/wwojIO+WNpALMuAN2ztoM0pYQfGLzIQzOPVwKWO3zdPu/ZtegiTZAGHce4gbjl7SsluwvxKFrFpmXFHl/TwPLCij6PmjzNX2iip042jgNYM5ZjHCExTKG7HT5QrVKkUptH2q/D8j8x8ZwOiL4K8n7iiaoazmjJ1lIk8lEOJ1s/SzmtC+qsSJ1II02OwcGXhX8MlNCfRp61FabYMapF9t7pRNTOfkx14/rv7"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9777,
+   "candidatesTokenCount": 579,
+   "totalTokenCount": 10583,
+   "cachedContentTokenCount": 6100,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9777
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6100
+    }
+   ],
+   "thoughtsTokenCount": 227,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Hp4Sa7ToOOyGxs0Po4vfiAo"
+ }
+}

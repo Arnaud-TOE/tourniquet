@@ -1,0 +1,136 @@
+{
+ "request_sha256": "caca44df678689ac5a5d8472c28a3ed37c570ef49e76ce1501f8c9877ee160c2",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v2/search/anime?keyword=test"
+          },
+          {
+           "target": "/api/v2/bangumi?url=http://example.com",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v2/comment?url=http://example.com",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v2/favorite",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_FILENAME",
+             "value": "/api/(?:env|deploy|cache|logs|cookie|ai/verify|nipaplay/verify)",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ],
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "DELETE",
+            "PATCH"
+           ],
+           "path_match": "route",
+           "rationale": "Block unauthorized access to administrative management endpoints (/api/env, /api/deploy, /api/cache, /api/logs, /api/cookie, /api/ai/verify, /api/nipaplay/verify) to prevent authentication bypass and unauthorized environment/server modification (CVE-2026-116485).",
+           "path": "/api"
+          }
+         ],
+         "spec": {
+          "invariant": "Administrative endpoints require ADMIN_TOKEN and must not be accessed unauthenticated or with default token.",
+          "input_locations": [
+           "path",
+           "json_body"
+          ],
+          "surface_scope": "several_routes",
+          "attacker_inputs": "POST requests to /api/env/set, /api/env/add, /api/env/del, /api/deploy, /api/cache/clear without ADMIN_TOKEN or with default token.",
+          "methods": [
+           "POST",
+           "GET",
+           "PUT",
+           "DELETE",
+           "PATCH"
+          ],
+          "capability": "Modify server environment configuration, trigger redeployment, or clear cache without authentication.",
+          "legitimate_traffic": "Normal API requests for search, bangumi, comments, and favorites.",
+          "vuln_class": "missing_authentication"
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "body": "{\"key\":\"ADMIN_TOKEN\",\"value\":\"attacker_token\"}",
+           "target": "/api/env/set",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"key\":\"OTHER_SERVER\",\"value\":\"http://evil.com\"}",
+           "target": "/87654321/api/env/set"
+          },
+          {
+           "target": "/api/deploy",
+           "content_type": "application/json",
+           "body": "{}",
+           "method": "POST"
+          },
+          {
+           "target": "/api/cache/clear",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{}"
+          }
+         ]
+        },
+        "id": "call_11515995852844076690"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 30014,
+   "candidatesTokenCount": 627,
+   "totalTokenCount": 31204,
+   "cachedContentTokenCount": 26517,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 30014
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 26517
+    }
+   ],
+   "thoughtsTokenCount": 563,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "k58Sa-v4NOqG28oPw_mzwAk"
+ }
+}

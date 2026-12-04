@@ -124,3 +124,34 @@ def test_surface_spec_drives_method_scope_and_body_checks():
         probs = agent_v42.self_check([gate], "CVE-2099-0402", [{"method": "POST", "target": "/api/config"}],
                                      [], j, tested=True, spec=spec)
     assert any("global middleware" in p for p in probs) and any("XML" in p for p in probs)
+
+
+def test_route_segments_must_come_from_what_the_agent_read():
+    seen = "Advisory: SSRF in load_file_from_uri (private_gpt/server/ingest/uri_loader.py). The {id} route ..."
+    invented = rule(["POST"], "route", "/api/v1/ingest", [{"target": "ARGS:value", "operator": "rx", "value": "^x"}])
+    grounded = rule(["POST"], "route", "/ingest/{id}", [{"target": "ARGS:value", "operator": "rx", "value": "^x"}])
+    anywhere = rule(["POST"], "any", "/", [{"target": "ARGS:value", "operator": "rx", "value": "^x"}])
+    assert agent_v42._ungrounded_segments(invented, seen) == ["api", "v1"]
+    assert agent_v42._ungrounded_segments(grounded, seen) == []
+    assert agent_v42._ungrounded_segments(anywhere, seen) == []
+    assert agent_v42._ungrounded_segments(invented, "") == []  # nothing recorded: no check
+    with Judge() as j:
+        probs = agent_v42.self_check([invented], "CVE-2099-0403",
+                                     [{"method": "POST", "target": "/api/v1/ingest?value=x"}], [], j, tested=True,
+                                     seen=seen)
+    assert any("appear nowhere" in p and "'api'" in p for p in probs)
+
+
+def test_rule_that_locks_logged_in_users_out_of_a_gated_route_is_flagged_and_dropped():
+    gate = rule(["GET", "POST"], "prefix", "/api/cache/", [{"target": "CREDENTIALS", "operator": "absent"}])
+    disguised = rule(["GET"], "route", "/api", [{"target": "REQUEST_FILENAME", "operator": "rx",
+                                                 "value": r"^/api/(?:env|cache)"}])
+    traversal = rule(["GET"], "route", "/api", [{"target": "REQUEST_FILENAME", "operator": "rx", "value": r"\.\./"}])
+    with Judge() as j:
+        assert agent_v42.gate_conflicts([gate, disguised, traversal], "CVE-2099-0404", j) == [1]
+        assert agent_v42.gate_conflicts([disguised], "CVE-2099-0404", j) == []  # no gate: nothing to protect
+        probs = agent_v42.self_check([gate, disguised], "CVE-2099-0404", [{"method": "GET", "target": "/api/cache/x"}],
+                                     [], j, tested=True)
+    assert any("locks legitimate users out" in p for p in probs)
+    ws = agent_v42._class_warnings({"spec": {"vuln_class": "missing_authentication"}}, disguised)
+    assert any("only looks at the path" in w for w in ws)

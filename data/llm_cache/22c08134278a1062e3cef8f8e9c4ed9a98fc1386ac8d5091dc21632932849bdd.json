@@ -1,0 +1,129 @@
+{
+ "request_sha256": "22c08134278a1062e3cef8f8e9c4ed9a98fc1386ac8d5091dc21632932849bdd",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "invariant": "LiveTableResults queries must not include password property",
+          "legitimate_traffic": "Normal livetable queries for pages and user non-password fields",
+          "vuln_class": "other",
+          "input_locations": [
+           "query",
+           "form_body"
+          ],
+          "surface_scope": "one_route",
+          "capability": "Retrieve user password hashes via LiveTableResults",
+          "attacker_inputs": "GET/POST to LiveTableResults with collist or columns containing password",
+          "methods": [
+           "GET",
+           "POST"
+          ]
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "(?i)\\bpassword\\b",
+             "target": "ARGS:collist"
+            }
+           ],
+           "rationale": "Block LiveTableResults requests where collist parameter contains password property.",
+           "path_match": "route",
+           "path": "LiveTableResults",
+           "methods": [
+            "GET",
+            "POST"
+           ]
+          },
+          {
+           "path": "LiveTableResults",
+           "conditions": [
+            {
+             "value": "(?i)\\bpassword\\b",
+             "operator": "rx",
+             "target": "ARGS:columns"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "rationale": "Block LiveTableResults requests where columns parameter contains password property.",
+           "path_match": "route"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/xwiki/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=password"
+          },
+          {
+           "target": "/xwiki/bin/get/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=password,first_name",
+           "method": "POST"
+          },
+          {
+           "body": "collist=password",
+           "target": "/xwiki/bin/get/XWiki/LiveTableResults",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/xwiki/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiPages&collist=doc.name,doc.date",
+           "method": "GET"
+          },
+          {
+           "target": "/xwiki/bin/view/Main/AllDocs?outputSyntax=plain&classname=XWiki.DocumentClass&collist=doc.name,doc.space",
+           "method": "GET"
+          },
+          {
+           "target": "/xwiki/bin/view/XWiki/LiveTableResults?classname=XWiki.XWikiUsers&collist=first_name,last_name,email",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_17276004836507649129"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8337,
+   "candidatesTokenCount": 556,
+   "totalTokenCount": 9580,
+   "cachedContentTokenCount": 4067,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8337
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4067
+    }
+   ],
+   "thoughtsTokenCount": 687,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "FZ4Sa5qdNO2kvdIPkZnhmQc"
+ }
+}

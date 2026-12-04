@@ -1,0 +1,176 @@
+{
+ "request_sha256": "a5da2dd3b0ca9f8960f4d5d93ba1eb0633494974282a44a0eff52ba287bc9f92",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "cross_origin_or_csrf",
+          "legitimate_traffic": "Legitimate requests sent with no Origin header, exact origin http://127.0.0.1, http://127.0.0.1:port, or chrome-extension:// / moz-extension:// origins.",
+          "capability": "Bypass CORS restrictions via prefix match on allowed origin http://127.0.0.1 to drive browser automation, read page content, execute scripts, and access MCP/agent tools from a malicious third-party website.",
+          "surface_scope": "global_middleware",
+          "input_locations": [
+           "header"
+          ],
+          "attacker_inputs": "REQUEST_HEADERS:Origin header containing a rogue domain starting with http://127.0.0.1 (e.g. http://127.0.0.1.evil.com) accessing any native server endpoint via GET, POST, DELETE, or OPTIONS.",
+          "invariant": "Requests with an unauthorized cross-origin Origin header exploiting the 127.0.0.1 prefix match are rejected, preventing unauthorized cross-site access.",
+          "methods": [
+           "GET",
+           "POST",
+           "DELETE",
+           "OPTIONS"
+          ]
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/ping"
+          },
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1"
+            }
+           ],
+           "method": "GET",
+           "target": "/ping"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1:3000"
+            }
+           ],
+           "target": "/ping"
+          },
+          {
+           "target": "/ping",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "chrome-extension://abcdefghijklmnopqrstuvwxyzabcdef"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "moz-extension://1234567890abcdef1234567890abcdef",
+             "name": "Origin"
+            }
+           ],
+           "target": "/agent/engines",
+           "method": "GET"
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "HTTP://127.0.0.1.EVIL.COM"
+            }
+           ],
+           "method": "GET",
+           "target": "/ping"
+          },
+          {
+           "method": "POST",
+           "target": "/mcp",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.evil.com"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"params\":{}}"
+          },
+          {
+           "target": "/ask-extension",
+           "headers": [
+            {
+             "name": "Origin",
+             "value": "http://127.0.0.1.attacker.example"
+            }
+           ],
+           "method": "OPTIONS"
+          },
+          {
+           "target": "/agent/projects",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "http://127.0.0.1.subdomain.evil.net",
+             "name": "Origin"
+            }
+           ]
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Origin",
+             "operator": "rx",
+             "value": "(?i)^https?://127\\.0\\.0\\.1[^\\s/:]"
+            }
+           ],
+           "rationale": "Block cross-origin requests using malicious origins that exploit the prefix match vulnerability on http://127.0.0.1 (e.g. http://127.0.0.1.evil.com), while allowing legitimate 127.0.0.1, extension origins, and requests without an Origin header.",
+           "path": "/",
+           "path_match": "any",
+           "methods": [
+            "GET",
+            "POST",
+            "DELETE",
+            "OPTIONS"
+           ]
+          }
+         ]
+        },
+        "id": "call_16380356843133069420"
+       },
+       "thoughtSignature": "EpoKCpcKAVjVB3vGzPOty6mD6w3t3cKbGXqyKvmx1VtExnTzQrfKjXOnaFIl1KTMpzavdh4wcgxrxcNHwZ+BqJuii5SBu6bNgqTyKJ/SIzFWA/AF9OIThfSkp5IIO2I+WoLqmzcUWqzEDeK6zl9EWv8A3GNP6noHVEOHncZPhMMDiLegUocI9N6LqGhOd01GK2hx9DtPuX+S6Y6hb1q64LTjATM8z8JJX+uYyiNcWmXgnVaeVufeDeMgdW6y/nsBBD6RJUecnXlmLxHKxefX3MzErf7oVslJjwlXlmMOWhepd1pHFSt0tdirbj6T5PULL9ZtzSNWd15Q/M9+g20hKCvs1gxFG6If7vYzXgC8eWPcryconlWm6aEuAV+d5wDEJy+YdvDCMY39MdgoIF7wqzj8+7PJ+9UQykklqkyoaI6+sSwEpL+kQ/YYg8LuyqSG+WnQIAIDDPINAy0NQ5Wje+MtHxT8A8bsHO1IJJW/zJlYLA53F6THAdgPmwkajcr2yYcMrY90VkKkquuNIeWLp5pT6f8a4tM7uHud6oyEyFeKIeclywpmcwnTL72EQp3NiW+UGPFTBLsPSC0ZlFs7RFsIrzx5fo8nvDVp9JLhG3zRmwWqUwcJN+2mJLPDD/JtgDGZo2htOZAFvcQsG5TJ/fHGQRC0M81IdJkdYsQo8LpnSLceyH4juFXyZuKdEapOqTBYh7pNfpHYNj3qFLeSFfYeP5fVY2uqAduxc4WHSqy7so6YSoLga+5mdjZYwPtBBhQBsR0BPrT9ZCnRqSSYha+M6hK5j1DN4Jfo7Rvt3LXxGIDwFv49T3d4viA9yjgFajZyecLwOWCqvFn39PhM8hSVBZ6S7IVwEqrMGTeOKQj8hm+Cv4Y/G/kI/6KkuEIuh2BUBsM6vm3ODXfAOt98+VSOjtR4B4+9HmjrTic/aNOcSuNhuSHIeqNtpgL+SIFaJWM+Ag7j6fp3ADd1MWybM1ucsbzw6JYzk6e91Ewjtdh9Z8gjRPsMPcT7WuX/e/RlkgQTebjGW6A9z2SR4eN7X8b8Wk+cVUcyXqnYMStoBe1Rk6Tf9M/bo14t9pSFxFry9CJHTX7phGPmgnTz9K8KKO7b5mIw9ftcVgtEAEbCTVAzU5q49Sqk7vGqfhqLVATNZ4TqfUW34fWSD1zrBFHgOvHkGPyFDXaesmgKede8nF9JTcb4mKIDq+ZCBEcj8KRDolBadL5VW+OKOaO/8CalAtp7P4xB9hghecyXyR5C8vhnHuAHO8My3zrCjRAemMbwg8+F5hfmK1vfhxWIEYiQVJ4sJf6lC1fr0nb7VsR1xcmjHaPHUOtTY2lrr4jjpoPMnrcBxJVfo3XfgSSMPhstT5DQMmkBM2pduwyH9HPGYK7c6mqUEVgWZaRgI+iVPBdTcCUeX7pDAuBcfBjJugODCXM0zh/TCf54q3UYsIfykqZhm7ykXfmi5L3kka9Iz40ADjdhcUhtW9HW4wyVMqnNgWMaMN0/gFLu9EhvKPI/1mw8aRbpervPE3M9GXxxFcQ8tiB5ZofaSm3IYXZQUjgMQrauIHaaR4JHy7P8H/xALo/oiFkvcqP0aw2B4ummjtqewJm5eV7qs+o6kE8TrWyuR7Tycq6rVAIU9BNeTvRiy2Q99SSqjOAGlJAGjWDkdArAK2+kor+G2avJtUzo7XUnweJNbqp3l+gAGbWWlOFK/9ipp0WlFb0JEBySaTpBzVYHSRFRaJRDMY/NALomtQ=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18915,
+   "candidatesTokenCount": 835,
+   "totalTokenCount": 20124,
+   "cachedContentTokenCount": 14222,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18915
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14222
+    }
+   ],
+   "thoughtsTokenCount": 374,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "-poSa5GzE7LMvdIPwZ7M-Q8"
+ }
+}

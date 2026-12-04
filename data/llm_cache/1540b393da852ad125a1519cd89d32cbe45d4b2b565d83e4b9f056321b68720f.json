@@ -1,0 +1,170 @@
+{
+ "request_sha256": "1540b393da852ad125a1519cd89d32cbe45d4b2b565d83e4b9f056321b68720f",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "attacker_inputs": "POST requests to /api/env/set, /api/env/add, /api/env/del, /api/deploy, /api/cache/animes, /api/cookie/qr/generate without any authentication credentials.",
+          "input_locations": [
+           "query",
+           "json_body",
+           "header",
+           "cookie"
+          ],
+          "capability": "Unauthenticated attackers can modify environment variables, deploy, clear cache, verify cookies/ai/nipaplay on system management endpoints.",
+          "surface_scope": "several_routes",
+          "legitimate_traffic": "Administrators sending requests with valid authentication credentials (Authorization header, Cookie, or token) to system management endpoints, and normal users accessing public API endpoints.",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "DELETE",
+           "PATCH"
+          ],
+          "invariant": "System management endpoints must require valid authentication credentials (ADMIN_TOKEN), blocking unauthenticated requests."
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "more_paths": [
+            "/api/cache/",
+            "/api/logs/",
+            "/api/cookie/"
+           ],
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "DELETE",
+            "PATCH"
+           ],
+           "path": "/api/env/",
+           "path_match": "prefix",
+           "rationale": "Gate system management prefix endpoints (/api/env/, /api/cache/, /api/logs/, /api/cookie/) with an authentication check (CREDENTIALS absent) to prevent unauthenticated access."
+          },
+          {
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "DELETE",
+            "PATCH"
+           ],
+           "more_paths": [
+            "/api/ai/verify",
+            "/api/nipaplay/verify"
+           ],
+           "path": "/api/deploy",
+           "rationale": "Gate deploy, ai/verify, and nipaplay/verify endpoints with an authentication check (CREDENTIALS absent).",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "body": "{\"key\":\"ADMIN_TOKEN\",\"value\":\"evil\"}",
+           "content_type": "application/json",
+           "target": "/api/env/set"
+          },
+          {
+           "method": "POST",
+           "body": "{\"key\":\"TEST\",\"value\":\"1\"}",
+           "content_type": "application/json",
+           "target": "/api/env/add"
+          },
+          {
+           "target": "/api/env/del",
+           "body": "{\"key\":\"TEST\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/api/deploy",
+           "method": "POST"
+          },
+          {
+           "target": "/api/cache/animes",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "target": "/api/cookie/qr/generate"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "Bearer secret_admin_token",
+             "name": "Authorization"
+            }
+           ],
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/env/set",
+           "body": "{\"key\":\"THEME\",\"value\":\"dark\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/deploy",
+           "headers": [
+            {
+             "value": "token=secret_admin_token",
+             "name": "Cookie"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/search?keyword=test"
+          }
+         ]
+        },
+        "id": "call_2633766133165647883"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17098,
+   "candidatesTokenCount": 774,
+   "totalTokenCount": 19214,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17098
+    }
+   ],
+   "thoughtsTokenCount": 1342,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "DpwSa8utGbSMkdUPnufw4QY"
+ }
+}

@@ -4,6 +4,10 @@ Changes against v4.1: auth gates that accept any credential (CREDENTIALS absent)
 site-wide scope for flaws in global middleware, field names matched at any JSON depth and raw XML bodies (compiler
 `robust` mode), method coverage for gates and cross-origin rules, and class warnings for lockdowns and
 single-credential gates. The v4.1 module (agent_v4.py) is unchanged so its frozen run stays reproducible.
+Final development check (2026-12-04, pool D): two deterministic checks against what the agent itself read and
+wrote - route segments must appear somewhere in the advisory, the diff or the code read (invented mount prefixes
+miss every real request), and a rule that blocks a plain logged-in request to a route an auth gate of the same
+patch protects is flagged at submit and dropped at merge (a lockdown in disguise, e.g. a path-only regex).
 
 Agent v4 (condition E6): spec-first virtual patching with a class playbook, run as a 2-member ensemble.
 
@@ -329,6 +333,10 @@ def _class_warnings(args: dict[str, Any], ir: RuleIR) -> list[str]:
     if vclass == "missing_authentication" and not ir.conditions:
         out.append("spec says missing_authentication but this rule blocks the route unconditionally, so logged-in "
                    "users are blocked too; use an auth gate instead: {target: CREDENTIALS, operator: absent}")
+    elif vclass == "missing_authentication" and all(c.target in ("REQUEST_FILENAME", "REQUEST_BASENAME")
+                                                     for c in ir.conditions):
+        out.append("spec says missing_authentication but this rule only looks at the path, so it blocks logged-in "
+                   "users too (a lockdown); add {target: CREDENTIALS, operator: absent} or drop the rule")
     if gate and "GET" not in methods:
         out.append("this auth gate does not cover GET: unauthenticated reads of the route leak data; add GET and "
                    "HEAD unless the code serves the route for the listed methods only")
@@ -352,7 +360,38 @@ def _class_warnings(args: dict[str, Any], ir: RuleIR) -> list[str]:
     return out
 
 
-def run_patch_test(args: dict[str, Any], cve: str, judge: Judge) -> dict[str, Any]:
+def _ungrounded_segments(ir: RuleIR, seen: str) -> list[str]:
+    """Literal route segments that appear nowhere, as a whole word, in what the agent read (advisory, fix diff, code
+    hints, repository outputs). Mount prefixes and API versions are often configured in another file; an invented
+    segment makes a route rule miss every real request. Placeholders ({id}, <id>, :id, *) are ignored. (A stricter
+    variant - the segment must touch a '/' - also flagged 3 of 25 correct development patches instead of 1.)"""
+    if not seen or ir.scope is None or ir.scope.path.match not in ("route", "prefix", "suffix", "exact"):
+        return []
+    low = seen.lower()
+    out: list[str] = []
+    for path in [ir.scope.path.value, *ir.scope.path.alternatives]:
+        for seg in path.strip("/").split("/"):
+            s = seg.lower()
+            if not re.search(r"[a-z]", s) or s[:1] in "{<:*$" or s in out:
+                continue
+            if not re.search(r"(?<![a-z0-9_-])" + re.escape(s) + r"(?![a-z0-9_-])", low):
+                out.append(s)
+    return out
+
+
+def _grounding_warning(ir: RuleIR, seen: str) -> list[str]:
+    bad = _ungrounded_segments(ir, seen)
+    if not bad:
+        return []
+    assert ir.scope is not None
+    return [f"route segment(s) {bad} of '{ir.scope.path.value}' appear nowhere in the advisory, the fix diff or "
+            f"the code you read: mount prefixes and API versions are usually configured elsewhere, and "
+            f"one invented segment makes the rule miss every real request. Keep only segments you saw "
+            f"(path_match='route' matches them wherever they appear in the path), or confirm the full route in the "
+            f"code; if no segment is certain and a condition names a specific field, use path_match='any'"]
+
+
+def run_patch_test(args: dict[str, Any], cve: str, judge: Judge, seen: str = "") -> dict[str, Any]:
     try:
         irs = _rules(args)
     except ValidationError as e:
@@ -361,7 +400,7 @@ def run_patch_test(args: dict[str, Any], cve: str, judge: Judge) -> dict[str, An
         return {"valid": False, "errors": [f"rules is empty: {_RULE_HINT}"]}
     out: dict[str, Any] = {"valid": True, "rules": [
         {"explanation": explain(ir), "lint": lint(ir, relaxed_any=True),
-         "warnings": warnings(ir) + _class_warnings(args, ir)}
+         "warnings": warnings(ir) + _class_warnings(args, ir) + _grounding_warning(ir, seen)}
         for ir in irs]}
     seclang = compile_patch(irs, cve, robust=True)
     err = judge.compile(seclang)
@@ -450,7 +489,7 @@ def _flat(ir: RuleIR) -> dict[str, Any]:
 
 
 def self_check(irs: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benign: list[dict[str, Any]],
-               judge: Judge, tested: bool, spec: dict[str, Any] | None = None) -> list[str]:
+               judge: Judge, tested: bool, spec: dict[str, Any] | None = None, seen: str = "") -> list[str]:
     """Problems of the final patch on every example the agent itself proposed (all of its tests) and on its own
     spec's class warnings, or [] if clean."""
     if not tested:
@@ -505,6 +544,10 @@ def self_check(irs: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benig
     for i, ir in enumerate(irs):
         probs += [f"rule {i + 1}: {w}" for w in _class_warnings(args, ir) if not w.startswith("spec says ssrf")
                   and not w.startswith("spec says open_redirect")]
+        probs += [f"rule {i + 1}: {w}" for w in _grounding_warning(ir, seen)]
+    for i in gate_conflicts(irs, cve, judge):
+        probs.append(f"rule {i + 1} blocks a plain logged-in request (no payload) to a route your auth gate protects: "
+                     f"it locks legitimate users out; drop it, or give it a condition only the attack matches")
     if probs:
         probs.append("fix these and submit again (a second submission is accepted as is)")
     return probs
@@ -527,6 +570,7 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
         context += ("\n\n=== Repository ===\n" + (f"Snapshot at the fix commit: {len(repo.files)} source files."
                                                    if has_repo else "No repository snapshot is available."))
     context += _hints_block(cve, repo if has_repo else None)
+    seen = [context]  # everything the agent read: route segments are checked against it (never against the probe)
     sizes["repo_files"] = len(repo.files) if has_repo else 0
     p = Proposal(cve=cve, condition="E6", decision="ABSTAIN", model=client.model, context_chars=sizes)
     contents: list[dict[str, Any]] = [{"role": "user", "parts": [{"text": context}]}]
@@ -560,11 +604,12 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
         if name in ("list_files", "grep", "read_file") and has_repo and repo_calls < MAX_REPO_CALLS:
             repo_calls += 1
             result = {"output": _repo_call(repo, name, args), "repo_calls_left": MAX_REPO_CALLS - repo_calls}
+            seen.append(result["output"])
         elif name == "test_patch" and p.tests_used < MAX_TESTS:
             p.tests_used += 1
             own_attacks += list((args.get("attack_examples") or [])[:6])
             own_benign += list((args.get("benign_examples") or [])[:6])
-            result = run_patch_test(args, cve, judge)
+            result = run_patch_test(args, cve, judge, seen="\n".join(seen))
             result["tests_left"] = MAX_TESTS - p.tests_used
         elif name == "abstain":
             p.decision, p.abstain_reason = "ABSTAIN", args.get("reason") or "ADVISORY_TOO_THIN"
@@ -589,7 +634,7 @@ def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tu
             if not problems and not rejected_once:
                 # One repair chance: replay everything the agent itself proposed (never the probe) on the final patch.
                 problems = self_check(irs, cve, own_attacks, own_benign, judge, tested=p.tests_used > 0,
-                                      spec=args.get("spec"))
+                                      spec=args.get("spec"), seen="\n".join(seen))
                 rejected_once = bool(problems)
             if not problems:
                 p.decision = "RULE"
@@ -638,6 +683,41 @@ def _routes(ir: RuleIR) -> set[str]:
     return {"/" + "/".join(x for x in v.lower().split("/") if x) for v in ir.scope.path.all_values()}
 
 
+def _is_gate(ir: RuleIR) -> bool:
+    return any(c.target == "CREDENTIALS" for c in ir.conditions)
+
+
+def _gated_requests(rules: list[RuleIR]) -> list[HttpRequest]:
+    """A plain logged-in request (no payload) to every literal route an auth gate protects."""
+    out: list[HttpRequest] = []
+    for ir in rules:
+        if not _is_gate(ir) or ir.scope is None or ir.scope.path.match in ("any", "regex"):
+            continue
+        method = "GET" if "GET" in ir.scope.methods else ir.scope.methods[0]
+        for v in ir.scope.path.all_values():
+            path = "/" + "/".join(x for x in v.split("/") if x)
+            headers = {k: list(x) for k, x in DEFAULT_HEADERS.items()}
+            headers.update({"Authorization": ["Bearer 0f3c9a7e51d24b68"], "Cookie": ["session=8d1e4b7a2c905f36"]})
+            out.append(HttpRequest(id=f"gated{len(out)}", method=method, uri=path, headers=headers))
+    return out
+
+
+def gate_conflicts(rules: list[RuleIR], cve: str, judge: Judge) -> list[int]:
+    """Indexes of non-gate rules that block a plain logged-in request to a route an auth gate of the same patch
+    protects: a lockdown in disguise (e.g. a path-only regex) that locks legitimate users out."""
+    reqs = _gated_requests(rules)
+    bad: list[int] = []
+    if not reqs:
+        return bad
+    for i, ir in enumerate(rules):
+        if _is_gate(ir):
+            continue
+        res = judge.evaluate(reqs, Profile(crs=False, rules=compile_patch([ir], cve, robust=True)))
+        if any(r.interrupted for r in res):
+            bad.append(i)
+    return bad
+
+
 def drop_subsumed_lockdowns(rules: list[RuleIR]) -> list[RuleIR]:
     """Ensemble merge (v4.2): when one member locks a route down unconditionally and another member wrote a
     conditioned rule for the same route, keep the conditioned rule - the union would otherwise block every
@@ -666,6 +746,8 @@ def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Pr
     benign = [b for m, _ in members for b in _benign_examples(m.transcript)]
     submitted = len(rules)
     rules = drop_subsumed_lockdowns(rules)
+    conflicts = set(gate_conflicts(rules, cve, judge))
+    rules = [ir for i, ir in enumerate(rules) if i not in conflicts]
     rules = benign_regression(rules, cve, benign, judge)
     first = members[0][0]
     p = Proposal(cve=cve, condition=condition, decision="ABSTAIN", model=client.model,

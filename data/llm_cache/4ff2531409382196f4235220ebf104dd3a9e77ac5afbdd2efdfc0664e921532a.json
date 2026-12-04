@@ -1,0 +1,178 @@
+{
+ "request_sha256": "4ff2531409382196f4235220ebf104dd3a9e77ac5afbdd2efdfc0664e921532a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/api/config",
+           "method": "POST",
+           "body": "{\"proxyDomain\":\"evil.com\",\"monitoringConfig\":{\"webhookUrl\":\"https://evil.com/hook\"}}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"notificationType\":\"wechat\",\"webhookUrl\":\"https://evil.com/hook\"}",
+           "target": "/api/monitoring-config",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/api/monitoring-config"
+          },
+          {
+           "method": "GET",
+           "target": "/api/toggle-monitoring"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "rationale": "Block unauthenticated configuration modification requests lacking any credentials (CVE-2026-116070).",
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/api/config"
+          },
+          {
+           "path_match": "route",
+           "path": "/api/monitoring-config",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block unauthenticated access to monitoring-config endpoints (CVE-2026-116070).",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ]
+          },
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path": "/api/toggle-monitoring",
+           "path_match": "route",
+           "rationale": "Block unauthenticated access to toggle-monitoring endpoints (CVE-2026-116070)."
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "{\"theme\":\"dark\"}",
+           "method": "POST",
+           "target": "/api/config",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "connect.sid=s%3A123456"
+            }
+           ],
+           "content_type": "application/json"
+          },
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer secrettoken123"
+            }
+           ],
+           "target": "/api/monitoring-config",
+           "method": "GET"
+          },
+          {
+           "target": "/api/config",
+           "method": "GET"
+          },
+          {
+           "target": "/config",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "input_locations": [
+           "header",
+           "cookie",
+           "json_body"
+          ],
+          "attacker_inputs": "Unauthenticated POST /api/config, POST /api/monitoring-config, GET /api/monitoring-config, GET /api/toggle-monitoring without credentials.",
+          "capability": "Unauthenticated attackers can read sensitive monitoring config (webhookUrl, telegramToken) and overwrite configuration.",
+          "legitimate_traffic": "Authenticated administrators accessing configuration and monitoring endpoints, and public users requesting public configuration (GET /api/config).",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "vuln_class": "missing_authentication",
+          "surface_scope": "several_routes",
+          "invariant": "Configuration changes and sensitive monitoring endpoints require authentication credentials (session cookie or authorization header). Public configuration reads via GET /api/config remain accessible unauthenticated."
+         }
+        },
+        "id": "call_17787687652521376992"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 19528,
+   "candidatesTokenCount": 741,
+   "totalTokenCount": 21267,
+   "cachedContentTokenCount": 14233,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 19528
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14233
+    }
+   ],
+   "thoughtsTokenCount": 998,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "zp0Sa4abFMWHxs0P1Nur8AM"
+ }
+}

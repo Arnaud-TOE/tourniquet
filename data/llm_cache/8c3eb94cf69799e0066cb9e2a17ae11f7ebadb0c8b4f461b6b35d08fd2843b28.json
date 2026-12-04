@@ -1,0 +1,115 @@
+{
+ "request_sha256": "8c3eb94cf69799e0066cb9e2a17ae11f7ebadb0c8b4f461b6b35d08fd2843b28",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "POST/PUT/DELETE/GET/PATCH requests to /api/env/set, /api/env/add, /api/env/del, /api/deploy, /api/cache/clear, /api/cookie/save without ADMIN_TOKEN or with default token.",
+          "surface_scope": "several_routes",
+          "legitimate_traffic": "Normal API requests for search, bangumi, comments, and favorites (/api/v2/search/anime, /api/v2/bangumi, /api/v2/comment, /api/v2/favorite).",
+          "invariant": "Administrative endpoints require explicit admin authorization (ADMIN_TOKEN) and must not be accessed unauthenticated or with default token.",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "vuln_class": "missing_authentication",
+          "capability": "Modify server environment configuration, trigger redeployment, clear cache, or access admin management endpoints without authorization.",
+          "input_locations": [
+           "path",
+           "json_body"
+          ]
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block unauthenticated and default-token access to administrative environment, deploy, cache, and logs management endpoints (CVE-2026-116485).",
+           "path": "/api/env",
+           "more_paths": [
+            "/api/deploy",
+            "/api/cache",
+            "/api/logs"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route"
+          },
+          {
+           "path_match": "route",
+           "more_paths": [
+            "/api/ai/verify",
+            "/api/nipaplay/verify"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/api/cookie",
+           "rationale": "Block unauthenticated and default-token access to administrative cookie and verification management endpoints (CVE-2026-116485)."
+          }
+         ]
+        },
+        "id": "call_6535199870985168769"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 35479,
+   "candidatesTokenCount": 487,
+   "totalTokenCount": 36430,
+   "cachedContentTokenCount": 32288,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 35479
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 32288
+    }
+   ],
+   "thoughtsTokenCount": 464,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "uZ8Sa--nJNnOvdIPsuOB6Q4"
+ }
+}
