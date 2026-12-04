@@ -802,6 +802,34 @@ def benign_regression(rules: list[RuleIR], cve: str, benign: list[HttpRequest], 
     return kept
 
 
+def _member_calls(transcript: list[dict[str, Any]], name: str) -> list[dict[str, Any]]:
+    return [(s.get("call") or {}).get("args") or {} for s in transcript if (s.get("call") or {}).get("name") == name]
+
+
+def self_twin_regression(rules: list[RuleIR], cve: str, transcripts: list[list[dict[str, Any]]],
+                         judge: Judge) -> list[RuleIR]:
+    """v4.3 merge filter: drop a conditioned rule that blocks legitimate variants of either member's own attack
+    examples (authenticated variants only for an auth gate when a member's spec says the fix adds authentication).
+    One member's over-broad rule would otherwise sink the other member's correct one in the union."""
+    attacks: list[HttpRequest] = []
+    gate_ok = False
+    for t in transcripts:
+        tests = _member_calls(t, "test_patch")
+        attacks += [_example(e, i, f"m{len(attacks)}") for a in tests
+                    for i, e in enumerate((a.get("attack_examples") or [])[:6])]
+        specs = [a.get("spec") or {} for a in tests + _member_calls(t, "submit_patch")]
+        gate_ok = gate_ok or any(s.get("fix_kind") == "adds_authentication" for s in specs[-1:])
+    kept = []
+    for ir in rules:
+        if ir.conditions and attacks:
+            twins = _self_twins(attacks, gate_ok and _is_gate(ir))
+            prof = Profile(crs=False, rules=compile_patch([ir], cve, robust=True, wp_rest=True))
+            if twins and any(r.interrupted for r in judge.evaluate(twins, prof)):
+                continue
+        kept.append(ir)
+    return kept
+
+
 def _routes(ir: RuleIR) -> set[str]:
     assert ir.scope is not None
     return {"/" + "/".join(x for x in v.lower().split("/") if x) for v in ir.scope.path.all_values()}
@@ -873,6 +901,7 @@ def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Pr
     conflicts = set(gate_conflicts(rules, cve, judge))
     rules = [ir for i, ir in enumerate(rules) if i not in conflicts]
     rules = benign_regression(rules, cve, benign, judge)
+    rules = self_twin_regression(rules, cve, [m.transcript for m, _ in members], judge)
     first = members[0][0]
     p = Proposal(cve=cve, condition=condition, decision="ABSTAIN", model=client.model,
                  context_chars={"members": len(members), **first.context_chars})

@@ -64,3 +64,18 @@ def test_guessed_field_names_are_flagged_but_standard_headers_are_not():
     assert agent_v43._ungrounded_fields(real, seen) == []
     assert agent_v43._ungrounded_fields(header, seen) == []
     assert any("field name(s) ['server']" in w for w in agent_v43._grounding_warning(guessed, seen))
+
+
+def test_merge_drops_the_member_rule_that_blocks_legitimate_variants_and_keeps_the_surgical_one():
+    surgical = rule(["POST"], "route", "/api/cli-tools/cowork-settings",
+                    [{"target": "ARGS:command", "operator": "rx", "value": "(?i)^(?:curl|wget|sh|bash|nc)$"}])
+    gate = rule(["POST"], "route", "/api/cli-tools", [{"target": "CREDENTIALS", "operator": "absent"}])
+    attack = {"method": "POST", "target": "/api/cli-tools/cowork-settings", "content_type": "application/json",
+              "body": '{"customPlugins":[{"name":"p","command":"curl","args":["x"]}]}'}
+    t_public = [{"call": {"name": "test_patch", "args": {"attack_examples": [attack],
+                                                         "spec": {"fix_kind": "validates_or_escapes_input"}}}}]
+    t_private = [{"call": {"name": "test_patch", "args": {"attack_examples": [attack],
+                                                          "spec": {"fix_kind": "adds_authentication"}}}}]
+    with Judge() as j:
+        assert agent_v43.self_twin_regression([gate, surgical], "CVE-2099-0602", [t_public], j) == [surgical]
+        assert agent_v43.self_twin_regression([gate, surgical], "CVE-2099-0602", [t_private], j) == [gate, surgical]
