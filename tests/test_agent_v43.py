@@ -129,3 +129,10 @@ def test_end_to_end_ensemble_with_self_twins_and_fix_kind(tmp_path, monkeypatch)
     probs = member1[1]["result"]["problems"]
     assert any("legitimate variants" in x for x in probs) and any("anonymous visitors" in x for x in probs)
     assert p.decision == "RULE" and [r["conditions"][0]["target"] for r in p.ir["rules"]] == ["ARGS:command"]
+
+
+def test_and_of_two_named_fields_gets_a_test_time_warning():
+    both = rule(["POST"], "route", "/crawl", [{"target": "ARGS:server", "operator": "rx", "value": "^h"},
+                                              {"target": "ARGS:proxy", "operator": "rx", "value": "^h"}])
+    one = rule(["POST"], "route", "/crawl", [{"target": "ARGS:server", "operator": "rx", "value": "^h"}])
+    assert agent_v43._and_warning(both) and not agent_v43._and_warning(one)

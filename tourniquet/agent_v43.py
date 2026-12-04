@@ -442,6 +442,18 @@ def _ungrounded_fields(ir: RuleIR, seen: str) -> list[str]:
     return out
 
 
+def _and_warning(ir: RuleIR) -> list[str]:
+    """v4.3, test time only: conditions on two or more different named fields must ALL hold. On earlier development
+    patches every such rule (4) missed the probe; none of the protecting patches needed one."""
+    named = sorted({c.target for c in ir.conditions if _FIELD.match(c.target) and c.operator != "absent"
+                    and not c.negate})
+    if len(named) < 2:
+        return []
+    return [f"this rule fires only when ALL of {named} match in the same request: if the attacker can use any one "
+            f"of these inputs on its own, write one rule per input (rules are OR-ed); keep them together only when "
+            f"the attack needs both (e.g. an exact action name and that action's parameter)"]
+
+
 def _grounding_warning(ir: RuleIR, seen: str) -> list[str]:
     out = []
     fields = _ungrounded_fields(ir, seen)
@@ -493,7 +505,7 @@ def run_patch_test(args: dict[str, Any], cve: str, judge: Judge, seen: str = "")
         return {"valid": False, "errors": [f"rules is empty: {_RULE_HINT}"]}
     out: dict[str, Any] = {"valid": True, "rules": [
         {"explanation": explain(ir), "lint": lint(ir, relaxed_any=True),
-         "warnings": warnings(ir) + _class_warnings(args, ir) + _grounding_warning(ir, seen)}
+         "warnings": warnings(ir) + _class_warnings(args, ir) + _grounding_warning(ir, seen) + _and_warning(ir)}
         for ir in irs]}
     seclang = compile_patch(irs, cve, robust=True, wp_rest=True)
     err = judge.compile(seclang)
