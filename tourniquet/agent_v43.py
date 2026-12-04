@@ -50,7 +50,7 @@ from pydantic import ValidationError
 
 from .agent import _RULE, Proposal, _errors, _rule_ir, build_context
 from .judge_client import Judge, Profile
-from .llm import Gemini, function_call, usage
+from .llm import Client, function_call, usage
 from .models import HttpRequest
 from .mutations import mutate
 from .nuclei import DEFAULT_HEADERS
@@ -698,7 +698,7 @@ def _repo_call(repo: Repo, name: str, args: dict[str, Any]) -> str:
     return repo.read_file(str(args.get("path") or ""), int(args.get("start_line") or 1), int(args.get("n_lines") or 80))
 
 
-def propose_member(cve: str, client: Gemini, judge: Judge, use_repo: bool) -> tuple[Proposal, list[RuleIR]]:
+def propose_member(cve: str, client: Client, judge: Judge, use_repo: bool) -> tuple[Proposal, list[RuleIR]]:
     context, sizes = build_context(cve, "E3")
     repo = Repo(cve)
     has_repo = use_repo and repo.available()
@@ -896,7 +896,7 @@ def drop_subsumed_lockdowns(rules: list[RuleIR]) -> list[RuleIR]:
     return out
 
 
-def propose(cve: str, client: Gemini, judge: Judge, condition: str = "E6") -> Proposal:
+def propose(cve: str, client: Client, judge: Judge, condition: str = "E6") -> Proposal:
     """Two members (advisory + diff; + repository). The patch is the union of their rules (deduplicated)."""
     members = [propose_member(cve, client, judge, use_repo=False), propose_member(cve, client, judge, use_repo=True)]
     rules: list[RuleIR] = []

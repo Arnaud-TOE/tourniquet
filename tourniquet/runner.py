@@ -11,14 +11,14 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from . import agent, agent_v3, agent_v4, agent_v42, agent_v43, heuristic, memo
 from .classes import is_auth_class, template_info
 from .evaluator import Candidate
 from .judge_client import Judge
 from .ledger import build
-from .llm import Gemini
+from .llm import Client, Gemini, make_client
 from .nuclei import load_probe, withhold_probes
 from .rules import compile_rule, explain, rule_sha256
 from .sources.repo import snapshot
@@ -60,7 +60,8 @@ def _probe_text(pool: str, row: dict[str, Any]) -> str:
     return "\n\n".join(out)
 
 
-def _propose(pool: str, row: dict[str, Any], condition: str, client: Gemini | None, judge: Judge) -> agent.Proposal:
+def _propose(pool: str, row: dict[str, Any], condition: str, client: Client | None,
+             judge: Judge) -> agent.Proposal:
     cve = row["cve"]
     if condition == "E1":
         diff_path = DATA / "inputs" / cve / "fix.diff"
@@ -78,13 +79,14 @@ def _propose(pool: str, row: dict[str, Any], condition: str, client: Gemini | No
             snapshot(cve, fixm.get("urls", []))
         if condition == "E8":
             return agent_v43.propose(cve, client, judge, condition)
+        client = cast(Gemini, client)  # frozen agents v3-v4.2 were run on Gemini only
         if condition == "E7":
             return agent_v42.propose(cve, client, judge, condition)
         if condition == "E6":
             return agent_v4.propose(cve, client, judge, condition)
         return agent_v3.propose(cve, client, judge, condition)
     probe_text = _probe_text(pool, row) if condition == "E4" else ""
-    return agent.propose(cve, condition, client, judge, probe_text)
+    return agent.propose(cve, condition, cast(Gemini, client), judge, probe_text)
 
 
 def run(pool: str, condition: str, model: str | None, cves: list[str] | None = None, limit: int | None = None,
@@ -101,7 +103,7 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
         rows = rows[:limit]
     runs = DATA / pool / "runs"
     leaks = {r["cve"]: r for r in json.loads((DATA / pool / "leaks.json").read_text(encoding="utf-8"))["rows"]}
-    client = Gemini(model, cache_dir=DATA / "llm_cache") if condition != "E1" else None
+    client = make_client(model, cache_dir=DATA / "llm_cache") if condition != "E1" else None
     if client is None:
         cfg = "E1-heuristic"
     elif condition == "E5":

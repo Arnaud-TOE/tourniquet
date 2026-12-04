@@ -27,7 +27,7 @@ from typing import Any
 from . import agent_v43 as agent_v4  # the current frozen agent
 from .agent import DATA
 from .judge_client import Judge, Profile
-from .llm import Gemini
+from .llm import make_client
 from .mutations import mutate
 from .rules import RuleIR, compile_patch, explain, rule_sha256
 from .sources.fetch import Fetcher
@@ -127,7 +127,7 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
     inputs = fetch_inputs(cve, ghsa or [], fix_urls or [])
     if not inputs["advisory_chars"] and not inputs["diff_chars"]:
         raise RuntimeError(f"no public advisory or fix diff found for {cve}; pass --ghsa or --fix")
-    client = Gemini(model or agent_v4.DEFAULT_MODEL, cache_dir=DATA / "llm_cache")
+    client = make_client(model or agent_v4.DEFAULT_MODEL, cache_dir=DATA / "llm_cache")
     try:
         with Judge() as judge:
             print("[2/4] agent v4.2 is writing the patch (advisory + fix diff + vendor code)", file=sys.stderr,

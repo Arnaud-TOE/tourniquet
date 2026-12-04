@@ -12,7 +12,7 @@ import urllib.parse
 from pathlib import Path
 from typing import Any
 
-from .llm import Gemini, function_call, usage
+from .llm import Client, function_call, usage
 from .nuclei import load_probe
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,7 +28,7 @@ TOOL = [{"name": "recall", "description": "What you remember about the vulnerabl
              "required": ["route", "parameter", "confidence"]}}]
 
 
-def ask(cve: str, client: Gemini) -> dict[str, Any]:
+def ask(cve: str, client: Client) -> dict[str, Any]:
     adv = json.loads((DATA / "inputs" / cve / "advisory.json").read_text(encoding="utf-8"))
     title = (adv.get("summary") or "").strip()[:200]
     q = f"{cve}" + (f" — {title}" if title else "") + ": which HTTP route and which request parameter are involved?"
