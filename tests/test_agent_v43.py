@@ -79,3 +79,53 @@ def test_merge_drops_the_member_rule_that_blocks_legitimate_variants_and_keeps_t
     with Judge() as j:
         assert agent_v43.self_twin_regression([gate, surgical], "CVE-2099-0602", [t_public], j) == [surgical]
         assert agent_v43.self_twin_regression([gate, surgical], "CVE-2099-0602", [t_private], j) == [gate, surgical]
+
+
+class FakeGemini:
+    model = "fake"
+
+    def __init__(self, calls):
+        self.calls = list(calls)
+
+    def generate(self, system, contents, tools, allowed):
+        name, args = self.calls.pop(0)
+        return {"modelVersion": "fake-1", "usageMetadata": {"promptTokenCount": 1, "candidatesTokenCount": 1},
+                "candidates": [{"content": {"role": "model", "parts": [{"functionCall": {"name": name,
+                                                                                         "args": args}}]}}]}
+
+
+def test_end_to_end_ensemble_with_self_twins_and_fix_kind(tmp_path, monkeypatch):
+    import json
+
+    from tourniquet import agent
+    d = tmp_path / "inputs" / "CVE-2099-0603"
+    d.mkdir(parents=True)
+    (d / "advisory.json").write_text(json.dumps({"text": "Unauthenticated RCE: /api/cli-tools/cowork-settings "
+                                                         "stores customPlugins whose command is executed."}))
+    monkeypatch.setattr(agent, "DATA", tmp_path)
+    spec = {"vuln_class": "command_injection", "capability": "run commands", "invariant": "no plugin commands",
+            "attacker_inputs": "customPlugins[].command", "legitimate_traffic": "settings saves",
+            "surface_scope": "one_route", "methods": ["POST"], "input_locations": ["json_body"],
+            "fix_kind": "validates_or_escapes_input"}
+    gate = {"rationale": "g", "methods": ["POST"], "path_match": "route", "path": "/api/cli-tools",
+            "conditions": [{"target": "CREDENTIALS", "operator": "absent"}]}
+    cmd = {"rationale": "c", "methods": ["POST"], "path_match": "route", "path": "/api/cli-tools/cowork-settings",
+           "conditions": [{"target": "ARGS:command", "operator": "rx", "value": "(?i)^(?:curl|wget|sh|bash|nc)$"}]}
+    attack = [{"method": "POST", "target": "/api/cli-tools/cowork-settings", "content_type": "application/json",
+               "body": '{"customPlugins":[{"name":"p","command":"curl","args":["x"]}]}'}]
+    benign = [{"method": "POST", "target": "/api/cli-tools/cowork-settings", "content_type": "application/json",
+               "body": '{"baseUrl":"https://api.example.org"}'}]
+    fake = FakeGemini([
+        ("test_patch", {"spec": spec, "rules": [gate, cmd], "attack_examples": attack, "benign_examples": benign}),
+        ("submit_patch", {"spec": spec, "rules": [gate, cmd]}),   # rejected once: twins blocked, gate warning
+        ("submit_patch", {"spec": spec, "rules": [gate, cmd]}),   # accepted as is
+        ("test_patch", {"spec": spec, "rules": [cmd], "attack_examples": attack, "benign_examples": benign}),
+        ("submit_patch", {"spec": spec, "rules": [cmd]}),
+    ])
+    with Judge() as j:
+        p = agent_v43.propose("CVE-2099-0603", fake, j, "E8")  # type: ignore[arg-type]
+    member1 = p.transcript[0]["transcript"]
+    assert member1[0]["result"]["legitimate_variants_of_your_attacks_blocked"] != "none"
+    probs = member1[1]["result"]["problems"]
+    assert any("legitimate variants" in x for x in probs) and any("anonymous visitors" in x for x in probs)
+    assert p.decision == "RULE" and [r["conditions"][0]["target"] for r in p.ir["rules"]] == ["ARGS:command"]
