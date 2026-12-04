@@ -136,3 +136,13 @@ def test_and_of_two_named_fields_gets_a_test_time_warning():
                                               {"target": "ARGS:proxy", "operator": "rx", "value": "^h"}])
     one = rule(["POST"], "route", "/crawl", [{"target": "ARGS:server", "operator": "rx", "value": "^h"}])
     assert agent_v43._and_warning(both) and not agent_v43._and_warning(one)
+
+
+def test_self_twins_the_bare_engine_rejects_are_ignored():
+    gate = rule(["POST"], "prefix", "/documents", [{"target": "CREDENTIALS", "operator": "absent"}])
+    upload = [{"method": "POST", "target": "/documents/upload", "content_type": "multipart/form-data",
+               "body": "test file content"}]
+    spec = {"vuln_class": "missing_authentication", "fix_kind": "adds_authentication"}
+    with Judge() as j:
+        probs = agent_v43.self_check([gate], "CVE-2099-0604", upload, [], j, tested=True, spec=spec)
+    assert not any("legitimate variants" in p for p in probs)

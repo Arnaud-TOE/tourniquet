@@ -484,10 +484,20 @@ def _self_twins(attacks: list[HttpRequest], gate_ok: bool) -> list[HttpRequest]:
     return [t for t in ts.twins if not gate_ok or ts.categories.get(t.id, "").endswith("auth")]
 
 
+def _passable_self_twins(attacks: list[HttpRequest], gate_ok: bool, judge: Judge) -> list[HttpRequest]:
+    """Self-twins the bare engine lets through: a variant the engine rejects with no rule at all (e.g. a multipart
+    body replaced by a plain value, which fails body parsing) says nothing about the patch."""
+    twins = _self_twins(attacks, gate_ok)
+    if not twins:
+        return []
+    base = judge.evaluate(twins, Profile(crs=False, rules=""))
+    return [t for t, r in zip(twins, base, strict=True) if not r.interrupted]
+
+
 def _blocked_self_twins(irs: list[RuleIR], spec: dict[str, Any], attacks: list[HttpRequest], judge: Judge,
                         prof: Profile) -> list[str]:
     gate_ok = spec.get("fix_kind") == "adds_authentication" and any(_is_gate(ir) for ir in irs)
-    twins = _self_twins(attacks, gate_ok)
+    twins = _passable_self_twins(attacks, gate_ok, judge)
     if not twins:
         return []
     res = judge.evaluate(twins, prof)
@@ -834,7 +844,7 @@ def self_twin_regression(rules: list[RuleIR], cve: str, transcripts: list[list[d
     kept = []
     for ir in rules:
         if ir.conditions and attacks:
-            twins = _self_twins(attacks, gate_ok and _is_gate(ir))
+            twins = _passable_self_twins(attacks, gate_ok and _is_gate(ir), judge)
             prof = Profile(crs=False, rules=compile_patch([ir], cve, robust=True, wp_rest=True))
             if twins and any(r.interrupted for r in judge.evaluate(twins, prof)):
                 continue
