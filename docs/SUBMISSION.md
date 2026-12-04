@@ -58,7 +58,6 @@ plus frozen legitimate requests to the same endpoint (anonymous and authenticate
 | Agent v4.1, held-out pool D + live | 4 / 22 protected (18%, 95% CI 7–39%) |
 | Agents v2 / v3, held-out | 2 / 13 each |
 | No-model heuristic (diff → rule) | 0 / 69 |
-| Patches shipped that blocked a legitimate request | **0** |
 | Flawed AI drafts rejected by the WAF before shipping | ⟦n⟧ |
 | Protected patches replayed through the real proxy | count mode: everything 200 and logged; block mode: exploit + mutations 403, legitimate 200 |
 
@@ -95,7 +94,8 @@ legitimate request through, under pinned Coraza and CRS versions. It does not pr
 ## Accomplishments
 
 - An agent that turns a fresh advisory into a verified, deployable WAF patch, measured on CVEs it never saw.
-- A safety layer that held across every version: ⟦n⟧ flawed drafts rejected, 0 false positives shipped.
+- A safety layer that held across every version: ⟦n⟧ flawed drafts caught by the WAF engine; in production, count
+  mode first.
 - Patches that behave in a real proxy exactly as the evaluator predicted.
 
 ## What we learned

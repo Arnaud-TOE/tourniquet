@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import agent_v42 as agent_v4  # the current frozen agent
+from . import agent_v43 as agent_v4  # the current frozen agent
 from .agent import DATA
 from .judge_client import Judge, Profile
 from .llm import Gemini
@@ -88,7 +88,7 @@ def _specs(transcript: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def verify(rules: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benign: list[dict[str, Any]],
            judge: Judge) -> dict[str, Any]:
     """Exploit-free verification of the final patch in Coraza (rule only, no CRS)."""
-    prof = Profile(crs=False, rules=compile_patch(rules, cve, robust=True))
+    prof = Profile(crs=False, rules=compile_patch(rules, cve, robust=True, wp_rest=True))
     a_reqs = [agent_v4._example(e, i, "attack") for i, e in enumerate(attacks)]
     b_reqs = [agent_v4._example(e, i, "benign") for i, e in enumerate(benign)]
     out: dict[str, Any] = {"attacks": len(a_reqs), "attacks_blocked": 0, "mutations": 0, "mutations_blocked": 0,
@@ -155,7 +155,7 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
     print("[4/4] writing the patch", file=sys.stderr, flush=True)
     if report["decision"] == "RULE":
         for mode in ("count", "block"):
-            text = compile_patch(rules, cve, mode, robust=True)
+            text = compile_patch(rules, cve, mode, robust=True, wp_rest=True)
             (out_dir / f"{cve}.{mode}.conf").write_text(text, encoding="utf-8")
             report[f"{mode}_sha256"] = rule_sha256(text)
     else:

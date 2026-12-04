@@ -103,8 +103,9 @@ def run(pool: str, cve: str, condition: str) -> dict[str, Any]:
     if "rules" in (cand["ir"] or {}):  # agent v4 patches: several independent rules
         irs = [RuleIR.model_validate(x) for x in cand["ir"]["rules"]]
         robust = condition >= "E7"  # agent v4.2+: robust compiler mode (any-depth fields, raw XML bodies)
-        block = compile_patch(irs, cve, "block", robust=robust)
-        count = compile_patch(irs, cve, "count", robust=robust)
+        wp = condition >= "E8"  # agent v4.3+: WordPress /wp-json/ rules also cover ?rest_route=
+        block = compile_patch(irs, cve, "block", robust=robust, wp_rest=wp)
+        count = compile_patch(irs, cve, "count", robust=robust, wp_rest=wp)
     else:
         ir = RuleIR.model_validate(cand["ir"])
         block, count = compile_rule(ir, cve, mode="block"), compile_rule(ir, cve, mode="count")

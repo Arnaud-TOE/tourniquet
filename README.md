@@ -43,13 +43,14 @@ files by `python -m tourniquet.cli report` ([`docs/RESULTS.md`](docs/RESULTS.md)
 | Earlier agents v2 / v3 (13 held-out CVEs) | 2 / 2 |
 | No-model heuristic | 0 of 69 |
 | **Agent v4.2**: held-out pool E + live | *running Dec 4–5; pool E was frozen before v4.2 was written* |
-| Patches shipped that blocked a legitimate request | **0** (by construction: any benign hit means no patch) |
 <!-- results:end -->
 
 **What "protected" means.** The frozen patch blocks the hidden public exploit and its evasion variants. It also
 lets through every frozen legitimate request to the same endpoint, under pinned Coraza and CRS versions. It
-does **not** prove the vulnerability is fixed: a different exploit path may exist. Patches ship in count mode
-first.
+does **not** prove the vulnerability is fixed: a different exploit path may exist. A patch that blocks any frozen
+legitimate request counts as a failure, never as protected. In production there is no hidden legitimate traffic
+to check against: Tourniquet verifies the patch against its own legitimate requests and their variants, then
+ships it in **count mode first**, so the hit log shows any false positive before blocking.
 
 ## How it got better — and how we kept ourselves honest
 

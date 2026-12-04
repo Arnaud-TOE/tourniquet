@@ -305,15 +305,39 @@ def _cross_origin_links(target: str) -> list[str]:
     return [f'SecRule {target} "!@streq {s}://%{{request_headers.host}}" "t:none' for s in ("http", "https")]
 
 
+def _wp_rest_twin(ir: RuleIR) -> RuleIR | None:
+    """WordPress serves every REST route twice: /wp-json/<ns>/<route> and ?rest_route=/<ns>/<route> on any path
+    (/, /index.php). For a rule scoped to /wp-json/... routes: the same rule keyed on ARGS_GET:rest_route."""
+    if ir.scope is None or ir.scope.path.match in ("any", "regex"):
+        return None
+    rests = []
+    for v in ir.scope.path.all_values():
+        segs = [x for x in v.lower().split("/") if x]
+        if "wp-json" in segs and segs.index("wp-json") < len(segs) - 1:
+            rests.append("/+".join(re.escape(x) for x in segs[segs.index("wp-json") + 1:]))
+    if not rests:
+        return None
+    body = rests[0] if len(rests) == 1 else "(?:" + "|".join(rests) + ")"
+    cond = Condition(target="ARGS_GET:rest_route", operator="rx", value=f"(?i)^/*{body}(?:/|$)",
+                     transforms=["urlDecodeUni"])
+    scope = ir.scope.model_copy(update={"path": PathScope(match="any", value="/")})
+    return ir.model_copy(update={"scope": scope, "conditions": [cond, *ir.conditions]})
+
+
 def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block", salt: str = "",
-                 robust: bool = False) -> str:
+                 robust: bool = False, wp_rest: bool = False) -> str:
     """Compile a RULE IR into one SecLang chained rule. Raises ValueError for an ABSTAIN.
 
     ``robust`` (agent v4.2 and later): named parameters match at any JSON depth and as arrays, and raw XML / SOAP
-    bodies are made visible to REQUEST_BODY on the patched route. Older agents compile exactly as frozen.
+    bodies are made visible to REQUEST_BODY on the patched route. ``wp_rest`` (agent v4.3): a rule scoped to a
+    WordPress /wp-json/ route also covers the ?rest_route= form. Older agents compile exactly as frozen.
     """
     if ir.decision != "RULE" or ir.scope is None:
         raise ValueError("cannot compile an abstention")
+    twin = _wp_rest_twin(ir) if wp_rest else None
+    if twin is not None:
+        return "\n".join([compile_rule(ir, cve, mode, salt, robust),
+                          compile_rule(twin, cve, mode, salt + "wp", robust)])
     rid = rule_id(cve, salt)
     action = "deny,status:403" if mode == "block" else "pass"
     msg = f"tourniquet virtual patch for {cve}"
@@ -369,13 +393,14 @@ def compile_rule(ir: RuleIR, cve: str, mode: Literal["block", "count"] = "block"
 
 
 def compile_patch(rules: list[RuleIR], cve: str, mode: Literal["block", "count"] = "block",
-                  robust: bool = False) -> str:
+                  robust: bool = False, wp_rest: bool = False) -> str:
     """Several independent rules (OR): a request is blocked if any rule matches. Each gets its own ids."""
     if not rules:
         raise ValueError("empty patch")
     if len(rules) == 1:
-        return compile_rule(rules[0], cve, mode, robust=robust)
-    return "\n".join(compile_rule(ir, cve, mode, salt=f"r{i}", robust=robust) for i, ir in enumerate(rules))
+        return compile_rule(rules[0], cve, mode, robust=robust, wp_rest=wp_rest)
+    return "\n".join(compile_rule(ir, cve, mode, salt=f"r{i}", robust=robust, wp_rest=wp_rest)
+                     for i, ir in enumerate(rules))
 
 
 def rule_sha256(seclang: str) -> str:

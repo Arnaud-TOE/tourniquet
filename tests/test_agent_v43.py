@@ -1,0 +1,66 @@
+import pytest
+
+from tourniquet import agent_v42, agent_v43
+from tourniquet.judge_client import Judge, default_binary
+from tourniquet.rules import RuleIR
+
+pytestmark = pytest.mark.skipif(not default_binary().exists(), reason="judge binary not built")
+
+
+def rule(methods, match, path, conds):
+    return RuleIR(decision="RULE", scope={"methods": methods, "path": {"match": match, "value": path}},
+                  conditions=conds)
+
+
+ATTACK = [{"method": "GET", "target": "/api/fs/read?allowOutsideWorkspace=true&path=/etc/hosts"}]
+
+
+def test_presence_rule_on_a_parameter_legitimate_clients_send_is_caught_by_self_twins():
+    present = rule(["GET"], "route", "/api/fs/read", [{"target": "ARGS:allowOutsideWorkspace", "operator": "present"}])
+    value = rule(["GET"], "route", "/api/fs/read", [{"target": "ARGS:allowOutsideWorkspace", "operator": "rx",
+                                                     "value": "(?i)^(?:true|1|yes)$"}])
+    spec = {"vuln_class": "path_traversal", "fix_kind": "validates_or_escapes_input"}
+    with Judge() as j:
+        bad = agent_v43.self_check([present], "CVE-2099-0600", ATTACK, [], j, tested=True, spec=spec)
+        good = agent_v43.self_check([value], "CVE-2099-0600", ATTACK, [], j, tested=True, spec=spec)
+    assert any("legitimate variants of your own attack examples" in p for p in bad)
+    assert not any("legitimate variants" in p for p in good)
+
+
+def test_auth_gate_needs_a_fix_that_adds_authentication():
+    gate = rule(["GET", "HEAD"], "route", "/api/v1/loginmethod", [{"target": "CREDENTIALS", "operator": "absent"}])
+    attack = [{"method": "GET", "target": "/api/v1/loginmethod?organizationId=x"}]
+    with Judge() as j:
+        public = agent_v43.self_check([gate], "CVE-2099-0601", attack, [], j, tested=True,
+                                      spec={"vuln_class": "missing_authentication", "fix_kind": "filters_response"})
+        private = agent_v43.self_check([gate], "CVE-2099-0601", attack, [], j, tested=True,
+                                       spec={"vuln_class": "missing_authentication",
+                                             "fix_kind": "adds_authentication"})
+    assert any("legitimate variants" in p for p in public)
+    assert any("anonymous visitors still use this route" in p for p in public)
+    assert not any("legitimate variants" in p for p in private)  # authenticated variants pass the gate
+
+
+def test_wordpress_hints_and_rest_route_form():
+    php = ("add_action( 'wp_ajax_nopriv_formcraft3_get', 'fc_get' );\nadd_action('wp_ajax_formcraft3_get', 'fc_get');\n"
+           "register_rest_route( 'myplugin/v1', '/items/(?P<id>\\d+)', array() );")
+    actions, rest = agent_v43.wordpress_hints(php)
+    assert actions == ["formcraft3_get"] and rest == ["/wp-json/myplugin/v1/items/"]
+    assert "WordPress" in agent_v43.SYSTEM and "WordPress" not in agent_v42.SYSTEM
+
+
+def test_v43_hash_differs_and_v42_is_unchanged():
+    assert agent_v42.config_sha256("gemini-3.5-flash-lite", "high").startswith("f9a863d3")
+    assert agent_v43.config_sha256("gemini-3.5-flash-lite", "high") != agent_v42.config_sha256(
+        "gemini-3.5-flash-lite", "high")
+
+
+def test_guessed_field_names_are_flagged_but_standard_headers_are_not():
+    seen = "The handler reads $_GET['URL'] after checking the nonce."
+    guessed = rule(["GET"], "any", "/", [{"target": "ARGS:server", "operator": "rx", "value": "^https?://"}])
+    real = rule(["GET"], "any", "/", [{"target": "ARGS:url", "operator": "rx", "value": "^https?://"}])
+    header = rule(["GET"], "any", "/", [{"target": "REQUEST_HEADERS:X-Forwarded-For", "operator": "present"}])
+    assert agent_v43._ungrounded_fields(guessed, seen) == ["server"]
+    assert agent_v43._ungrounded_fields(real, seen) == []
+    assert agent_v43._ungrounded_fields(header, seen) == []
+    assert any("field name(s) ['server']" in w for w in agent_v43._grounding_warning(guessed, seen))
