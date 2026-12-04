@@ -159,3 +159,11 @@ def test_examples_the_bare_engine_rejects_count_neither_way():
         out = agent_v43.run_patch_test(args, "CVE-2099-0605", j)
     assert out["attack_examples_blocked"] == [False] and out["benign_examples_blocked"] == [False]
     assert "attack 0" in out["examples_rejected_by_the_engine_without_any_rule"]
+
+
+def test_gate_on_a_pre_login_route_is_flagged():
+    pre = rule(["GET"], "route", "/api/v1/loginmethod", [{"target": "CREDENTIALS", "operator": "absent"}])
+    ok = rule(["GET"], "route", "/api/v1/documents", [{"target": "CREDENTIALS", "operator": "absent"}])
+    spec = {"spec": {"vuln_class": "missing_authentication", "fix_kind": "adds_authentication"}}
+    assert any("BEFORE they have a session" in w for w in agent_v43._class_warnings(spec, pre))
+    assert not any("BEFORE they have a session" in w for w in agent_v43._class_warnings(spec, ok))

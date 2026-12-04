@@ -350,6 +350,11 @@ def _matches_url(c: Any) -> bool:
     return any(fires(u.lower() if "lowercase" in c.transforms else u) for u in _URL_SAMPLES)
 
 
+_PRELOGIN = re.compile(r"(?i)(?:^|/)(?:log[_-]?in\w*|sign[_-]?(?:in|up)\w*|register\w*|password\w*|reset\w*|"
+                       r"forgot\w*|oauth\w*|sso|saml\w*|callback\w*|auth[_-]?(?:status|methods?)\w*|public|"
+                       r"health\w*)(?:/|$)")
+
+
 def _class_warnings(args: dict[str, Any], ir: RuleIR) -> list[str]:
     """Playbook reminders triggered by the agent's own spec (never by the probe)."""
     vclass = str((args.get("spec") or {}).get("vuln_class") or "")
@@ -370,6 +375,11 @@ def _class_warnings(args: dict[str, Any], ir: RuleIR) -> list[str]:
     if gate and "GET" not in methods:
         out.append("this auth gate does not cover GET: unauthenticated reads of the route leak data; add GET and "
                    "HEAD unless the code serves the route for the listed methods only")
+    pre = [v for v in (ir.scope.path.all_values() if (gate and ir.scope) else []) if _PRELOGIN.search(v)]
+    if pre:
+        out.append(f"this auth gate covers {pre}, a route clients call BEFORE they have a session (login, sign-up, "
+                   f"password reset, OAuth/SSO, login methods, public or health endpoints): anonymous requests there "
+                   f"are legitimate; deny the attacker input instead, or abstain")
     fix_kind = str((args.get("spec") or {}).get("fix_kind") or "")
     if gate and fix_kind and fix_kind != "adds_authentication":
         out.append(f"this auth gate blocks every anonymous request, but your spec says the fix is {fix_kind}: "
