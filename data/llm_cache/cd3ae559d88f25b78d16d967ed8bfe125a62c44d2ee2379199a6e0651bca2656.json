@@ -1,0 +1,114 @@
+{
+ "request_sha256": "cd3ae559d88f25b78d16d967ed8bfe125a62c44d2ee2379199a6e0651bca2656",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "value": "(?i)^(?:JWT_SECRET|SESSION_SECRET|SESSION_COOKIE_NAME|RATE_LIMIT_TTL|RATE_LIMIT_MAX|ALLOW_SECURE_COOKIES|TOKEN_SALT_COMPLEXITY|ONBOARDING_COMPLETED|ONBOARDING_RECOVERY_TOKEN)$",
+             "operator": "rx",
+             "target": "ARGS_NAMES"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ],
+           "rationale": "Blocks unauthenticated mass assignment of sensitive InfraConfig keys such as JWT_SECRET and SESSION_SECRET via the POST /v1/onboarding/config endpoint."
+          }
+         ],
+         "spec": {
+          "surface_scope": "one_route",
+          "vuln_class": "other",
+          "legitimate_traffic": "Legitimate initial setup requests submitting valid onboarding configuration fields (e.g. VITE_ALLOWED_AUTH_PROVIDERS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MAILER_SMTP_ENABLE).",
+          "input_locations": [
+           "json_body"
+          ],
+          "methods": [
+           "POST"
+          ],
+          "attacker_inputs": "POST /v1/onboarding/config JSON body containing sensitive non-DTO configuration keys such as JWT_SECRET or SESSION_SECRET.",
+          "invariant": "The onboarding configuration endpoint must reject or block request bodies containing sensitive keys not declared in the onboarding DTO (such as JWT_SECRET and SESSION_SECRET).",
+          "capability": "An unauthenticated attacker can inject arbitrary sensitive InfraConfig keys like JWT_SECRET and SESSION_SECRET via mass assignment during initial setup."
+         },
+         "benign_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"MAILER_SMTP_ENABLE\": \"false\"}",
+           "target": "/v1/onboarding/config"
+          },
+          {
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"GOOGLE,EMAIL\", \"GOOGLE_CLIENT_ID\": \"client-id-123\", \"GOOGLE_CLIENT_SECRET\": \"client-secret-abc\"}",
+           "method": "POST",
+           "target": "/v1/onboarding/config",
+           "content_type": "application/json"
+          }
+         ],
+         "attack_examples": [
+          {
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"JWT_SECRET\": \"malicious_jwt_secret\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/v1/onboarding/config"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/v1/onboarding/config",
+           "method": "POST",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"SESSION_SECRET\": \"malicious_session_secret\"}"
+          },
+          {
+           "method": "POST",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"RATE_LIMIT_MAX\": \"0\"}",
+           "content_type": "application/json",
+           "target": "/v1/onboarding/config"
+          }
+         ]
+        },
+        "id": "call_16477952641344265886"
+       },
+       "thoughtSignature": "ErYJCrMJAVjVB3tbUzU1s9AJYYrc8qzj2SzBYYPuPCn9NAOaoXhNZvbYJSt4Xzfi8Z8YzIlQJPRzEptRFqStQC5LsMh9O7ZYt0AdgBOhfvKz5sFH7hf7nIk1izsajWCFdCGBsPJuyD8p+Dc0J+ePeEP/0MCDPUTCmFKoivSzyfZQRhy5GI/OBnfGB89cDWlSrmM3PUo1Br38Z+2Fof3IJGFDQ371p3p0y/+Vs1oB5L6ec+P/qLjDfDM4ZH6mVtexP5u2wREUJddDezyb3YNZ+5FsYtF9zhZj9jHggVfPNabJAm7DkB468Y0fQgPwT24i8GydZ/qK8B0XGkpX+OEWIGfLOGrMWAtBpyAHREWxAvoy2/ZX4pNmcfJdPb7SXcibZ9h/76hCvnFaaAc8joFEYUN/TEdA6aMR3QUbjMaJ/FPK2BcipWI9xYep/VasXfZxKHmlpPoSb+7JJs43BY4FCqNa40DhZPPUJerQb/exPqG26jm81epkMZtZUEZ/RtmNVo0XmRKQzDGppSRGo+ljDQaLDjaTniNTBWby0/B/gsG/cLicRb1sHe9WdsqIl4zsP/fRGGTDp6zLg7dau+i1kV02gRpeD3uqhf3SjbnfIs/BgYuNezwUYnfGsgclJFJ7kolWr6oqoXc5iRc45aSlz7/OxXKVo3pFL7vrckj2BHErAWRjW+qgpAz4mOaSYL0w8sBGtHemhrB3mcXvxhYPoOJlYQuG1dg9OYgUhaet/dht/Xa882q+jAOYQbn93pDGomTgiY15zvoeMogHShKXrlkPuQUJ21aGdlQJpLc4YlKN09Cil2j6JoYzMkeeRBcvaSbm2lScwsXrr3k5I8bZWBqIKAwAZTvsXNQIORSQw6q6VwGYDt+vVT/WK8N0S3jL69wwdXSf3QTEt222CjRbtEL2J3qzDoDMi9Em4U5n6uPpyHrFHxbynVNxgEqXefOHL56ptAo7OEUOUUatFRIFuAk+qBUcaTVhgCnypnupDSwkCqLUwYziNEwgXYwUw9mtmGmEisrAUqfKZ6St/BBE0jMYBNskr7JZNe8gsWVM4MrTgMM2PkYa5o7NufPO1DE1CxomNuIs5SFIPc9mDgV4AL98oRzGEAql+Y0KhAkDX+OnLphN37hBOTfpE/1EiXRVqiCxIzgM3lRy4+vuydR9I9u2BUTsxhrg8Yl6ErMrwNiN/O9EoJ05200LJqItQY+mx0Jt4JbbOKUjf+vE5sFskg8NfKdSMa60gn7EvQPrR3K7+QUg6d9ObW9h7nGHc7ZE3a4P3Jxqm38BdBkVBr98xhBAa/TMJ2TOgz11ffcjTK3QVw4f5rOw/7Yi/oHL9DUBeGflQ7wtUUHXATX7a2gwM1nAQL7pZMUWOEualuIGib4CMeaN7J1CguaoG5UxB/ONr75+hbmRbzIyJZMlxA0iSLCA0fgjtgqwjMIpRSoiH2wgoHzC89eZ+z4Nh4T0S851n48u/5LY6qQ5mR9Gc31HRDRof/hbdnNiu4fw6qJhpU1WnzNtzzFHS27w6hI1RaHxMAyclw85aL21Q8Bv70vsdzTGf9VelyOFsEqLM/kCXZ1DAMZ1uVIZDlh7CpI65vURddZOhCBs1nN/"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 29489,
+   "candidatesTokenCount": 682,
+   "totalTokenCount": 30466,
+   "cachedContentTokenCount": 24483,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 29489
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24483
+    }
+   ],
+   "thoughtsTokenCount": 295,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "gLUSa6_ICrDnvdIP5fi5iAc"
+ }
+}

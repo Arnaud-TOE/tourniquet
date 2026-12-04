@@ -1,0 +1,122 @@
+{
+ "request_sha256": "be0ca767594db2768a41484624b24a88b44cc99b275df0f919c17a656801f5d7",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/fs/read?path=/etc/passwd&allowOutsideWorkspace=true"
+          },
+          {
+           "method": "GET",
+           "target": "/api/fs/read?path=/etc/passwd&allowOutsideWorkspace=true&outsideFileGrant="
+          },
+          {
+           "method": "GET",
+           "target": "/api/fs/stat?path=/etc/passwd&allowOutsideWorkspace=true&outsideFileGrant=%20"
+          },
+          {
+           "method": "GET",
+           "target": "/api/fs/raw?path=/etc/passwd&allowOutsideWorkspace=true"
+          }
+         ],
+         "spec": {
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "vuln_class": "path_traversal",
+          "capability": "Read arbitrary files outside the workspace boundary (JWT secret, SSH keys, env vars) via file-serving endpoints.",
+          "input_locations": [
+           "query"
+          ],
+          "surface_scope": "several_routes",
+          "legitimate_traffic": "Legitimate file reads within workspace or outside file reads accompanied by a valid outsideFileGrant parameter.",
+          "attacker_inputs": "/api/fs/read, /api/fs/stat, /api/fs/raw with allowOutsideWorkspace=true query parameter and absolute path without a valid outsideFileGrant.",
+          "invariant": "File-serving endpoints requiring allowOutsideWorkspace=true must validate a valid outsideFileGrant parameter."
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "present"
+            },
+            {
+             "operator": "rx",
+             "value": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+             "negate": true,
+             "transforms": [
+              "trim"
+             ],
+             "target": "ARGS:outsideFileGrant"
+            }
+           ],
+           "path": "/api/fs/read",
+           "path_match": "route",
+           "rationale": "Block file read, stat, and raw endpoints when allowOutsideWorkspace is supplied without a valid UUID outsideFileGrant parameter, preventing arbitrary file reads outside the workspace.",
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/fs/read?path=package.json",
+           "method": "GET"
+          },
+          {
+           "target": "/api/fs/read?path=/home/user/secret.txt&allowOutsideWorkspace=true&outsideFileGrant=123e4567-e89b-12d3-a456-426614174000",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_14857532493440830907"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 36055,
+   "candidatesTokenCount": 602,
+   "totalTokenCount": 37300,
+   "cachedContentTokenCount": 28520,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 36055
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 28520
+    }
+   ],
+   "thoughtsTokenCount": 643,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "i7MSa7eMB-HPvdIPj6Oa0Qk"
+ }
+}

@@ -1,0 +1,144 @@
+{
+ "request_sha256": "51a1f712b0a02d41e78017bb0fe6dc8034699975b5b59ea251d0e64bebe2e9f3",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"JWT_SECRET\": \"malicious_jwt_secret\"}",
+           "target": "/onboarding/config"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"SESSION_SECRET\": \"malicious_session_secret\"}",
+           "target": "/onboarding/config"
+          },
+          {
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"RATE_LIMIT_MAX\": \"0\"}",
+           "target": "/onboarding/config",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "vuln_class": "other",
+          "attacker_inputs": "POST /v1/onboarding/config JSON body containing sensitive non-DTO configuration keys such as JWT_SECRET or SESSION_SECRET.",
+          "surface_scope": "one_route",
+          "legitimate_traffic": "Legitimate initial setup requests submitting valid onboarding configuration fields (e.g. VITE_ALLOWED_AUTH_PROVIDERS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, MAILER_SMTP_ENABLE).",
+          "input_locations": [
+           "json_body"
+          ],
+          "methods": [
+           "POST"
+          ],
+          "invariant": "The onboarding configuration endpoint must reject or block request bodies containing sensitive keys not declared in the onboarding DTO (such as JWT_SECRET and SESSION_SECRET).",
+          "capability": "An unauthenticated attacker can inject arbitrary sensitive InfraConfig keys like JWT_SECRET and SESSION_SECRET via mass assignment during initial setup."
+         },
+         "benign_examples": [
+          {
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"EMAIL\", \"MAILER_SMTP_ENABLE\": \"false\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/onboarding/config"
+          },
+          {
+           "method": "POST",
+           "target": "/onboarding/config",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\": \"GOOGLE,EMAIL\", \"GOOGLE_CLIENT_ID\": \"client-id-123\", \"GOOGLE_CLIENT_SECRET\": \"client-secret-abc\"}",
+           "content_type": "application/json"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Blocks POST requests to onboarding config containing JWT_SECRET in body.",
+           "path_match": "route",
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "value": "JWT_SECRET",
+             "target": "REQUEST_BODY",
+             "operator": "contains"
+            }
+           ],
+           "methods": [
+            "POST"
+           ]
+          },
+          {
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "value": "SESSION_SECRET",
+             "operator": "contains",
+             "target": "REQUEST_BODY"
+            }
+           ],
+           "rationale": "Blocks POST requests to onboarding config containing SESSION_SECRET in body.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route"
+          },
+          {
+           "methods": [
+            "POST"
+           ],
+           "rationale": "Blocks POST requests to onboarding config containing RATE_LIMIT_MAX in body.",
+           "path_match": "route",
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "value": "RATE_LIMIT_MAX",
+             "operator": "contains",
+             "target": "REQUEST_BODY"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_5592613672337058805"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 32743,
+   "candidatesTokenCount": 729,
+   "totalTokenCount": 34051,
+   "cachedContentTokenCount": 30588,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 32743
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 30588
+    }
+   ],
+   "thoughtsTokenCount": 579,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "mLUSa4acM5brkdUPhszwmQg"
+ }
+}

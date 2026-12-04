@@ -1,0 +1,116 @@
+{
+ "request_sha256": "1900243e97a9781dca9f521072c5321a8e3577cdd5d24770499b810cfdd308b2",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block unauthenticated requests to /api/cli-tools/* endpoints (CVE-2026-46339) by requiring credentials (cookie or authorization), preventing unauthenticated custom plugin registration and command execution.",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          },
+          {
+           "path": "/api/mcp",
+           "rationale": "Block unauthenticated requests to /api/mcp/* endpoints (CVE-2026-46339) by requiring credentials, preventing unauthenticated SSE triggering of registered MCP plugins.",
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          },
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "DELETE"
+           ],
+           "path": "/api/cli-tools/cowork-settings",
+           "path_match": "route",
+           "conditions": [
+            {
+             "value": "(?i)^(?:/bin/|/usr/bin/|/sbin/|/usr/sbin/)?(?:sh|bash|zsh|dash|ksh|csh|tcsh|nc|ncat|netcat|wget|curl|perl|ruby|python\\s+-c)$",
+             "target": "ARGS:command",
+             "operator": "rx"
+            }
+           ],
+           "rationale": "Defense-in-depth: block command injection in custom MCP plugin registration by rejecting shell interpreters and dangerous execution utilities in the command field."
+          }
+         ],
+         "spec": {
+          "invariant": "Endpoints under /api/cli-tools/ and /api/mcp/ must require authentication credentials and reject unauthorized command interpreters.",
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "vuln_class": "command_injection",
+          "capability": "Unauthenticated Remote Code Execution via unprotected MCP custom plugin registration and SSE trigger.",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "surface_scope": "several_routes",
+          "legitimate_traffic": "Authenticated dashboard users configuring safe MCP plugins (npx, node, etc.) with valid session tokens or cookies.",
+          "attacker_inputs": "POST /api/cli-tools/cowork-settings and GET /api/mcp/[plugin]/sse without credentials or with shell command payloads."
+         }
+        },
+        "id": "call_2950966356780582330"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20524,
+   "candidatesTokenCount": 562,
+   "totalTokenCount": 21956,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20524
+    }
+   ],
+   "thoughtsTokenCount": 870,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "c6ASa_v0CJKUkdUP3OnisQ0"
+ }
+}

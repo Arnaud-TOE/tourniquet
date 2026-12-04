@@ -1,0 +1,118 @@
+{
+ "request_sha256": "4306a69bb2c6f800d6eda6e25eb6426dd7ee04f66455c4d502f201493502cf8d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1%20UNION%20SELECT%201,2,3--"
+          },
+          {
+           "target": "/?author__not_in=1%27%20OR%20%271%27=%271",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=%2531%2527%2520OR%2520%2531%253D%2531"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1"
+          },
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1,2,3",
+           "method": "GET"
+          },
+          {
+           "target": "/posts?author__not_in=5",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Normal WordPress queries with valid author IDs or lists of IDs in author__not_in",
+          "capability": "SQL injection via author__not_in parameter in WordPress WP_Query and REST API batch/route confusion",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "DELETE"
+          ],
+          "attacker_inputs": "author__not_in query/body parameter",
+          "surface_scope": "global_middleware",
+          "invariant": "author__not_in parameter must not contain SQL injection syntax",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "vuln_class": "sql_injection"
+         },
+         "rules": [
+          {
+           "rationale": "Block SQL injection attempts in the author__not_in parameter across all paths using urlDecodeUni and detectSQLi.",
+           "path": "/",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni"
+             ],
+             "operator": "detectSQLi",
+             "target": "ARGS:author__not_in"
+            }
+           ],
+           "path_match": "any"
+          }
+         ]
+        },
+        "id": "call_4604587662064143094"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8143,
+   "candidatesTokenCount": 499,
+   "totalTokenCount": 9287,
+   "cachedContentTokenCount": 4066,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8143
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4066
+    }
+   ],
+   "thoughtsTokenCount": 645,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "RaMSa9HwL-nKkdUPtrrlyAk"
+ }
+}

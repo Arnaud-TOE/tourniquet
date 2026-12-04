@@ -1,0 +1,120 @@
+{
+ "request_sha256": "2be53c2d20e7a38c9a1c24c21b78ef3b508fdddb77c58de4de38ce0b2721b5e3",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:author__not_in",
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni"
+             ],
+             "operator": "detectSQLi"
+            }
+           ],
+           "path": "/",
+           "path_match": "any",
+           "rationale": "Block SQL injection attempts in the author__not_in parameter across all requests using path_match=any combined with a field condition."
+          }
+         ],
+         "spec": {
+          "input_locations": [
+           "query",
+           "json_body"
+          ],
+          "surface_scope": "global_middleware",
+          "capability": "Execute arbitrary SQL queries via author__not_in parameter in WP_Query / REST API batch endpoint",
+          "vuln_class": "sql_injection",
+          "attacker_inputs": "author__not_in parameter passed via query string or JSON body to WordPress REST API endpoints",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "legitimate_traffic": "Normal users querying posts with valid integer author IDs in author__not_in",
+          "invariant": "The author__not_in parameter must not contain SQL injection payloads or non-integer values"
+         },
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"requests\": [{\"path\": \"/wp/v2/posts\", \"method\": \"GET\", \"parameters\": {\"author__not_in\": \"1 UNION SELECT 1,2,3--\"}}]}",
+           "target": "/wp-json/batch/v1",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1%252520OR%2525201=1--"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1",
+           "method": "GET"
+          },
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1,2,3",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_9531711153232978011"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9884,
+   "candidatesTokenCount": 496,
+   "totalTokenCount": 10832,
+   "cachedContentTokenCount": 6101,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9884
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6101
+    }
+   ],
+   "thoughtsTokenCount": 452,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "2aISa4e3BKS-vdIPx-q66Qk"
+ }
+}

@@ -1,0 +1,117 @@
+{
+ "request_sha256": "caf3314d76fb64eabd31956ad0354b763fbe2f86110ce69edffd3be43490e00e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block file read, stat, and raw endpoints when allowOutsideWorkspace is supplied without an outsideFileGrant parameter, preventing arbitrary file reads outside the workspace.",
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "present"
+            },
+            {
+             "target": "ARGS:outsideFileGrant",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route",
+           "path": "/api/fs/read",
+           "methods": [
+            "GET",
+            "HEAD"
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/fs/read?path=/etc/passwd&allowOutsideWorkspace=true"
+          },
+          {
+           "target": "/api/fs/read?path=/etc/passwd&allowOutsideWorkspace=true&outsideFileGrant=",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/fs/stat?path=/etc/passwd&allowOutsideWorkspace=true"
+          },
+          {
+           "method": "GET",
+           "target": "/api/fs/raw?path=/etc/passwd&allowOutsideWorkspace=true"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/fs/read?path=package.json"
+          },
+          {
+           "target": "/api/fs/read?path=/home/user/secret.txt&allowOutsideWorkspace=true&outsideFileGrant=123e4567-e89b-12d3-a456-426614174000",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "capability": "Read arbitrary files outside the workspace boundary (JWT secret, SSH keys, env vars) via file-serving endpoints.",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "invariant": "File-serving endpoints requiring allowOutsideWorkspace=true must validate a cryptographic outsideFileGrant parameter.",
+          "legitimate_traffic": "Legitimate file reads within workspace or outside file reads accompanied by a valid outsideFileGrant parameter.",
+          "vuln_class": "path_traversal",
+          "surface_scope": "several_routes",
+          "attacker_inputs": "/api/fs/read, /api/fs/stat, /api/fs/raw with allowOutsideWorkspace=true query parameter and absolute path without outsideFileGrant."
+         }
+        },
+        "id": "call_7860327134893467495"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 34639,
+   "candidatesTokenCount": 529,
+   "totalTokenCount": 35865,
+   "cachedContentTokenCount": 32597,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 34639
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 32597
+    }
+   ],
+   "thoughtsTokenCount": 697,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "hbMSa-SWGLS_vdIP-NDg-Qg"
+ }
+}

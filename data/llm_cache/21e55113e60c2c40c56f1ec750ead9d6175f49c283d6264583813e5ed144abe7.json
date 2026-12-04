@@ -1,0 +1,94 @@
+{
+ "request_sha256": "21e55113e60c2c40c56f1ec750ead9d6175f49c283d6264583813e5ed144abe7",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Block unauthenticated SSRF in FormCraft non-submit actions (such as remote fetching/importing) that accept an external URL parameter while allowing legitimate form submissions that contain URL fields.",
+           "conditions": [
+            {
+             "target": "ARGS:action",
+             "operator": "rx",
+             "value": "(?i)^formcraft_"
+            },
+            {
+             "negate": true,
+             "value": "(?i)^formcraft_submit$",
+             "target": "ARGS:action",
+             "operator": "rx"
+            },
+            {
+             "target": "ARGS:url",
+             "value": "(?i)^(?:https?|ftp|file)://",
+             "operator": "rx"
+            }
+           ],
+           "path": "/",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "any"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "POST request with action=formcraft_... (non-submit) and url parameter",
+          "capability": "SSRF via FormCraft remote URL fetching",
+          "invariant": "FormCraft non-submission actions must not fetch arbitrary external URLs via user-supplied parameters",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "vuln_class": "ssrf",
+          "input_locations": [
+           "form_body",
+           "query"
+          ],
+          "surface_scope": "one_route",
+          "legitimate_traffic": "Normal FormCraft form submissions (formcraft_submit) even if they contain URL fields, and admin interactions"
+         }
+        },
+        "id": "call_9735023267376816422"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11216,
+   "candidatesTokenCount": 305,
+   "totalTokenCount": 11943,
+   "cachedContentTokenCount": 7299,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11216
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7299
+    }
+   ],
+   "thoughtsTokenCount": 422,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "6LASa7_3H5Tr7M8PrrH70AY"
+ }
+}

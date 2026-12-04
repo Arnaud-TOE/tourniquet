@@ -1,0 +1,130 @@
+{
+ "request_sha256": "8ca80e512cee78fd5e7fce3db0f4a87890be1174a22e3189a26ced131d5d2327",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/items/1/cover"
+          },
+          {
+           "target": "/api/authors/abc/image",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/me"
+          },
+          {
+           "method": "GET",
+           "target": "/api/search?q=audiobook"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "value": "/api/(?:items/[^/]+/cover|authors/[^/]+/image)"
+            }
+           ],
+           "rationale": "Block requests carrying cover or image paths in any argument/parameter under /api, preventing authentication bypass via unanchored regex matching in req.originalUrl (CVE-2026-71209).",
+           "path": "/api"
+          }
+         ],
+         "spec": {
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "invariant": "Requests that are not genuinely targeting public cover or image routes must not have cover or image paths in parameters.",
+          "legitimate_traffic": "Legitimate requests to /api/items/:id/cover, /api/authors/:id/image, and normal authenticated API requests.",
+          "surface_scope": "global_middleware",
+          "attacker_inputs": "Query or body parameters containing unanchored substrings matching /api/items/[^/]+/cover or /api/authors/[^/]+/image",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "capability": "Bypass authentication on protected or search endpoints by injecting cover/image paths into parameters.",
+          "vuln_class": "missing_authentication"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/me?r=/api/items/1/cover"
+          },
+          {
+           "target": "/api/search?q=test&r=/api/authors/abc/image",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/libraries?redirect=/api/items/xyz/cover"
+          }
+         ]
+        },
+        "id": "call_9344756698965526879"
+       },
+       "thoughtSignature": "ErsLCrgLAVjVB3urlCXaCPU1eS/sGzVIT+Z2AU5kmQ/t9krY6dmmhREaJ+WnY8UxJMWSkn4gCNgUqGpMhYpiBf7E6hf3UvL3ThKoen42NMCnEYMX3kKEaOrRwk2jZqQYxPT5LGTfddBhrhgPL4ym5X2T+4bcyvdH2cr63LEt4DoMyEgvC18D3t22O0T10VAtbDgA/7Gx3PPT/Q2freDJkkxobNVdN+MHVyJbIiHLf+P12LiqjRkJxNY5CkEhMn8H3mq3gIQN8WNCO5YSfoJ+rsTm9a5QdScPJRZQzaYMISDPahLz1UiuevXP6iKKPe+5aeE1cv220RUc3c+GwwJ4ulz1nLrgNWezr1RBdU4Y1pZabUqMX3wIYRInlUyGRiqT+qvYLC85zAc7WxcxHG4XAg1ct27o2omuU3tjVGhX21GsOuCk0+VmmGYHX3VITrPS8j4DtjaOIbIOJLIYU10t/inkAuq2vSWqJoXA5TUx7WVYgzQecyjA+4j7RdxhCqfmxEsploVSZ3w9TwhA1fQZNiv6NLz33OuDWzgZ0n7/DZ8FvxsJT9MfehEyjlDI6z6JDdtAiJkra3XdrhmMRDX3jKu7VPshYfpvMdhHwFKF7sgp4wHRhpuQ1wFlr9z7dLRY0572spMRpx4lsVIxO087R1jvtt73QGT0C+xwzshhKzKKqaZC0zqxxYAnqw8n5TcJvNczcxalyqAo8CLAJImOGKDQeM19/FMiqoOmGyDQMyXQ7Ng6ymUajdCfsXGftTRbsiLKW6gZARBeiAORbHOLx5qSuX2SOw/ic4S7S3b2o7TCl57YJQ/K+tvp9z2OZiEOUkhDDs6CRQNLvC+Cd62fg9NIlKuXjhAHv64bh00o2mGcaDGV+8Xv+zFvaLdkuHKZZPusXgsKQd/CtFRHxscq6HSYPx60eZGFBCKZMPSCupENyDhGBxH5btnPlo7+s4n73R8YSz11fpiyvAcA5zXvSLTosrXiBMbF6QsP7bu728hGxCljI7QsQ6FjmXeavKL0ZFZ9kGZGemYAjjyVMPGMbIm1iPb+H5Hi75/cu/1HkVHGJYA96/qohbcvqthzjZXJjkxSC7urgJS1FyZis4jIZfERmj6qjdvDqPmXyIoczBpk7gi8EotFLQtJiHoF8ZqnkyIlrYZLzYd88yXvxis1W6T4r0wKyIAfGLgUW3fZYqC7m5WK75Px82eBhZjZb5ReMl0TPP4xWpgcOHBxPKBfkk5iSKjPeqrZHDvFvc9o4S3URbAyUYH+/QYdlCWWEUjOSPHZRut7ysd9U3B8EBl7FnK21sX9ShBHE9QnLfk1WqsTnUviOiqhwY51czIa8FTXJ66Fg8VhO2jLc2ovUHBMo7K4NBPjsFiYTozX1+Km/elDg10XnkxOZpDGWm7ooGC8AZt25H+GwhpcSV8n5yKnHrZg8B0J7783nZKcSYUUMs3U9OxeCeM9KmMusXUb8/+mmNRBPSBfx0e7kPc7kIQoI922l69Wlm61a3iNGtDq7gFgaXtVU73ubLKk3UvYzLTN579lU+tu6gh/CQ5YQGuYdvk5gmRrQcc2+ni7hHNtpi0INd7EpJsUZOoL5yoV8CZOztdnd0jhvl1tFN0qUWtXXhuLWE1pdMqYnxn6nk17YA0xaNQWzG+NDheDYEc9+42b5LLFeF5/7riAGr9sKw/WeaoxY4mK4H44T1OKs939XgX0nOCFTz7KActwaWtAN8L69Z4BRb2qol95Nzi0rbhWWgE7mczBjFq6+fqYXSjMeLCALnPc8ywKeb4Dziquunmm8WhzcTY+eRZ5uJPxCDBgL0YLAKGUK2TnKf+UyKNjlfV1SfzQaSVTOOk0OaFYoH72toaCtKmMu4l7lLDnfj5Ktr+ggg0LANhyZL5WSDhzeFOI2Pau7V/oAQWUJPEcfhnQslEhOtgF/2oWIHIEhjMprlO70hz0FhjuddVWWB01"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11209,
+   "candidatesTokenCount": 514,
+   "totalTokenCount": 12067,
+   "cachedContentTokenCount": 8141,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11209
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8141
+    }
+   ],
+   "thoughtsTokenCount": 344,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "arESa_6TO7vnvdIP_ZLCmAc"
+ }
+}

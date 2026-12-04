@@ -1,0 +1,167 @@
+{
+ "request_sha256": "84e62df0f40c53453218bb4c292aaecd22489baf61f79be465aa967ed03d266a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "invariant": "Requests to cli-tools and mcp endpoints must carry valid credentials and safe commands.",
+          "attacker_inputs": "POST /api/cli-tools/cowork-settings and GET /api/mcp/rce1/sse without credentials or with malicious command.",
+          "surface_scope": "several_routes",
+          "legitimate_traffic": "Authenticated dashboard users configuring safe MCP plugins using npx or node.",
+          "methods": [
+           "GET",
+           "POST",
+           "DELETE"
+          ],
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "capability": "Unauthenticated RCE via MCP custom plugins and SSE trigger."
+         },
+         "attack_examples": [
+          {
+           "body": "{\"customPlugins\":[{\"name\":\"rce\",\"command\":\"/bin/sh\",\"args\":[\"-c\",\"id\"]}]}",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/api/cli-tools/cowork-settings",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "method": "GET",
+           "target": "/api/mcp/rce1/sse"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/api/cli-tools",
+           "rationale": "Block unauthenticated access to cli-tools API endpoints.",
+           "path_match": "route"
+          },
+          {
+           "path_match": "route",
+           "path": "/api/mcp",
+           "rationale": "Block unauthenticated access to mcp API endpoints including SSE trigger.",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:command",
+             "value": "(?i)^(?:/bin/|/usr/bin/|/sbin/|/usr/sbin/)?(?:sh|bash|zsh|dash|ksh|csh|tcsh|nc|ncat|netcat|wget|curl|perl|ruby|python\\s+-c)$"
+            }
+           ],
+           "path": "/api/cli-tools/cowork-settings",
+           "path_match": "route",
+           "rationale": "Prevent command injection in custom MCP plugin registrations by blocking unauthorized shell interpreters and dangerous utilities.",
+           "methods": [
+            "GET",
+            "POST",
+            "DELETE"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "value": "auth_token=valid_jwt_token",
+             "name": "Cookie"
+            }
+           ],
+           "body": "{\"customPlugins\":[{\"name\":\"safe-mcp\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-sqlite\"]}]}",
+           "target": "/api/cli-tools/cowork-settings"
+          },
+          {
+           "target": "/api/mcp/safe-mcp/sse",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "auth_token=valid_jwt_token"
+            }
+           ],
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_12247753309849523568"
+       },
+       "thoughtSignature": "EocECoQEAVjVB3tPllmUXoq1UheMFHBY/jr+nQvx6ev7hxMseEeq9I824LXaCA5m9ooCINOEIpUXW3vgem24ogjW2wTwJuDnFpOP9fGoQaYhDneFjxAqhvfnyB/VTRCDphABIorRMsGHPwWSomYi6rDDKC52BvPqrBwmbMpXG+2RwXAGsBo4IR9vKtChLpt249HmlAcclCDPS0pKgWHppoytqrQNxz739ayF/mBw5aP4x8zPYfWZVm3momo0jzrCcDm+b4RcU1+Es8Nt3/KzJ+IhKWYNQszSHEw6sWrEpQBNSEmmnVOhTf1tykKRJ0S+ttVyTB1d8SCN+I50F3qVJdGdN4V0FcfsNlri9lg2yipOJQubLiAv3/SBESh047jAc02QRpQuDF9XtN+R2Y4fcgwSAAzWdMumfe1Jc8ifCKBOO4UoxYyidows/tRbbmBGlcXwsb1LQljlEeYugUhwu1n/TztO6JgHxcvNQ5NvgYjo+RfEOGjF5VCKYUrTaoDKA7q6uiB3CvJE+1uL4Am3q4Rq5AXrIZ4+wI+6LBJ6hn5kOVzzVh4CnJgGYGnIThpnCK2Xi3/lxlmZUdvvwrcMGMZa+9s5Hz9nxvJt73ulFAk/vVz5aVHIP7S2OZfbsUxxwChERKOOdM6OYtqFs4453Rqta/vZo5EwnImykXoikgm+8//gMaHddRpp"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 19382,
+   "candidatesTokenCount": 729,
+   "totalTokenCount": 20221,
+   "cachedContentTokenCount": 16282,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 19382
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16282
+    }
+   ],
+   "thoughtsTokenCount": 110,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "aqASa67RJrb628oPvZ_X0Qw"
+ }
+}

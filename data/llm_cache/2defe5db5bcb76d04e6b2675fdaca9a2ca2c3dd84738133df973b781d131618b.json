@@ -1,0 +1,120 @@
+{
+ "request_sha256": "2defe5db5bcb76d04e6b2675fdaca9a2ca2c3dd84738133df973b781d131618b",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "any",
+           "conditions": [
+            {
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni"
+             ],
+             "target": "ARGS:author__not_in",
+             "negate": true
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/",
+           "rationale": "Ensure author__not_in parameter contains only digits, commas, and whitespace, preventing SQL injection and non-integer inputs."
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1",
+           "method": "GET"
+          },
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1,2,3",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Normal users querying posts with valid integer author IDs in author__not_in",
+          "capability": "Execute arbitrary SQL queries via author__not_in parameter in WP_Query / REST API batch endpoint",
+          "attacker_inputs": "author__not_in parameter passed via query string or JSON body to WordPress REST API endpoints",
+          "invariant": "The author__not_in parameter must contain only integer IDs and commas",
+          "vuln_class": "sql_injection",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "query",
+           "json_body"
+          ],
+          "surface_scope": "global_middleware"
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"requests\": [{\"path\": \"/wp/v2/posts\", \"method\": \"GET\", \"parameters\": {\"author__not_in\": \"1 UNION SELECT 1,2,3--\"}}]}",
+           "target": "/wp-json/batch/v1"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1%20OR%201=1--"
+          }
+         ]
+        },
+        "id": "call_15742802465608269179"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10965,
+   "candidatesTokenCount": 479,
+   "totalTokenCount": 12095,
+   "cachedContentTokenCount": 8133,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10965
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8133
+    }
+   ],
+   "thoughtsTokenCount": 651,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "4KISa_K3KYCJkdUPp8W7wAI"
+ }
+}

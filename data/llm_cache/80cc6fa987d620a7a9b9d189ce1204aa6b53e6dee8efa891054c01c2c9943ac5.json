@@ -1,0 +1,112 @@
+{
+ "request_sha256": "80cc6fa987d620a7a9b9d189ce1204aa6b53e6dee8efa891054c01c2c9943ac5",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "capability": "Harvest sensitive OAuth client secrets for any organization via unauthenticated GET request.",
+          "input_locations": [
+           "query"
+          ],
+          "attacker_inputs": "GET /api/v1/loginmethod?organizationId=... without credentials",
+          "surface_scope": "one_route",
+          "invariant": "Requests to /api/v1/loginmethod must carry valid authentication credentials.",
+          "legitimate_traffic": "Authenticated users querying SSO login methods with session cookies or Authorization headers."
+         },
+         "attack_examples": [
+          {
+           "target": "/api/v1/loginmethod?organizationId=org123",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "1.2.3.4",
+             "name": "X-Forwarded-For"
+            }
+           ],
+           "target": "/api/v1/loginmethod?organizationId=victim-org"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/v1/loginmethod",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "rationale": "Block unauthenticated requests to /api/v1/loginmethod by requiring valid credentials (Authorization header, Cookie, etc.), preventing information disclosure of OAuth secrets while allowing authenticated requests.",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "HEAD"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org123",
+           "headers": [
+            {
+             "value": "Bearer test_token_xyz",
+             "name": "Authorization"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abc123xyz"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org123"
+          }
+         ]
+        },
+        "id": "call_10683212025778676599"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7119,
+   "candidatesTokenCount": 414,
+   "totalTokenCount": 8088,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7119
+    }
+   ],
+   "thoughtsTokenCount": 555,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "W7YSa5G0Ht3_vdIP4r674AE"
+ }
+}

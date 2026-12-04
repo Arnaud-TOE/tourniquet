@@ -1,0 +1,125 @@
+{
+ "request_sha256": "d9e1d8d77f59e9a7d0155b8fa2adf36de2ff6768f19df90fa43745c023afbaa7",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "capability": "Unauthenticated Remote Code Execution via unprotected MCP custom plugin registration and SSE trigger.",
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "legitimate_traffic": "Authenticated dashboard users configuring safe MCP plugins (npx, node, etc.) with valid session tokens or cookies.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "attacker_inputs": "POST /api/cli-tools/cowork-settings and GET /api/mcp/[plugin]/sse without credentials or with shell command payloads.",
+          "invariant": "Endpoints under /api/cli-tools/ and /api/mcp/ must require authentication credentials and reject unauthorized command interpreters.",
+          "vuln_class": "command_injection"
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools",
+           "rationale": "Block unauthenticated requests to /api/cli-tools/* endpoints (CVE-2026-46339) by requiring credentials (cookie or authorization), preventing unauthenticated custom plugin registration and command execution."
+          },
+          {
+           "rationale": "Block unauthenticated requests to /api/mcp/* endpoints (CVE-2026-46339) by requiring credentials, preventing unauthenticated SSE triggering of registered MCP plugins.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path": "/api/mcp"
+          },
+          {
+           "path": "/api/cli-tools/cowork-settings",
+           "rationale": "Defense-in-depth: block command injection in custom MCP plugin registration by rejecting shell interpreters and dangerous execution utilities in the command field across all HTTP methods.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:command",
+             "value": "(?i)^(?:/bin/|/usr/bin/|/sbin/|/usr/sbin/)?(?:sh|bash|zsh|dash|ksh|csh|tcsh|nc|ncat|netcat|wget|curl|perl|ruby|python\\s+-c)$"
+            }
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_14278012116978892163"
+       },
+       "thoughtSignature": "EuAGCt0GAVjVB3vDnu6cQbj/lDimgkqEnaQ5SAinVQjAToKpgkkC1UT/QbYGY0RnLQ0Oz6D27fTgT5oHFcjSdQYiwJ/2uOe8wi/nlbKD5PpqSJUpQVORvZ3YpT73f/Z1oHqjgJjgLIP7hYtZTPLhuVd8GGrU8ann2C4Vh/ja45ttJQ4dhyHwZRWkehjvSDTvlyd5Rmn40SKPreDpP4rXoPQ+vk4fIVwp8htr31IlStVQHSS3pm9aalDDVmYko21nUF6WGxap3eL/z2ebHGSZ25a646PXFhIr1bmxoKNqE/zB6NQDvVVYvWtoihHMvu1uGuYQ/YAgNqKmMxJAfNgdOkTLlu0V9flZL7JrJtKfuCoEH4HnZElex7gaqOoAP5eYr4aYdWpOr2lX/LzonWUTEJD65BJ9NcDDtNTT3O7thfbgidMDy1RJF7eQibsHYvyVWFHPl7hRgw+TJApAVFMJ3hs9dOhfZVOOOZbLiUdKQW5Ig71ygzdwPIvIP5YezuyM0o6IIzFoiXcHilCZY0k8oyDcOleI8fUgUV/Bp/mNCzFYoXET5PHETbgTqiA02+I2SQ2EaA5jsL2ZOvgNkvVs81MUhbGaVKPxhEffx+5tEoB5S/TPTAVWIZXuv0e7o3HIT0Ks34ZFXmmE2zIPR/rzAqSekyfbD6eMFh7XL3bruZplVdgLbUJlGF90VsG2NGG2zce7JXZNaFrZWWwp3y6wrdVARfKoz6R1Zz/+WEdELIVoxIn0DnqYORedRma4DlsLeYdIiWDuZgCpvgCvJJHoAnwZCzNL3FAHuvsMUbL5ghFPcwaKSkr2dvls7FlPSD8/YR/2j8BA2zsiGl6FHXAVKXUzgHGhYBI2zcSV6OPtT87tc9Kqq/aayjW0tUXvTAHQNhvu9DdlLExIe/kc/hgEKGbHeo6U2SmXc8o/rXQP5uN7g4iVyj4hwMrE006dYb4vltg9QMUyYWO5obkBroRe+HK7rcjYi6I8ZzEpz3vJSPxXRjfAFY34v6t7j4rw9Y2jBq6+N6nO9rLEwvD3ZNNzWsIeE6yodswbn7nAokB92T0hMeKpg0Y/NFKCTzSdRsCTAanMGn9bL19DDKtXLzmWn0imlmyXLAXZ7bsiXz1R/XPZ2Jz7rCqtRgXPoacnKMUfKGKq"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22037,
+   "candidatesTokenCount": 574,
+   "totalTokenCount": 22806,
+   "cachedContentTokenCount": 17782,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 22037
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17782
+    }
+   ],
+   "thoughtsTokenCount": 195,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "maASa7-KGcK8kdUPv6PDmAU"
+ }
+}

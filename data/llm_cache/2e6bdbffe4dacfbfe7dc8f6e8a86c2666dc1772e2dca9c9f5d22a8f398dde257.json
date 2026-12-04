@@ -1,0 +1,119 @@
+{
+ "request_sha256": "2e6bdbffe4dacfbfe7dc8f6e8a86c2666dc1772e2dca9c9f5d22a8f398dde257",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "body": "{\"requests\": [{\"path\": \"/wp/v2/posts\", \"method\": \"GET\", \"parameters\": {\"author__not_in\": \"1 UNION SELECT 1,2,3--\"}}]}",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "content_type": "application/json",
+           "target": "/wp-json/batch/v1"
+          },
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1%2520OR%25201=1--",
+           "method": "GET"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1"
+          },
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1,2,3",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "vuln_class": "sql_injection",
+          "attacker_inputs": "author__not_in parameter passed via query string or JSON body to WordPress REST API endpoints",
+          "capability": "Execute arbitrary SQL queries via author__not_in parameter in WP_Query / REST API batch endpoint",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "legitimate_traffic": "Normal users querying posts with valid integer author IDs in author__not_in",
+          "invariant": "The author__not_in parameter must not contain SQL injection payloads or non-integer values",
+          "input_locations": [
+           "query",
+           "json_body"
+          ],
+          "surface_scope": "global_middleware"
+         },
+         "rules": [
+          {
+           "rationale": "Block SQL injection attempts in the author__not_in parameter across all requests using path_match=any combined with a field condition.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni"
+             ],
+             "operator": "detectSQLi",
+             "target": "ARGS:author__not_in"
+            }
+           ],
+           "path_match": "any",
+           "path": "/"
+          }
+         ]
+        },
+        "id": "call_3462496612183687857"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8690,
+   "candidatesTokenCount": 486,
+   "totalTokenCount": 9751,
+   "cachedContentTokenCount": 4068,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8690
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4068
+    }
+   ],
+   "thoughtsTokenCount": 575,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "yKISa8OZCb2wvdIPxPrjsQo"
+ }
+}

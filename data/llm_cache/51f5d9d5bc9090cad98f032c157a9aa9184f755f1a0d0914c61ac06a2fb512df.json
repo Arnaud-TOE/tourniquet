@@ -1,0 +1,119 @@
+{
+ "request_sha256": "51f5d9d5bc9090cad98f032c157a9aa9184f755f1a0d0914c61ac06a2fb512df",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1"
+          },
+          {
+           "target": "/wp-json/wp/v2/posts?author__not_in=1,2,3",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/posts?author__not_in=5"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "detectSQLi",
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni"
+             ],
+             "target": "ARGS:author__not_in"
+            }
+           ],
+           "path_match": "any",
+           "path": "/",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE"
+           ],
+           "rationale": "Block SQL injection attempts in the author__not_in parameter across all paths using double urlDecodeUni and detectSQLi."
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Normal WordPress queries with valid author IDs or lists of IDs in author__not_in",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "DELETE"
+          ],
+          "vuln_class": "sql_injection",
+          "attacker_inputs": "author__not_in query/body parameter",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "capability": "SQL injection via author__not_in parameter in WordPress WP_Query and REST API batch/route confusion",
+          "surface_scope": "global_middleware",
+          "invariant": "author__not_in parameter must not contain SQL injection syntax"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1%20UNION%20SELECT%201,2,3--"
+          },
+          {
+           "target": "/?author__not_in=1%27%20OR%20%271%27=%271",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=%2531%2527%2520OR%2520%2531%253D%2531"
+          }
+         ]
+        },
+        "id": "call_11722743924215060934"
+       },
+       "thoughtSignature": "EpMJCpAJAVjVB3uwjSL+WsWTiBL3MTT2JvCR+mTSOvvxQhKIVVwNh/4BS98RxXDL7+dprpay2gtAag2DXtsWs6p8HfJZp12SbPKImVOO60Lk2UGKxSjMG9wJUmVFcEEk000AoxqjlfxYfqmFVisAECsY2t7jDMQ+OpP1KppudvPWMz4QozWZ5swWg6VL2vpWwaeTM5FlNZo6s0wWzbT2qWrgzqRcR9+pSPylYdltLl+tjwvcqsRVciQCNA+4DIASfmGhcd0qyzp6Ds9YBurxJ2K8U/LNZzufqsh2T6CEUT80YsgWJl6aD0XLiHP50nE9coD7TO4Jq3qGN/gGWZBlDMUEsF4GkKomaoytWvD48t0Scl92DeO6HmATZfH8Kdw+OdiVaeYaREqG59j8L5qlqimMNXmZ0lnRMMdvTmOMQgfzBmgYdv0Kx86w9bYgcXkO91Jnmhp1C4ggMV/4PRdobg47XhwfJEGdmsADX9GUkExkBgt2mMSt/kxXHjiRyLBeBJwcgdZw0VSBeVr0QQOWYw/YgHXQ++sTcH5nox3X6RfubJHGw3SZRX4nKH5ke6nz88AZwfpaKON3d4f52nmpGUAqQc6cygdMrZhsx/ZDdBgSNTPcdfw2SVcmCCEhlC53o6PDZ9a9tfZ05lSzUS9jGaCjDVDVWN8RF6wi7Qmz6Oivzsvy27pO/THdPQ1fCnxy79btg1jU1qGnSWzS8kobWkk6YVus8Wat3JlD5x/Wtq/foi/H6Tkwr6UGccUIf6XL8sjnchUCrRivWZnlTtFFvGO6cjR7hgFm7Hz8yuG7KTSldef4hf2xmHesyjm3vRAvW5fi4MWbbXcB84xd/s4tIZGGp7qpblN/qUmz3ltVVMc07LIXd7b4qANvxQdhtL4H0qDQRBqx4AReqT95Y3KB8TLhFdBTEcCe7Nq5XXcy46WOBb2SvJVtycVWYWg0HcaRm0Ts2DUopeTdZ18ny3D/N++xK4364dxTfW4EnGGPHtqYq6qDY7d0HqYi+3ln3t6SI1OSLBWXK7uKDzZLEF/DBv63scz9RV1FveJ4x9GcOtU82MPWt3DdxwlRJ0bxCh5aWrQ1jl4azLrqmjcrPcmbxQYFSzFBV+e8QQaxLKsXOLCW9Xrt7rTosSRleohh13rr6BCXSL8x6KsRQFmvbbEAQYd/pvNgJN/HEh3fXak63uWvU/N64yQZlmqfYrSIjGpKMS4M2AIIDs6JRIE5qigHpvgDu8dkckGQoVNKPDvccLDO8gTLt9g+Q9CeeuT2dVvj3YrETfE/pWGVEJFLmXjNQYaciVRGxDXQ/ELP7AaYvsLG+cNxEA2o6YWmHLBhplgo1puGZzTKZK0l1qL/XKmZwghP2diYi4IpYy+t6OW74F+qpoeWinIyLQwjRy9dxDXADrqIU49TCfXyuhH9DfNyQGoDXo7n8oiBUV8OvBsXjwdlGMaD8fY9cy0Q+N9dHTD2SrK6HbUeOWnznqNu/lJj3LUAo5df0c29mGzOEAbhft4edI5vGFEAnqLfU5MNy6uzFz2vPPAz2JtvCUHuAD/9bDpoKqsNuA=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9422,
+   "candidatesTokenCount": 506,
+   "totalTokenCount": 10189,
+   "cachedContentTokenCount": 6099,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9422
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6099
+    }
+   ],
+   "thoughtsTokenCount": 261,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "SqMSa8PLFb6lxN8PipObqAU"
+ }
+}

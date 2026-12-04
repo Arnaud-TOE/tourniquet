@@ -1,0 +1,133 @@
+{
+ "request_sha256": "c9fe43f2909acd0a3f3767066276228367a859eddef4e53b2b0a0b74e5564836",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "surface_scope": "global_middleware",
+          "vuln_class": "missing_authentication",
+          "invariant": "Authentication-exemption regex patterns must not appear within request arguments.",
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "attacker_inputs": "Query or body parameters containing /api/items/.../cover or /api/authors/.../image paths processed by Auth.js req.originalUrl check.",
+          "legitimate_traffic": "Legitimate requests to API endpoints, including direct requests to /api/items/{id}/cover or /api/authors/{id}/image paths.",
+          "capability": "Unauthenticated attackers can bypass authentication checks on arbitrary protected endpoints, leading to information disclosure or server crashes."
+         },
+         "benign_examples": [
+          {
+           "target": "/api/items/1/cover",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/authors/123/image"
+          },
+          {
+           "method": "GET",
+           "target": "/api/libraries"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS",
+             "value": "api\\/items\\/[^/]+\\/cover|api\\/authors\\/[^/]+\\/image",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "any",
+           "rationale": "Block requests where auth-exemption regex patterns appear in any arguments (query or body), preventing remote authentication bypass via manipulated inputs (CVE-2026-71209).",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path": "/"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/api/session?r=%252Fapi%252Fitems%252F1%252Fcover",
+           "method": "GET"
+          },
+          {
+           "target": "/api/libraries?redirect=%2FAPI%2FITEMS%2FXYZ%2FCAPATH%2F../COVER",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/api/library/1/scan"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"next\":\"/api/authors/ABC/IMAGE\"}",
+           "target": "/api/library/1/scan"
+          }
+         ]
+        },
+        "id": "call_11966241065229781817"
+       },
+       "thoughtSignature": "ErAICq0IAVjVB3tc8l0qFF0+iLnU+Tg3ZEiaWUgFUgFPwU2jdrRGbnBJ3STMN2X4HGE+Rrm3XVSaNjfGsMnk6rZtuWOjJO30tCh/uRaZvqrETHnNTDV5JK5eyHT4yIG1i9/4a9IuFWCqMihl5oiEUt3ROcmOoBRSrrqdIzH+kkLJ3Nbc/SOsE5tGueI5gc/S0eOtyLjLOMD4X20Yb8H5PxhCfs+SFZPqrCpy63NNuwJk3CtpO4zqH5NwVP+8HBd1YMZ52ePpfLabILwkBAikOao/uogXzJDuIlub/BQ6wduycp2lF1/YeWm+D4ksUYYR0jmdPHZKRtvqKKCH5CrY6P0SCOGpR4qc8MZ/qSmnkl7rQSGNYwJRb/dy9bgdv2UKYM4QTi/uUeoqYS0xvGtz5R8WhqGETXyQgAUwc3Bk7LLqpPOIlUgyUvk+SaJhmVrvi6YJ/dOvl8QkswqNIjJZgx1+bmk3Uta95+SBzWKvl5K+0+7RZ4VTzeABV9X/YaR6xXYBcMXbdgTlE+RKBr8Mw7qmrJtJEdku57A6Uw6Z2xiVqbVbufeeh52Mc85nbGaMavuE/8dcQUExtuc2viftG9r23jTN4qsfoAJsYhruTLLrwSG7OphAjCF7jmLr5cJ1wZdE2WEF/UUfhGUAr15gpzo1q3Fy4/apB53UqEa5hd2vz2RxoA7NsT/xJb15D+IptOeur9Du8VmowXdpzEghx/bm/YABYvqZR/TSKrVMTVpXxksvfYw7y0ZOv36qULLRokCYhRu3Ws/2iDrHOu9Boa/xEDcA/S1DNVJmrtuE5ELuSSiAl8J1wmDbR4/dwpKeLKRl17GspNolfuAm6CHHjNnn7T2djTG55KTylwgi4ApnPUGouWUKjuXDq8DtU4fjEqDH+SHBPnFcAZQpcF3ZEVUIHoPtCvQCXjGyFPJUXBpcjKUCD3vZca41D3NiRq0Y5qMdMTXEkC7gIsKpXuqnckkjvmceHDnHGaLjUYy28ge+XlTfaxtJ6E4bl022xsPs1zyw5KXsYOI5Fofl11jGti42YlkmcxfWe8lvCHf0gsQ12SJiTQ26QhcEIxgEGGKS+WDahpHqs9g3zaTWyukAftQBxeYk80p2JT0Z070m2P3M9wZjYVCjHSw5EBZ4+fRxLXGhDokbsdw555TE7vaewhikf2VbaKjhg7mymnvvdWpVhDYFboCffQNDzTcy5i4AGyRlEFbB8x5GAtqgcLjjTfQzm37aCjMvHU0fhlbkePy6mOFoAdQE4H6Wzbm/Oo3L2FZZe2aXvI43jzqy1/zqqFJ0w33KIPxg9EePmv4C+pi8t/DJaYwcp6KICyqZelaj1M/UuUXBvS6si6rNNlmRjlAOzf56nHyC2Fu1lGipjWULdOy3jAQMAQ483YZLe5K1m/xCWi7nyMyrt5DQVnSyTB6LLw=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10679,
+   "candidatesTokenCount": 562,
+   "totalTokenCount": 11492,
+   "cachedContentTokenCount": 8131,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10679
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8131
+    }
+   ],
+   "thoughtsTokenCount": 251,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "tLESa9msG_LZ7M8PiJaWqAc"
+ }
+}

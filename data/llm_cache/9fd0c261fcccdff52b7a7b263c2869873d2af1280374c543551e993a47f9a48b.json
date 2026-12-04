@@ -1,0 +1,154 @@
+{
+ "request_sha256": "9fd0c261fcccdff52b7a7b263c2869873d2af1280374c543551e993a47f9a48b",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "body": "{\"url\": \"https://example.com\"}",
+           "method": "POST",
+           "target": "/execute_js",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://example.com/page\"}",
+           "method": "POST",
+           "target": "/screenshot"
+          },
+          {
+           "method": "POST",
+           "target": "/pdf",
+           "body": "{\"url\": \"https://example.com/doc\"}",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "target": "/html",
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://example.com/html\"}"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "REQUEST_BODY",
+             "value": "file://",
+             "operator": "rx"
+            }
+           ],
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "rationale": "Block file:// URLs in request body for /execute_js, /screenshot, /pdf, and /html to prevent local file inclusion via file:// scheme.",
+           "path_match": "route"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/execute_js",
+           "body": "{\"url\": \"file:///etc/passwd\"}"
+          },
+          {
+           "body": "{\"url\": \"file:///etc/shadow\"}",
+           "method": "POST",
+           "target": "/screenshot",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "target": "/pdf",
+           "body": "{\"url\": \"file:///proc/self/environ\"}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"url\": \"file:///etc/passwd\"}",
+           "method": "POST",
+           "target": "/html"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "POST requests with http:// or https:// URLs",
+          "attacker_inputs": "POST /execute_js, /screenshot, /pdf, /html with JSON body containing url: file:///...",
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "capability": "Read arbitrary files from server filesystem via file:// URLs",
+          "surface_scope": "several_routes",
+          "invariant": "Endpoints reject file:// URLs",
+          "methods": [
+           "POST",
+           "GET",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "vuln_class": "path_traversal"
+         }
+        },
+        "id": "call_4855399915025328050"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7679,
+   "candidatesTokenCount": 620,
+   "totalTokenCount": 9106,
+   "cachedContentTokenCount": 4064,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7679
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4064
+    }
+   ],
+   "thoughtsTokenCount": 807,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "M7ESa4z8FYegkdUP3Yjr0Ak"
+ }
+}

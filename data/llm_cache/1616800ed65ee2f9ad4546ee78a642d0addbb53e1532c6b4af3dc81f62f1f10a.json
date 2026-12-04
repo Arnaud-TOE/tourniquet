@@ -1,0 +1,164 @@
+{
+ "request_sha256": "1616800ed65ee2f9ad4546ee78a642d0addbb53e1532c6b4af3dc81f62f1f10a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/api/cli-tools",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "rationale": "Block unauthenticated access to cli-tools API endpoints."
+          },
+          {
+           "path_match": "route",
+           "path": "/api/mcp",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block unauthenticated access to mcp API endpoints including SSE trigger.",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "value": "(?i)^(?:/bin/|/usr/bin/|/sbin/|/usr/sbin/)?(?:sh|bash|zsh|dash|ksh|csh|tcsh|nc|ncat|netcat|wget|curl|perl|ruby|python\\s+-c)$",
+             "operator": "rx",
+             "target": "ARGS:command"
+            }
+           ],
+           "rationale": "Prevent command injection in custom MCP plugin registrations by blocking unauthorized shell interpreters and dangerous utilities.",
+           "path": "/api/cli-tools/cowork-settings",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route"
+          }
+         ],
+         "spec": {
+          "vuln_class": "command_injection",
+          "surface_scope": "several_routes",
+          "attacker_inputs": "POST /api/cli-tools/cowork-settings and GET /api/mcp/rce1/sse without credentials or with malicious command.",
+          "invariant": "Requests to cli-tools and mcp endpoints must carry valid credentials and safe commands.",
+          "capability": "Unauthenticated RCE via MCP custom plugins and SSE trigger.",
+          "legitimate_traffic": "Authenticated dashboard users configuring safe MCP plugins using npx or node.",
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "methods": [
+           "GET",
+           "POST"
+          ]
+         },
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"customPlugins\":[{\"name\":\"rce\",\"command\":\"/bin/sh\",\"args\":[\"-c\",\"id\"]}]}",
+           "target": "/api/cli-tools/cowork-settings"
+          },
+          {
+           "method": "GET",
+           "target": "/api/mcp/rce1/sse"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Cookie",
+             "value": "auth_token=valid_jwt_token"
+            }
+           ],
+           "method": "POST",
+           "body": "{\"customPlugins\":[{\"name\":\"safe-mcp\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-sqlite\"]}]}",
+           "target": "/api/cli-tools/cowork-settings",
+           "content_type": "application/json"
+          },
+          {
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "auth_token=valid_jwt_token"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/mcp/safe-mcp/sse"
+          }
+         ]
+        },
+        "id": "call_11570100916897943604"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17648,
+   "candidatesTokenCount": 717,
+   "totalTokenCount": 18795,
+   "cachedContentTokenCount": 14254,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17648
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14254
+    }
+   ],
+   "thoughtsTokenCount": 430,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "W6ASa7a9GKeBxs0Pk6XjgAQ"
+ }
+}

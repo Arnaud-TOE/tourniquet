@@ -1,0 +1,106 @@
+{
+ "request_sha256": "2ec1b5df4722d2abb823bd2417a5504da469c8c1a4a8eb286aa76b63e3b8305b",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "POST",
+           "body": "{\"url\": \"https://example.com\"}",
+           "target": "/crawl",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/crawl/stream",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://example.com\", \"browser_config\": {\"timeout\": 30}}"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "rationale": "Block proxy_config.server pointing to internal or metadata IPs on crawl routes.",
+           "path": "/crawl",
+           "methods": [
+            "POST"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:proxy_config.server",
+             "operator": "rx",
+             "value": "(?i)(?:127\\.0\\.0\\.1|localhost|169\\.254\\.169\\.254|0\\.0\\.0\\.0|\\[?::1\\]?|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[0-1])\\.\\d+\\.\\d+)"
+            }
+           ],
+           "more_paths": [
+            "/crawl/stream",
+            "/crawl/job"
+           ]
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "browser_config.proxy_config.server pointing to internal/metadata IP addresses on /crawl, /crawl/stream, and /crawl/job.",
+          "surface_scope": "several_routes",
+          "invariant": "Proxy servers must not point to private/internal IP addresses or metadata endpoints.",
+          "legitimate_traffic": "Crawl requests with public URLs, either without proxy or with a public proxy.",
+          "capability": "Unauthenticated SSRF via proxy settings pointing to internal services and cloud metadata endpoints.",
+          "vuln_class": "ssrf",
+          "input_locations": [
+           "json_body"
+          ],
+          "methods": [
+           "POST"
+          ]
+         },
+         "attack_examples": [
+          {
+           "body": "{\"url\": \"https://example.com\", \"browser_config\": {\"proxy_config\": {\"server\": \"http://169.254.169.254\"}}}",
+           "method": "POST",
+           "target": "/crawl",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_13367221173445224783"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13301,
+   "candidatesTokenCount": 515,
+   "totalTokenCount": 14506,
+   "cachedContentTokenCount": 10179,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13301
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10179
+    }
+   ],
+   "thoughtsTokenCount": 690,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "n7ISa5XyI6GH28oPzIqRqQI"
+ }
+}

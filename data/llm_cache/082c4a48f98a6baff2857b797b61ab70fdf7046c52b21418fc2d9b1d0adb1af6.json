@@ -1,0 +1,132 @@
+{
+ "request_sha256": "082c4a48f98a6baff2857b797b61ab70fdf7046c52b21418fc2d9b1d0adb1af6",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/api/session?r=%2Fapi%2Fit%65ms%2F1%2Fcover",
+           "method": "GET"
+          },
+          {
+           "target": "/api/libraries?redirect=%2Fapi%2Fauthors%2Fxyz%2Fimage",
+           "method": "GET"
+          },
+          {
+           "target": "/api/library/1/scan",
+           "method": "POST"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/library/1/scan",
+           "body": "{\"next\":\"/api/items/abc/cover\"}",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "capability": "Unauthenticated attackers can bypass authentication checks on arbitrary protected endpoints, leading to information disclosure or server crashes.",
+          "legitimate_traffic": "Legitimate requests to API endpoints, including direct requests to /api/items/{id}/cover or /api/authors/{id}/image paths.",
+          "vuln_class": "missing_authentication",
+          "surface_scope": "global_middleware",
+          "attacker_inputs": "Query or body parameters containing /api/items/.../cover or /api/authors/.../image paths processed by Auth.js req.originalUrl check.",
+          "invariant": "Authentication-exemption regex patterns must not appear within request arguments.",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ]
+         },
+         "benign_examples": [
+          {
+           "target": "/api/items/1/cover",
+           "method": "GET"
+          },
+          {
+           "target": "/api/authors/123/image",
+           "method": "GET"
+          },
+          {
+           "target": "/api/libraries",
+           "method": "GET"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "value": "api\\/items\\/[^/]+\\/cover|api\\/authors\\/[^/]+\\/image",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "any",
+           "rationale": "Block requests where auth-exemption regex patterns appear in any arguments (query or body), preventing remote authentication bypass via manipulated inputs (CVE-2026-71209).",
+           "path": "/",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ]
+        },
+        "id": "call_11512364304888467110"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8200,
+   "candidatesTokenCount": 546,
+   "totalTokenCount": 9240,
+   "cachedContentTokenCount": 6100,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8200
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6100
+    }
+   ],
+   "thoughtsTokenCount": 494,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "obESa5iqMOqG28oPw_mzwAk"
+ }
+}

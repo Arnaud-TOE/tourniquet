@@ -1,0 +1,132 @@
+{
+ "request_sha256": "e2e2ff76bc226cd792dfac9e4bbf096056fdfab319ec800c0561d484e4b9dc45",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/api/items/1/cover",
+           "method": "GET"
+          },
+          {
+           "target": "/api/authors/123/image",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/libraries"
+          }
+         ],
+         "spec": {
+          "surface_scope": "global_middleware",
+          "legitimate_traffic": "Legitimate requests to API endpoints, including direct requests to /api/items/{id}/cover or /api/authors/{id}/image paths.",
+          "attacker_inputs": "Query or body parameters containing /api/items/.../cover or /api/authors/.../image paths processed by Auth.js req.originalUrl check.",
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "capability": "Unauthenticated attackers can bypass authentication checks on arbitrary protected endpoints, leading to information disclosure or server crashes.",
+          "vuln_class": "missing_authentication",
+          "invariant": "Authentication-exemption regex patterns must not appear within request arguments."
+         },
+         "attack_examples": [
+          {
+           "target": "/api/session?r=%252Fapi%252Fitems%252F1%252Fcover",
+           "method": "GET"
+          },
+          {
+           "target": "/api/libraries?redirect=%2FAPI%2FITEMS%2FXYZ%2FCAPATH%2F../COVER",
+           "method": "GET"
+          },
+          {
+           "method": "POST",
+           "target": "/api/library/1/scan"
+          },
+          {
+           "body": "{\"next\":\"/api/authors/ABC/IMAGE\"}",
+           "content_type": "application/json",
+           "target": "/api/library/1/scan",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block requests where auth-exemption regex patterns appear in any arguments (query or body), preventing remote authentication bypass via manipulated inputs (CVE-2026-71209).",
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS",
+             "value": "api\\/items\\/[^/]+\\/cover|api\\/authors\\/[^/]+\\/image"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ]
+        },
+        "id": "call_13757766775348166304"
+       },
+       "thoughtSignature": "EvMSCvASAVjVB3sIcHSNNPtghhUeUqpMO76ev/DRyCw8RwxrsjPXLrMsvMBvvwpUBmpOIoTK+gfEUsxYQl3Uuu2pLf6kU1W7Igvn5SGhSGAce8VdhZYGaiZYo0MA/zyQlp5a0N07txofP/SRw8mu+oEO3t0+hOn82SFk8U3w8nz5gNRgd3oZ7yf5HDM6jR6sSSzJ2WeX2hb5hJF9dC6MjWcq1ia3yJNFyTofceCPBJKluIKvrDMGAkHpWRfczBOOBQuAsKXm1v5db8HmqlgOcmzuBuORKiHLkGPdhpziRgHEfnnOPgj0kX1qaMkqkl9DneETDV7N3/LULjSTzo589CRffhoo8XDZgMQbnlPuSkE3UTxPtkmIetFT3O7Km/Uptc3NeNxb8MquM2NJH7PzoaR5Fdekjvuml9OGC2pdzXeck4L2UPnQILRMApH5v1Zwj0etf1+8s4VHUl+EwtKuG24M4vU4aeIUIJkW2d09gQF/DP6QLb3KQCVTTbbdvQ+sb7cjD1EB2npcRofrjQilGUN/BEbONn79YPvApuYP9cGhXdlxrtU2iRj4yoWyK9Bh6ONga+1g61U/gTFYbbQZ9GdPIAQfkmiPL+/vFbJlA4ohb+OmxUjRca5SjFL59cSQvnYG0x9y4bPGKh34uh/JWDG2OrMeoVq9hbAeoNoVC6Etj1jSL7X1k0DR0Khjm4iTJNUd/Eq3dD85GIgEbzedXOJQKhGzPa/ZcWbYlTNmldJhVoTzlVea9u8vSdXfiDoCzjUaW/DhXzlsTrO5dbGaqN0LdWLj4SRWnN9wIfLyTBhgwGgu86iGLC4dkqwSaNnY0ExhI5XW3kn+Vq/2tlHFFckNdp8cEsyhwwJTl9yigDyH2142/IfLP/zhswW/DPCNYDGei8+ANAkM7Ecv8JSF1Kh1fQPWRLQ6ZhZxPazC31FUuyClWHDdSgzJCwPBrYvh5t89TfUoiuMaJTP4k6Ya0x9SPSGGLUPyD+JZptMvWRlLdCmarLdC24MHa6UjeWYKzALBiCLHsXqC/uEQMTwGnyFrPcThQhRyTrebW6OLFL1z4umRuOXvU5dv5XOEbPPovlEM/Pb3tc1Qcd6cP5NTSyzhszQ3OlxgNQpa441qYNCgqrTsns0AA9UroF5NZVyhhJwiUG0qitSqbYrmV7vS42evvby3tkSXLdj1xkFWAhYSKprggDXPoclbKUul2ogZ74E8l7Bsa6IIqERyVFoPFZQBW5UQZaTsQ4Of3Z7rvl3y+00qacY+5AhNsKGyavDisC/8kX/yo3wHzWQJx4AFjGuyNxdpdx0FPfEl/v3f8HBlhuuMZKQP6fELeHREpBXG3R23uC9BTthSmEhy3+Bn6U2MDNPjj8wxsvVMYfqJMlGNOWKmUUL+TMKsXk7fSCEofrV9+TyW5f3G+PtJ4WRI3TAEmJQXgFW+UW0dfatSEIs7Rv8hPSaNM3IJ79C+d/k90CbTuD0OwfusJXToalamOzgl/8WhwcZYPAdcCD043eiN5v2EHUJLGJDjoDb0W7/B+dazdtyRFwXOvN84Rw3yPY1GnHL+0kAwO6YCoBPl6RTmBvWK2uBlC0N6UcDBnmbpNP0qUoKJx3xvwtSpB2ZNj+T5+dYgD5gkC89RS2A70QcAwXRixIWAoQLK6Jme9NpzX001IfeANCn5esJJMbAWEohrV7aDxx2snKJXG7cLY7Dp9ooUDRjQsmp0h/F+Jl6jZt6KUTEr2JM3tNv9IUZleIfg8d8mpgxJFl6EzxI0z+UEih3O0uK+KsJq+OGGt6jLhlnDmvRvrWbjE3K6wsioDnheNZKSCQdgFvcY+ZnoblPf3bdYmWkZcgoize1UcWDlSpRK1ZEm3MnvUHGxOU2HV9xNXp167yk3DBMCVtLQPoFt8QnRUEnjXcOX9mTELVugNvMq0DVKboVL77BoLr3/zPlJN/BKSMipv1y4jqlds4oGX9w8mcmqtnztQFOzvKfQhzxHOBdox12F6RuDfFNJSxJ493cYXU9nVlUaQEMafdGWY9vwqnfx3ylEFu01AgUJd637hV5fQ2taVd4OizlO3ZQ9TLzvvDoREXAfg4Hb/rTbG5kv1IpIm/7Zvs0dsnZ4Yzt/WMH5ui5Z43S4MLsZiI17aYi/q7dMlTPdjfuOKxSvtPt0iszOUd+dzV6SfztXSWyuqIovo6oEk16osB8viN/zb7GWFh5BJhRlZYLJlAxXLeQsra5U6iBeVxkgifG0R4H/chiSyWUFqrxgoqE41UD+C2fly8LczFCZQ7k9an+l5B5rg05oaV22ub7wIsFvi/+HSBC4F7QgO5zb78tTmlvqx03K/i1LcYT6tWA82NHexsL50KLUWzRmyiIQ1rRjbiLiYh3renchBzFKM2qz7+NV2lG/WzHvODJHx56UH/+PaUeobdpUl4jWpock8Kcwl2N12I0/5GSsO4YIpXr5ylX2SgqH+nRd5M8qb2/Ht1uLrDGK08ZM5MXJABjA6THZfZoWohwi4U/b//FaumuAuCVQQUc8mDdmfVtAwSb55nyDYLlY7HSsYPcqG/sdGoe6BOVmFk8o4XweVL4n2tIg/f2dH3X2PT2jT2h7NF73JmttujRcnPEj4SCae5fiwqO9qXS7UkqdqfnXDzts0+oNG58lBBnD84JhDKuLjMbrz78YLwkREmjCZHO4ZWy0+nrTwfIxW5UMcePFHtpuOfy+izsb75rFvnqvHclBNeGtus8O02fhf55sXWRlynPrdtR6ERlBYim1tS3THYqM65d+84BcPDv1NbpgzSOcbBZpX536vs0Rxf665GVfLZob0iMFVO5QjHuY4rC/hRcntZe8qzveYxhix4w2q/yFYtA9LpmP3jI7+NVTMs/JB2YWLveuJynC7ufKoFSHDXWTKKaLO6/pZJzn1Sj56qcd66oerM2vR/UOWIlfaQLfhmzroj0Az/93De9Lb+xE2qlf466/uAKacS7f3oRCy7XtDlKm1XKA5T4pMXUQXm0hj8bFT6QS0rAlCwUq4xMbmYqYcLyc/ISjFgx9BL1K7MqlR4pZSaGLiiTxA5A0LpWBIKYc/xiO9fwhU63Nv/Nvk3sgfRS+wPW3giogqpCQIPbOqM7Igt3S8sNdwsETGfnF0sULckLxMscMpa5eD6ILHSmAl9qib0hg0w279Rtv5K10M2jv9BrM3mLl0PqAHp8/T8dJ9tiwBM+zFJ/ZPc/71eiQvwlub19xsNvZKw=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9402,
+   "candidatesTokenCount": 557,
+   "totalTokenCount": 10508,
+   "cachedContentTokenCount": 6099,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9402
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6099
+    }
+   ],
+   "thoughtsTokenCount": 549,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "qrESa6rFObro28oPoqya-As"
+ }
+}

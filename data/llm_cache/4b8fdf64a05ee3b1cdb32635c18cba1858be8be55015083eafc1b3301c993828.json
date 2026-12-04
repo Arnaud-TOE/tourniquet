@@ -1,0 +1,149 @@
+{
+ "request_sha256": "4b8fdf64a05ee3b1cdb32635c18cba1858be8be55015083eafc1b3301c993828",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "body": "{\"customPlugins\":[{\"name\":\"rce\",\"command\":\"/bin/sh\",\"args\":[\"-c\",\"id\"]}]}",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "target": "/api/cli-tools/cowork-settings",
+           "content_type": "application/json"
+          },
+          {
+           "method": "GET",
+           "target": "/api/mcp/rce1/sse"
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "surface_scope": "several_routes",
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "invariant": "Requests to cli-tools and mcp endpoints must carry valid credentials (authentication).",
+          "attacker_inputs": "POST /api/cli-tools/cowork-settings and GET /api/mcp/rce1/sse without credentials",
+          "capability": "Unauthenticated RCE via MCP custom plugins and SSE trigger.",
+          "legitimate_traffic": "Authenticated dashboard users (carrying auth cookies or tokens) accessing cli-tools and mcp.",
+          "methods": [
+           "GET",
+           "POST"
+          ]
+         },
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Cookie",
+             "value": "auth_token=valid_jwt_token"
+            }
+           ],
+           "body": "{\"customPlugins\":[{\"name\":\"safe-mcp\",\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-sqlite\"]}]}",
+           "target": "/api/cli-tools/cowork-settings",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "target": "/api/mcp/safe-mcp/sse",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "auth_token=valid_jwt_token",
+             "name": "Cookie"
+            }
+           ]
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "rationale": "Block unauthenticated access to cli-tools API endpoints.",
+           "path_match": "route",
+           "path": "/api/cli-tools"
+          },
+          {
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path": "/api/mcp",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block unauthenticated access to mcp API endpoints including SSE trigger.",
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_13764275856997666082"
+       },
+       "thoughtSignature": "EsgcCsUcAVjVB3toRr4tousBy0sUgZa5VBrdH5D0H1zwX3zD0Z51dyIjimel8d7YUVhg2NbxybCj4ftmjzzJHAgZFdfldi+OZkKEwlYB1+WnIbj/mmrvrEgsRCk6NV6P83Xvp0fC9nSQ7N2UpuIhx7Y8Ak7SZRhsRPzwC/kNy6CNCOtNNoOIMPBZRuZFr+flgAZVlDnC6uxzs6GOrqqIREKzwhMtVDt+0v+Dy69NcsYwN5738OXPdoY/y8AkUxNKcOjyZOeJCgwxgzGZqCZ//pX9oX2LNipYxVFRsNfbRfj6Xyk+SxJ9j0w7lG+R13m1+DElg7fZ/e7vXA58oi4c1WgtMXOJgHBWFIk53ZMr6BYEZ6PLjfLVIhD2AyNLqQMunElXyV4FCHVrdUjEU2BuCZAycgOcLxmGyeHbBZuwiC5Tc32zaCa2es392696DxDqsAk4xSluBuppyXKqhtYImYrgyy2Jq5WyYRKzrMTeytAWNDtdvTIVMqxJQZ+bQGYSVNtMXcK5XarSowoG4KIRAkpez1wJi5ZQ7V5H76tfJs7B65gQX6/MSQBzB4kq/2pK7XGkcaPHkGO76PHp9jgxfHqjH5ECTA/iz5Fq5hkT5jKrNIQbnqafI6ni1zeRKAHTZi+roE07HoSp6uOGDmVvLYLDD04Cs21FK1NYhb/K31jf5iRkbmOGpDRs7Swm7q9XGzyvVRtIVhCFYUqQZeCJvu63LkQl0sG4eqd+mDKg5eQocVYIVr5oCETG4rQ6ifSHu55TDfUMq/CLxDMH6vrVaX+bHFrOrLbu9YvmIwgtBZktDt5H+0lx1d6ppGeL87UFgDz/V977LFpeuiGoQHNnZ2ZBFGwcSumh9a6QB23j2CVeNcmEZpsXGXe0voudQ8ev21w+HaCIGXkklT+2bzJk0C1NKea8E8x6v6EWeSMu7tHlB3HVa62SxotcZ+bCnJpjlrcA4I+2vNAK29famHimHfBvm3eFBxmbVPL8nu5ORcyPrU5IfcKZb0wvTrbFr33BSzPnlrcDmDcApnpSievSikVyG48TpVS0QvfdUsGWNeibrYMrGHSKvnpSAUsLUM/62R3SGivhCCqlxEE9cC32B6wu8u5PJWEBzQmppuWsUAvdKD+XhJ9lWPydwk3kemTA19Ga9N85AqUoLinCuxYDyqSYUCbsg5x3mFLYrBII1nOO2pobBaSXTBuCKSYC0XdO5AZPgGK3eExUcX9H+F4flIi85/duSIYZSwVP9Tf63wNqAWNjlKAYq+g1ObMBYgBhsjKBeZkx13k/FfjjeyfdKS1jkLc6I3rVl7TW+FGohyXVm2tq5RL7t6LNHt9/ioEUU/jPQb6wqOHp638CQOa2N9jCmmf3hwwSRi0mjKRdhtINhhfTtnUcwVeuth3dgXC3UQZED+8x8qPVwXobPkqV/eqvV5KWYjrep9nxnhcRhvXPCD9+rUZ6Twzvzxwyom+tzO+ag1Zk4/4vxJSxrnD5En/1kVtwv57R6p9jx/o2Mg56MmIvhC1d3p7Ctq/v4kG7T8sF4l1vLUiD5dOyvSHbJd4xM81e3JFqXQWOLm0qpRXR/Duu211NVelVfUbL3BsK8LYkrPOSyHRmCGa9HfgogYZFxqFpMnSKS5Obgm/zp4APE9IA43Hl1XHao6hVxPlRIyPKqKIr4ZFqBrlQKiCZCFoIN3F0nf+PJcD37x8zcfUfozVLIntcGwzDvNj0R3S1qWww5Sk/Uhty+GShr/Gm6SefBurA2b79Trz2gnap+suh0pqhaS2OVLClrOgNPL0S7POPVvcJflHLVfmJkWpyEMVkq2nUnwdCzJC46q2Ck7Oy0grM9fYBgcd9TOYF1GR5LKMU7TZDZF/hwPKkz1b3jLGQjzbLvYa9gdTaviN2g03/LUlsoyf8YMx1o9pZvsMHtI1+cyXFjBIgpvhWuYGgbX/y/iU835dG27aCZt2vszMmCDqjuQoj7OKuNZdYiieGgIKspCiLylC8HR9j2PzikM3O4KhlMFexSFm48PZ3FhP7Y1Au2DWvf2tLfxnIVJ511YTBNErQ2dr6SD/qWapBY07dRZ0JQ3AsuJ+xRW1k5EoTW2aTr0+NpowIHc8XRJGjkEQKIufBze5id2JQgMt0xZSVX+v0EmRBXmQWCHnWnM6SYAHS/ZyvmiSuI2FiMZZBMfgjSIbbdQumyLlNjl8nk0ihV7fGaPdBgu82EwKQ8fkXsn4uLXtkENz/EBkwKjA4OLQkfpTizyRMIhPHVac7JqCnuDEXTjqzlbkfmagsB8frg1Bs2LId1oZel+sEdl/0CFq5of+JJDkEmLGCUGmoGlEot8hUdLwUDzGjE8AWp920DEpwOVQuLFdTl5CThApsbDEwWQZRo6P19UdsuHQ3+HFj7WDs4g/FWka6bvpVGVZbmraFTSTKmnsq2Z03zpFKTywY05QuNdw1N21YdGUp/ub6XDZgBJwcJPo4m6gwSIUGPWdcybzPMYqAQi1J4gq1v8wng8tSoN6C+vHtcmn1jduo0K+t3YKquR9N66HxVDOTxZjT8Vjy4wKJmFCfH3C5bmG3UKyxNoYC+UPtHboCKus9hh3eErYgBDRnInicNIKm9RFIBsB5N0Lp109yjQtlCzoQvKA52CejY3IbFoYa9dTOaozQqjOcKlnVazcirHD0cSHvn+KiXGA3o/1U2Bg5rtgdChzO5Ys7xP63Fe42YHvdn8bXobe9jd3UHYPMgmL17bd4s3/6PijVS8RX6rEgQM5hYqAxYVFmaSlUIYbfABY48M2uCuVEFkqIEQJcYOVb4DfTQvPqqTzvoBhVXI/7WG+lpuA4SJGiIeB01UV38H91BbZ9XFbEdcpFKOawoUgXSuo/w0Zmde+vcJk6krmbo100oEzxLzIjpytOQI6KKjTG1T5kMSP3yEGZ1kVTUZ9NRetaqr2y5RNDKdcmeMonCa074I3QwilZcOs+OxuN79zt3a3rvCHV3a5X4NffXSDUPidek0Vcx8wWchmZEXmpv8B6xV4X8NGXEzm58imU5f7+VyF+fxQMVLLrzoCeB2XFqs5SE7SoKp8SagBIB6ZaTlKw8Gm6hSNoJU7lWfsmvoLRRNPA3QjYVPYWKQl5axzw46DMxI+Zkd/Y8+6niEUeXl5e+4+nquQMxoE2eq5zIs81SxZdK+ybzp0aUTDddUFZn7Ca19WVmlzr8vrGM5CkWiemffNF3wGbcWa3eopsx8f+nQSgK50GubUTHLU1fetc3JFRKxd2WdBURLoR646YqkFJ0dvSbK7awaPAz/TFPQamYMhUvG9GmNXD3zIdhZ7YMqJPdmkdVxAObvF0bIf5s3uB8/RJxcO6UCuaDLOGVptIZ6hFpkT/BppvUnIiERSl5OVGzTIYN4VcJ4nQmoO01NjVZApqEPgbgWv+91uEMH2rzFgVAGlxucfNq23LO4ov0BVfMZXHZwTE6mUh4az0sNkJLSkrv8nRnfIhhvxxitkr1fX7e6JjJhGW6IXhB3zwxnPaCIi7ofoFyTQI5M0jACZBZiCqKNY1JexRjHvdmuW63e86cVkwAc9O9A/7C0VMKs8NDOrwIMoWxBUTWEeCxQBpAUSG1PSx6QgZs8MAa70PcAotmXnHQ1H9sHI/m+E6DymZhO4/xw+bfTn6P3g0/rVzDlSzgWaUIWCVqLOqJxMASGQomuwp2EqSXpK0c/Zj8cQnl8PHVtCNtAE74YEhbycxZ6CPExvEEKJ4njrr4owUElf2ia3FRrRTP0uAMetTkMyIRZDbRhUY+tQs7GOJXmPbhpFhBVafyTyt46phIeyd+rfl9V+7Lmxvj+so74RFOoJdd90IXYTKJ6L2XXxiw7WRLh6F3IaH9EY8z6kbm3+KqLXrfVN5deXKFbXnhkI+c3Wu93DnMTbrbsnSsCHY+U9Vp2TFU2BzYJSWi8kq4jTNPOKt7K/OFsdRI2+DdhdS7IRJNtYUymYGwUHbHPRg8QTE+ETO9dHWIiETBtVk72ZqST38X6p5n50FbloTbAaWKqjMRESa3kudW3XAWFBOEOZAo780PIpDD+gYjnRJSpoIGBjFX6oPowVPO1x1rLNzj9YjJ8iqHIoKAQoYqmAVWKVJKwfBq91bKTI35KeLXkhW/PeHcEWxSp6iz0jeve94LLWfGPFaGDbPJ2qq9iBTh6y+RGG1oiQ+f+U0QTif4RkOumvOaQe18wGOCSnBh3PSYGjnXADDm6gnle/clg9RwEUcawl8Ttl7Jt3O6AcM0YFLzrrwBiUU1dPDl06bb6cSiwRVE/INFRe8n4Y7N+2uWq7OpxtNABymhlMkCBS5YGC/CIMTsxBDHHAZASwHb1fFDtEZlTV2vN8QljSqaP10AZ7WzaFYh7zHVMko1vvB3BtNFQuzoVVmVLOAbpx0fwjHttlthYAxb6v6FrI2lheZ8swv91lmLDcFQlSuxP3JM5DjsAs1BrRoSO69pF7+AqDx8hVJnSXhKDY/KDgylj6HwnkPyYrquIRu74uTwEMumbkj5Z/dKvT5nGUkXib4DHnD6Xc6yWZYJUsBoraX+e1HQbWWyMW7HoGTF41z4Yh8qmP6dymzrfEfuZQ5DXKLy3iNo3XZMRecuBhaCVkzG57LU1PODiP54DCVzO9l5pcf5oabpJPBMfEfK6I9Ez48ISy+9GzHr+v47NzOmJhpQcu+u6v2yln0njSuPOU8rBvZ3VQsRpNSSo4bWfUCMEjNS9M/9rcjA8XjYwMI3jp9oFFxbCG1RsSXkMsqRirszcn9sAaqKmwpjr1Z6e28fbqAjhL7gZ8KWdS6mam0RPhAGx5grZIgV3vSrZ/lXETGxwH1jwF7N44qD37BjRmgthuzc64+626oTRwMoI3vX+BaoL+74yM4DhVuwbcFkWA="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15977,
+   "candidatesTokenCount": 577,
+   "totalTokenCount": 17455,
+   "cachedContentTokenCount": 12218,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 15977
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12218
+    }
+   ],
+   "thoughtsTokenCount": 901,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "UqASa5SpBJTr7M8PrrH70AY"
+ }
+}

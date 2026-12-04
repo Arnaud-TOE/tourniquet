@@ -1,0 +1,91 @@
+{
+ "request_sha256": "72093c0c92693f69662b391c0c276e20b309cbda543d6bfe133dd7f0281a9411",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "present"
+            },
+            {
+             "operator": "rx",
+             "value": "^.",
+             "target": "ARGS:outsideFileGrant",
+             "negate": true
+            }
+           ],
+           "path_match": "route",
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ],
+           "path": "/api/fs/read",
+           "rationale": "Block file read, stat, and raw endpoints when allowOutsideWorkspace is supplied without a non-empty outsideFileGrant parameter, preventing arbitrary file reads outside the workspace."
+          }
+         ],
+         "spec": {
+          "surface_scope": "several_routes",
+          "invariant": "File-serving endpoints requiring allowOutsideWorkspace=true must validate a non-empty outsideFileGrant parameter.",
+          "vuln_class": "path_traversal",
+          "capability": "Read arbitrary files outside the workspace boundary (JWT secret, SSH keys, env vars) via file-serving endpoints.",
+          "legitimate_traffic": "Legitimate file reads within workspace or outside file reads accompanied by a valid outsideFileGrant parameter.",
+          "input_locations": [
+           "query"
+          ],
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "attacker_inputs": "/api/fs/read, /api/fs/stat, /api/fs/raw with allowOutsideWorkspace=true query parameter and absolute path without a valid outsideFileGrant."
+         }
+        },
+        "id": "call_11430558076630602844"
+       },
+       "thoughtSignature": "EsAJCr0JAVjVB3tHENQkRH4UcJ4g6WfcfYPMkd26mQDwgvQDVvVmBFFYgtpvHJGnYsEGGWErcMN7S5CUPu0841ixfGNV42cP14DgyQCHBTyIPZWdhj3c3M8trC4ilfUp/vcEMKbwk1HYL//xKbtxMhoOGFMpfqu1ktJXCj3icKqLH1p9co/Fs/NZ0iIZx1tf7J1UQgZsfcqWJ+JeFiH28sSJXCeb8jWQ/KDzUwd/Y8tBQmoJk85BMo1wk3/y0aqqm7A0M5JI7uW1zbeDEK3N1CodBseEAKVtw/adgIlesKj7gpw7H8WNfo9Iu5BCvdQEG/nZZ8Svy15sGFmbfFd0ICNUkrc+SsW1os+9Zs8MPhsvt9LmYkQpw4pnvXaWSfKTNkJwyn8bA80qILfemeTVHrU5QzhD6UsKmJlcppiF67dPwePEwCJ9UOn6RAGPDCcUmh3sMFFr6nq3GBcjCg+SyXc8WLw4KzG/qHmu8TZL4/5cJZbLI1fxWdxEMoZd4LmY6vqQbQ9RXkpiN/mX6hsZPbda0JQlph/qKabQpsq3wdF2Mz3naKadZQyBZobF0tXBf/sRtf/pThd8ECWxCPZDS7ZhG39DEiNpVypsaKfGEF+3TJ8dWmBWPOk7QV1XRD5wCb2kTte3VnwUpyj/L+idMQS5NtCQrO1A9niTYoHLKNOsNtMs4XVkcc17lK55kPpQC3AmCPuf7i4M8vxc5GZDSp5ix6IX4DwMRo/d/ILpoTwsdaAv1pFvzyPh24VEVArevAO0NovSpXKco9JQFDR6UbVNZDJ62DucWv+7vGAzALaB5EFnWidsKm/0TFufG4eZI+xyQTAhejxH9Vi1WnAQ0Z4csVSpu6+d8T3wTAxe94VnlBOFMXnSgJKpuHhmIlgy3WCzOHqd2ab3Vmxt6oryjGi5hPELWAxNbyITqHKOWbr459ZkZE6LFHFQP9LCq8eLwShwv5BW35ad65fycMEPqbKLaTEDJXZ5cbNSQNYmdWqhOCjnTw1JZhxDxEL9nt4YCM7zvkO0B0+9XPOYohjiNPDQ5vQ5RYUjjIHXDzIuRKJxG5L/Wfxk4y/xD3xdnagJEo6XnrMMBBqlI2swKr94/KrVfmAOiYnSk2NZnv6WIsSVc0vGcDPR96RKMMz8/tHnuXwI4iISHCrAde+S4rLxmIJoyr/mzKgZgHbuDKxTqDY6jU4WUbnMs0BBDXO34tf3OrtG8lh4MRnH6p2p8AycTJlfkOViiz703zu/5G+sj2zJ901uETqHg99gx6a8RvZjB0ln0UvSL2jo3VEPeqlOqDqR0yj/ntQa902Tn112v3Zzv1clp1G+wwS8b7mBzee385d368eJXkgq88A4yjbgdTfivMP+l2IOjhrZkAuGtTL4gqhchaidfVL4wLnB/Tw8w3rlO8SpsieqJAVjXCMJCeq/JJdX9Jey8ppuvkmGV1Lm10849/z0zhRImfCS1SHZv6bxNWQ+UAVJc3m4mPS6Fwqqv8RwT0RhqzLfXzIw0mgESQHpI8GC7GAa23S+MlhveLPTrOZA+Nk/DhnmBnxtpv+yUW+s0IO2Kr2xaw43STh6XDy5WeP97UvHRUfaB0Y3GX9lTIEv12BeZdZtPSnZaNPU1Q=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 41552,
+   "candidatesTokenCount": 318,
+   "totalTokenCount": 42150,
+   "cachedContentTokenCount": 38381,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 41552
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 38381
+    }
+   ],
+   "thoughtsTokenCount": 280,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "s7MSa_quGKaK7M8PqLCs-Ac"
+ }
+}

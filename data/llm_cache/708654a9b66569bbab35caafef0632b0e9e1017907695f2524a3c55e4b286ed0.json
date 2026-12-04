@@ -1,0 +1,135 @@
+{
+ "request_sha256": "708654a9b66569bbab35caafef0632b0e9e1017907695f2524a3c55e4b286ed0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block unauthenticated requests to /api/v1/loginmethod by requiring valid credentials (Authorization header, Cookie, etc.), preventing information disclosure of OAuth secrets while allowing authenticated requests.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path": "/api/v1/loginmethod"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/v1/loginmethod?organizationId=org123",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer test_token_xyz"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org123",
+           "headers": [
+            {
+             "value": "session=abc123xyz",
+             "name": "Cookie"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "Bearer test_token_xyz",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/loginmethod?organizationId=org123"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org123"
+          },
+          {
+           "headers": [
+            {
+             "value": "1.2.3.4",
+             "name": "X-Forwarded-For"
+            }
+           ],
+           "target": "/api/v1/loginmethod?organizationId=victim-org",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v1/loginmethod?organizationId=org123",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "surface_scope": "one_route",
+          "vuln_class": "missing_authentication",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "invariant": "Requests to /api/v1/loginmethod must carry valid authentication credentials.",
+          "capability": "Harvest sensitive OAuth client secrets for any organization via unauthenticated request.",
+          "input_locations": [
+           "query"
+          ],
+          "legitimate_traffic": "Authenticated users querying SSO login methods with session cookies or Authorization headers.",
+          "attacker_inputs": "GET or POST /api/v1/loginmethod?organizationId=... without credentials"
+         }
+        },
+        "id": "call_7662745246951390443"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9120,
+   "candidatesTokenCount": 497,
+   "totalTokenCount": 9977,
+   "cachedContentTokenCount": 6091,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9120
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6091
+    }
+   ],
+   "thoughtsTokenCount": 360,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "abYSa4WjBquG28oPgsSEwAQ"
+ }
+}

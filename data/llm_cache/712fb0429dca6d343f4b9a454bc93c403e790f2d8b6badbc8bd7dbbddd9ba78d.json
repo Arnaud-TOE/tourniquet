@@ -1,0 +1,161 @@
+{
+ "request_sha256": "712fb0429dca6d343f4b9a454bc93c403e790f2d8b6badbc8bd7dbbddd9ba78d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "rationale": "Block file:// URLs in request body and query string for /execute_js, /screenshot, /pdf, and /html to prevent local file inclusion via file:// scheme.",
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "REQUEST_BODY",
+             "value": "file://",
+             "operator": "rx"
+            },
+            {
+             "target": "QUERY_STRING",
+             "value": "file://",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "body": "{\"url\": \"file:///etc/passwd\"}",
+           "target": "/execute_js",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "body": "{\"url\": \"FILE:///etc/shadow\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/screenshot"
+          },
+          {
+           "target": "/pdf",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"url\": \"file%3a%2f%2f/proc/self/environ\"}"
+          },
+          {
+           "target": "/html?url=file:///etc/passwd",
+           "method": "GET",
+           "body": "{,content_type:"
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "{\"url\": \"https://example.com/file.html\"}",
+           "content_type": "application/json",
+           "target": "/execute_js",
+           "method": "POST"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/screenshot",
+           "body": "{\"url\": \"http://example.com/download?file=1\"}",
+           "method": "POST"
+          },
+          {
+           "body": "{\"url\": \"https://example.com/profile\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/pdf"
+          },
+          {
+           "body": "{,content_type:",
+           "target": "/html?url=https://example.com/page",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "methods": [
+           "POST",
+           "GET",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "surface_scope": "several_routes",
+          "vuln_class": "path_traversal",
+          "invariant": "Endpoints reject file:// URLs",
+          "attacker_inputs": "POST /execute_js, /screenshot, /pdf, /html with JSON body or query string containing url: file:///...",
+          "capability": "Read arbitrary files from server filesystem via file:// URLs",
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "legitimate_traffic": "POST/GET requests with http:// or https:// URLs"
+         }
+        },
+        "id": "call_2913682024881299492"
+       },
+       "thoughtSignature": "EsEHCr4HAVjVB3vUPrQClsuD+D2JKva9py+jAD971nHwEGaV6n460FCxMoNYdqPvRo5qhg/dsRldLmVTgBpab5KmZUP5nBpLN3jEFzxM1MkHXoJ/M1OcYwMyGGOonMUFwDjCvKo49nD86iRvizMJnwm7He0iWN9hR3+pusnM/o5wx2e58RDW5rEXqAcNlYL/DsNp+Sp/z+d+mX8Pgao5H+GT8gM32FNunex8301ikXNkupCJgY/XBBvHfrx79qIAOQwlVfyiaDJNRqSvQxROXo6/t4QJSiC81D8Se9ew5KWnSA71dAngp4SSaMS0StSUq/UjYMpYpDcI+jca+cslMN0FVllxYXbH8XkdLZzQmp3D1Rt3UyfzEb2OOmHZu6u3mcQOLgkHcZcHx7tZVOoMXJyTDRXfpGUOZ5hD7F/g4YNHymNSqRZFG4Fi/AhoHDKT2dcpHReTk5nKiA+t1K0AklH5CVO6SOHaYgFj4J7N3veRGIbNa95pzJOM6CpUH8RjlfkiHedtCuZul/0oaA1mdk3xMKMCRmiaBSX02ZvX+piJYlDt1IDa8WGC8pDXEXb2ibzAGpLqjexNNoPxyqAku1K43JVb0dsVnClOXevgPcz0/17JBSV4QAbJqr/8e2yzMTGZd4VWm7GkWf1QULYbsgsRUW27naRjziq2BTS+eQd5hMSvvmxEkl9nb9vR4wvnQV5MI9iP21ZEMbmrMM+JU6IWCQjViE/xB5dRgWJo8PvZjk6cCs8XTrlWgUMXCUdEebCR8Ax0JaEncCyGngTv+zHKZy4gwRE+YP1lZuxYCW0an+ip9BkedGC22bZOc9W3bVkt4xT8j5KXuPs6ZJ1sSuFMhig6hRDaak+BeZOKRlhZUHgp2ehZZtHswxF5EEYgWLtL7Piu4RTdzdKP6Dh0WNy23lCxQ/jvQIO5rCkuUoaV0Y2vWUMKIvp/t9AliauyEeQYTasPItNpSX8aU/gYtfAzA3yBVW1pEnjy1x/m94IGsextxPLWbTjFNAklo6us5RQEYd5oqGDacXO8wcnXyXLKLefsugj8vtOBGD5LyzJmwCjZy9dC21ynSJCL0GFR8YysdX6b8+5af1H4b4JAAIpPlQ1NicOdiE/mfd/z8rqtUqV/C8DzLjjAXcqGyCmZZTLsBDZjjXE0TCdUTF2HQ0giaZTe9jbHADmRQl+CkzwUzyRyYEjQYqLjGQQOternGu7SJtStZTwoQBWADuPltyMga+MDjl3k9Q7S4DrvpPo47gOtSVdk9r7NKjfkH4yIJdltwQ=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9264,
+   "candidatesTokenCount": 666,
+   "totalTokenCount": 10129,
+   "cachedContentTokenCount": 6098,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9264
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6098
+    }
+   ],
+   "thoughtsTokenCount": 199,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "ObESa8iaPJ6Axs0PlLX62Ag"
+ }
+}

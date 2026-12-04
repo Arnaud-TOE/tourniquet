@@ -1,0 +1,128 @@
+{
+ "request_sha256": "ec070c59955df40941547c091ef4b6576697181a3e1d93de6ffe7b3899105507",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "more_paths": [],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path": "/api/v1/loginmethod",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "rationale": "Block unauthenticated access to /api/v1/loginmethod which leaks OAuth secrets (CVE-2026-56270). Requires credentials (Authorization or Cookie)."
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Authenticated users requesting /api/v1/loginmethod with Authorization or Cookie headers",
+          "attacker_inputs": "GET /api/v1/loginmethod?organizationId=org123 (unauthenticated)",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "invariant": "Requests to /api/v1/loginmethod must carry authentication credentials",
+          "input_locations": [
+           "query"
+          ],
+          "surface_scope": "one_route",
+          "capability": "Retrieve OAuth client secrets in cleartext without authentication"
+         },
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer eyJhbGciOi..."
+            }
+           ],
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org123"
+          },
+          {
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abc123xyz"
+            }
+           ],
+           "target": "/api/v1/loginmethod?organizationId=org456",
+           "method": "GET"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/api/v1/loginmethod?organizationId=org123",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v1/loginmethod?organizationId=corp-secret",
+           "headers": [
+            {
+             "value": "1.2.3.4",
+             "name": "X-Forwarded-For"
+            }
+           ],
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_1272616866936276520"
+       },
+       "thoughtSignature": "EuQICuEIAVjVB3vehcwchQbOIHdJbMkqTBAUdxLGZLvVueDO5+n1wWZStb5voQlHXqBZYsMqNrY56eTx6snMWvUSOK/udZM34sNkYg9l9BqdTLhrtJF7m3/rLXbr46UPzMA+KdrgMxleZitf9iBwr+uNS/dC5Kg7gflXf6JCFd8LCMAXjTKbThT+toYe0qZawLP6lWHJz1bT6W0pvvVFP8SODFMyMCtBwsQwZFwjTs9Bvox1SpQjnpHjqehqWEhawmqhjPUV58XKP1YLm3TUPD7bqxJO0A6Rk43EHaDHFZjlt1jbXyOmkDDdEwGdUfmrMNP8YZ9yKxquFsycCRuuzHNk4tKJqF46bNexBoQx4NdOzNkgaEX2q+vSg2aIro3pl0dckgprJmJuIdV2/Kkuh/nDtcuXKUx4kvdH4JGkJGbEBmaFRNgLyKok9ky5q1Lf+wkUUSU7h2iRrc2QN+Om575oYuZ7Q3CoCrgK8+uHwJerrT2Q4zCiED9mMi9MV5JddPBgJdf4GP737LXvqvlO0GsKLrpNjnSYe0KBrWjhtADmg8aUwx4FGvPxO1pI1p+H1s/A/0OjzDUj5eoHd+3GEP/IDP3+Yh3tnxau1+XwlMsjqYtcvnpe5yvzEoEtgg8qqKoxUQo+3/PZS8Wrzv2RRsEmTMZTmwt5k/93o7Sv6C1Jm8GKwyCtW+J6XPQ2I8E17sK+jqUHNU83ZX/OOy8FIHo0JpLYTuG0vZyKClWRg00+RRzA7yKELqLX3hm5SRJYZWVh/z43n2uvAC08k/uM6dAgPPta/X0TCRZE4YCokGWJcjR9uqTaVDoTRmAXUdU7SfiDchG5s4VxiL+EfGINNjw4vK8ed2Bk1Y14/5Pt+W/Xiuyg+lpJPYx8B6gxzJBqntvLZ3d1ndFjC/zd61wk7pc96kvlFo5ACuxtaLro8XLOYyf+YwFut3NwBX6a/70fYmY6SEww1GOh93ntiXo8BlN4YSUCJCCE7nWHYnr5TBsKggrfgvsgmtIUOBnsSAMjcQIHZ4+ZraOVDRtNKiTSmxOTOJZN6V3rj5+xfiGVTrkFHTAv0zF6ihThULYCaz/ki8girxZwpXNi0O71YPstWqSddR/sFaLFWyDvtFuOF1j+fGnjzGHFWmPKGt7daKoEZFkdpJ1O41MGyQAyXW3Grf9Ox3UfFiSG5yQWUVuq10oaIxh8Dsox9dFnZF0XRbt6vFs9O5a1CsfgTnYcyZKRZUUlcDYZaTgXEvCokLQWnet2rvNEXQcpAWhKlt1m7Y7/0cNUQvpH5EIPuKvwcibu0rC2RqBxrdt8/KF/z2FgqzZb+eGT9B1ydLDhOoOWwe6wOcmDfgs0sL62GXJ1U8TyIMyxN+5wBU7CULiZJSvP7gBG5dVapBL04QPILV6rkBFXXWLqAxGbpkhHUYSaf1siNu5E/b/ODmhi69bOdXwHahlBltc1IAhQdPkM9prsLO0c/zCTTxCclhgTM8UyI6fue4Vbv2X/KY4="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8691,
+   "candidatesTokenCount": 456,
+   "totalTokenCount": 9399,
+   "cachedContentTokenCount": 6088,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8691
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6088
+    }
+   ],
+   "thoughtsTokenCount": 252,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "NbYSa86EGuD7nsEP0P6Q0Ag"
+ }
+}

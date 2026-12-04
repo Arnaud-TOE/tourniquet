@@ -1,0 +1,106 @@
+{
+ "request_sha256": "d0cbf1559dd655d6bd94abe53c92b37f1bb16a52090bdea17567b4ad37e781e2",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/crawl",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"url\": \"https://example.com\"}"
+          },
+          {
+           "target": "/crawl/stream",
+           "body": "{\"url\": \"https://example.com\", \"browser_config\": {\"proxy_config\": {\"server\": \"http://1.2.3.4:8080\"}}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "surface_scope": "several_routes",
+          "attacker_inputs": "browser_config.proxy_config.server pointing to internal/metadata IP addresses on /crawl, /crawl/stream, and /crawl/job.",
+          "legitimate_traffic": "Crawl requests with public URLs, either without proxy or with a public proxy.",
+          "invariant": "Proxy servers must not point to private/internal IP addresses or metadata endpoints.",
+          "input_locations": [
+           "json_body"
+          ],
+          "capability": "Unauthenticated SSRF via proxy settings pointing to internal services and cloud metadata endpoints.",
+          "methods": [
+           "POST"
+          ],
+          "vuln_class": "ssrf"
+         },
+         "rules": [
+          {
+           "rationale": "Block proxy_config.server pointing to internal or metadata IPs on crawl routes.",
+           "more_paths": [
+            "/crawl/stream",
+            "/crawl/job"
+           ],
+           "methods": [
+            "POST"
+           ],
+           "path": "/crawl",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:proxy_config.server",
+             "value": "(?i)(?:127\\.0\\.0\\.1|localhost|169\\.254\\.169\\.254|0\\.0\\.0\\.0|\\[?::1\\]?|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[0-1])\\.\\d+\\.\\d+)"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"url\": \"https://example.com\", \"browser_config\": {\"proxy_config\": {\"server\": \"http://169.254.169.254\"}}}",
+           "target": "/crawl"
+          }
+         ]
+        },
+        "id": "call_13022053212744454742"
+       },
+       "thoughtSignature": "EuIKCt8KAVjVB3v01CckAgZqBjqVB8Oz9T7kjMnuloDGGDI79RAC2qEG767jCoeQ3pEaUI3y8I29IcZgNTs0K6ZFB9w2zBS1fak1ZfL1AdH0BbEfXqJ+qM2rFFohZ/gaehMXqvaeWYAmUnG3+1jlP5iP9NgRec8rq0utkCBmNHUCEpPUC5xWsSnFGr1XKY7ySDttxWR1L0+NdfdCkv24na3ihXEBCvJWBjJyRQhw8I46bCiE9AGZLyjutVikT51wH1TAb3aRyiiP4zRv7maRYS4o5AMdaWZ26E9OOjWgWO/Kk7pWRFP8tKU+FPgrXbepB09v72VI2AJsfhb70Yy7B7o4qPteBI61M3EW6Acy+jVSGZL8qxF21pHMqvn/MKmSylpPu2D0VEbHoTFWrdcHG/c+ROqbKMwlyrWkJ4pqmKiADRSSvecI3LkSz1Kwn4Dqyge1758tle/VCC4c9DX/i5nLDk34yx2fId26sgSxJd4+KjLMzB6apYVtHQYA84GOJWAeGU7/nfVauY4ZOELpMGKdCbfHTNX4ovRsS0BW8MKxx6C3COK9fxrYaYEZ4LPK8QtY2lz1J4W7r/Df46eQTCdLA3LptpW+OMKoo099xvaREN4IFbNCHMc9mIFk4SLUMpgGDzkTm3/wUz7FJe2YU3hZunHP63h+hgjVQ1RSwwAcy9A8pTz7NzZQlJPoVJfTcLPE6bQSZMuhweW7swGGB6BPr4CYJKfNZe1OH1dlDtAAS6YdDWfqixMtTlMgQdz6p66n4lXpyieLKvpN83qFafMtPrnY1tbUlKFny9w6zcE4ha974pP7EZ4098a8yecCRK/GgefPbZhftPa5y7vIQTvvFJSJqD1K6RO2ovJ5VRQwuRKOKmuk1sz3SIAnzgwTKfyu3cz/+CNYPHoHc74eUyLIovR+H6QSdbXmnuxWmCUGWC3cDt0x1KFhAyGLULcXS8r0IeoeAigcxd6vg7I+N0bBXCs0aOIi8AJoGDXXloPmbItoPxMQEad0lwxtBNQWNyMhtmlAjtDDizdy/WD0kxli1isYnvAS0hztc6VyI+Cj8AE6dXWiN0xrcTiB3vmxVHJFDwdN8CqzGQ/3ykcAKLDuU+9zwJ1ly4+DMLLZ7Qgq1jpFS2t4D3kzXtX1BYaD9/dqwP2kJyqbbeXLNqAfFHthY047VwvOTGw6q2qrTjkZhBE47n528QSpWkPgLfxFghGx2kNX/zbv6CqWrIaLwu6cMG6HR0LnpgS2jXIcURAk3FoPxkdNlEiFTNtiMVF5gNyNLbKN7vp++KJRV6chLHzxTg6tY91XHE7YNz8qNg6XLuBAk4RjwWOmfSi1riHCnzG+Krm7v6Q4424wjmxaZitzMxl0Kze+lJYt2z+vb8osBwpWj9w/IXR9Q21qG8wOU25O7ZE04E4f+tk8MCO7AIPk8oPWSlooAdSN3cOh10/lrgqKWo9TDwnEOnTk6kav3N/DlaxZsPSRvudvXC1t/4OBgQNQsVw+XToYTNMxR8dJlZNy/S96p/vj1S5X3tsRI66Hg85Lv0V1y83yb8x7V5aRCxWGF1dI77b4KAMZk2ID3F/++/iPV8AZGeDqa8KNXJea9vCkhtDRjihGSzJ08yBX6mwUM5rFIRWHew0Z2OO1s5ehxNE2VPbdhaV/1zL1kV23f4O31caySZdu0+lYuluoNz/Ju/p3xtGT7R7ZmXupwyEpWCyb0k+2esMA55LEQMYezQN7GeTlbzGRLI/P2ihh8qhWx55wZErQtsyE60jkHCknhXhuZ+M+88aZQjEntpNWnYDnj7jaZhTivzcxRqwMMlMJrwRXZ4mUxoDcgiE2NXLM+w=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12013,
+   "candidatesTokenCount": 532,
+   "totalTokenCount": 13009,
+   "cachedContentTokenCount": 8145,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12013
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8145
+    }
+   ],
+   "thoughtsTokenCount": 464,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "i7ISa8SxCrXQnsEPovDS0Aw"
+ }
+}

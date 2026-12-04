@@ -1,0 +1,102 @@
+{
+ "request_sha256": "cfad740eb95f39a237d0f84c501dbbf80ed9088d2c6af6bbb21a20a73f755afe",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "capability": "SSRF via FormCraft remote URL fetching",
+          "legitimate_traffic": "Normal FormCraft submissions and admin operations",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "form_body",
+           "query"
+          ],
+          "surface_scope": "one_route",
+          "invariant": "FormCraft actions must not fetch arbitrary external URLs without authentication/validation",
+          "attacker_inputs": "POST request with action=formcraft_... and url parameter",
+          "vuln_class": "ssrf"
+         },
+         "attack_examples": [
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/wp-admin/admin-ajax.php?action=formcraft_remote",
+           "method": "POST",
+           "body": "action=formcraft_remote&url=http://127.0.0.1/internal"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:action",
+             "value": "(?i)formcraft"
+            },
+            {
+             "value": "(?i)^(?:https?|ftp|file)://",
+             "target": "ARGS:url",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "any",
+           "rationale": "Block unauthenticated SSRF in FormCraft action requests carrying remote URL parameters",
+           "path": "/",
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST",
+           "target": "/wp-admin/admin-ajax.php?action=formcraft_submit",
+           "body": "action=formcraft_submit&form_id=1"
+          }
+         ]
+        },
+        "id": "call_7628119873948158969"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6660,
+   "candidatesTokenCount": 361,
+   "totalTokenCount": 7709,
+   "cachedContentTokenCount": 4060,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6660
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4060
+    }
+   ],
+   "thoughtsTokenCount": 688,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "b7ASa8OKIL3axs0Pxu-9gQg"
+ }
+}

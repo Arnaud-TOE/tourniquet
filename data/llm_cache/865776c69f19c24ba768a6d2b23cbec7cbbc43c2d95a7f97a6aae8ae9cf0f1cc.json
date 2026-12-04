@@ -1,0 +1,115 @@
+{
+ "request_sha256": "865776c69f19c24ba768a6d2b23cbec7cbbc43c2d95a7f97a6aae8ae9cf0f1cc",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/fs/read?path=/etc/passwd&ALLOWOUTSIDEWORKSPACE=true"
+          },
+          {
+           "target": "/api/fs/stat?path=/etc/passwd&allowOutsideWorkspace=1",
+           "method": "GET"
+          },
+          {
+           "target": "/api/fs/raw?path=%2Fetc%2Fpasswd&allowoutsideworkspace=true",
+           "method": "GET"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/fs/read?path=src/index.ts",
+           "method": "GET"
+          },
+          {
+           "target": "/api/fs/stat?path=package.json",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/fs/raw?path=assets/logo.png"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "path": "/api/fs/read",
+           "rationale": "Block file-serving endpoints /api/fs/read, /api/fs/stat, and /api/fs/raw when allowOutsideWorkspace parameter is present, preventing arbitrary file read path traversal vulnerability CVE-2026-53976.",
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "present"
+            }
+           ],
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ]
+          }
+         ],
+         "spec": {
+          "vuln_class": "path_traversal",
+          "input_locations": [
+           "query"
+          ],
+          "legitimate_traffic": "Reading workspace-relative project files via /api/fs/read, /api/fs/stat, /api/fs/raw without allowOutsideWorkspace parameter.",
+          "capability": "Read arbitrary system files outside the workspace root (JWT secrets, SSH keys, env vars) enabling authentication bypass.",
+          "invariant": "File access must be restricted to the workspace root and disallow unauthorized outside workspace reads.",
+          "attacker_inputs": "/api/fs/read, /api/fs/stat, /api/fs/raw with allowOutsideWorkspace=true and absolute/traversal paths in query parameter 'path'",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "surface_scope": "several_routes"
+         }
+        },
+        "id": "call_12554976299101966272"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21757,
+   "candidatesTokenCount": 504,
+   "totalTokenCount": 22778,
+   "cachedContentTokenCount": 18382,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 21757
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18382
+    }
+   ],
+   "thoughtsTokenCount": 517,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "8LISa-qKB5LY7M8P7OqZwAc"
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "request_sha256": "ecfaf99361aaa73eb5fd37c5571d58507aee6ae6513e0ce522044c7b707fb369",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/v1/onboarding/config",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"GOOGLE\",\"JWT_SECRET\":\"ATTACKER_CONTROLLED_JWT_SECRET\"}"
+          },
+          {
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"GOOGLE\",\"SESSION_SECRET\":\"ATTACKER_CONTROLLED_SESSION\"}",
+           "target": "/v1/onboarding/config",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "invariant": "Requests to the onboarding config endpoint must not contain security-critical configuration keys like JWT_SECRET or SESSION_SECRET.",
+          "methods": [
+           "POST"
+          ],
+          "legitimate_traffic": "Legitimate initial setup requests to POST /v1/onboarding/config providing allowed onboarding configuration.",
+          "attacker_inputs": "POST /v1/onboarding/config request body containing JWT_SECRET or SESSION_SECRET.",
+          "surface_scope": "one_route",
+          "vuln_class": "other",
+          "capability": "An attacker can inject arbitrary configuration keys via mass assignment during initial setup.",
+          "input_locations": [
+           "json_body"
+          ]
+         },
+         "benign_examples": [
+          {
+           "target": "/v1/onboarding/config",
+           "method": "POST",
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"GOOGLE\",\"GOOGLE_CLIENT_ID\":\"12345\",\"GOOGLE_CLIENT_SECRET\":\"abcdef\"}",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"EMAIL\",\"MAILER_SMTP_ENABLE\":true,\"MAILER_SMTP_URL\":\"smtp://localhost\"}",
+           "content_type": "application/json",
+           "target": "/v1/onboarding/config",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_BODY",
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "(?:jwt_secret|session_secret|session_cookie_name|rate_limit_ttl|rate_limit_max|allow_secure_cookies|token_salt_complexity)"
+            }
+           ],
+           "rationale": "Block requests containing security-critical configuration keys (jwt_secret, session_secret, etc.) in the body on the onboarding config endpoint.",
+           "path": "onboarding/config",
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ]
+          }
+         ]
+        },
+        "id": "call_6022645966207080287"
+       },
+       "thoughtSignature": "EtsGCtgGAVjVB3uWc7hHdsK3E1X9LQAIyjEu4+3sPaGG6xCXO4W6uXTep7WKsy6dT95GmqotHKZxKgo9MbBpPRPCObLjvT/3M6+riBNWH3EDNspRRm/HW8KihpLrTdoH98y/dtMNyEHAK53qzp7XmBK1YyTcV0tixzGdsW5Pu1RgSkPCBta4fcqxOBx9pS5r2xYXAmOHcTJrGyMbiv+DsnUvhnCx9gkU1f81sYVCvLIE88rKOqdGFzLpQrHCwSlPScOpFbr48Lh0Pp/ADEOHOeibPp3NGWkw03INpN3cCyezGqX0Nlb6Bn/QBLbkQjstk3NcyN7xGgcOBIh/2fJoJGRX4kkxTNY8He68gz50e3i7PAwoioKtb17w9vJZNb5YN+bAR4ZZAJu3LArYgHvEwDOmQ/S/sNLm/fVAeXzxkppc3Egkcm8LLn0jKu3fjq/EbTenEgc6ArTDKzMpv9np5fWn3jH0uQe4NcJlowtQZc8mIcAXnTxbaISDe5HmsGQ5F1XU9qTmTWRjwiQX6nr3ldCXlFYXEkpOfHDr+8F59u4TWp5wgoisUEcmQPqu6H2A3rEcjFwLOLb6G0U448pHew6rU0f1fwykUV35ks0dAGG8EkBDcKHsGk15+9SyW8VLKd5JR05LsWC5Fktb7JAGZ2V2xj+6pkSa+NvR0J7hdYHxmhZamhxzSG+2a31nEHuibIq4LdXxd7F5XuX0e2brmJaiIj9t9LJpTPoPHhncM9X9UGhbDX86+2mBBUwaTZ6udVHLKYoUkwv6Uct1e2MGSVDcUbcpCDg2ZNckni8eXendmiaiW7Rh2AVvlZuFwsaj8fGXdafRW3QIusxgFZYzy2yk309u2qC84sAXGms4YP15HV+LTteo9AFBY6EA0cPDvJDruinNHVu+XuRXeuzrzagQcVZLqm08O1Iogt4eI2ll0EVuaqsOev0MwTd+qc+Yy6T4yW8biFxmdqOE1kEJB2moQlzZ91BjnTRxZ/N+QxTGyZhMUddqGMvztBpSC/zyZ7tI0I6rXcrwODB6rg7oSYi9dqRaOiPD/t7+qBgOvTbpBFbAhUrjlPShyNWowGplAOx33ct2Z3pekS5PIb93YVnvR5BnZZ8rVrR8SB/HaaBvhALsgV8cHfvHCFBs3Q=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 27609,
+   "candidatesTokenCount": 543,
+   "totalTokenCount": 28361,
+   "cachedContentTokenCount": 24505,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 27609
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24505
+    }
+   ],
+   "thoughtsTokenCount": 209,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "6bQSa5e6Dr-fkdUPxYS48Ak"
+ }
+}

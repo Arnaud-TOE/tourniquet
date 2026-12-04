@@ -1,0 +1,131 @@
+{
+ "request_sha256": "aa080a3da72d93e14c036d01d3c7aaf8896133a1e891c46e14e7b63a8d803609",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "capability": "Trigger unauthenticated phpinfo() to expose server environment variables, database credentials, and internal paths.",
+          "attacker_inputs": "Query parameter phpinfo=TRUE on root or installer route read via request->query('phpinfo', '')",
+          "input_locations": [
+           "query"
+          ],
+          "invariant": "Requests must not trigger phpinfo() via the phpinfo query parameter.",
+          "methods": [
+           "GET",
+           "POST",
+           "HEAD",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "surface_scope": "global_middleware",
+          "legitimate_traffic": "Normal users and administrators accessing the application or installer without the phpinfo debug parameter.",
+          "vuln_class": "exposed_installer_debug_or_maintenance"
+         },
+         "rules": [
+          {
+           "path": "/",
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:phpinfo",
+             "operator": "rx",
+             "value": "(?i)^TRUE$",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ],
+           "rationale": "Block requests to any path containing the debug query parameter phpinfo=TRUE (case-insensitive, URL-encoded) which triggers unauthenticated phpinfo() disclosure per CVE-2026-42878.",
+           "path_match": "any"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/?phpinfo=TRUE"
+          },
+          {
+           "method": "GET",
+           "target": "/?phpinfo=true"
+          },
+          {
+           "method": "GET",
+           "target": "/?phpinfo=True"
+          },
+          {
+           "method": "GET",
+           "target": "/index.php?phpinfo=%54%52%55%55"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/?search=true"
+          },
+          {
+           "method": "GET",
+           "target": "/?phpinfo=false"
+          },
+          {
+           "method": "GET",
+           "target": "/installer?step=1&info=true"
+          }
+         ]
+        },
+        "id": "call_2431523409211079899"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7456,
+   "candidatesTokenCount": 459,
+   "totalTokenCount": 8292,
+   "cachedContentTokenCount": 4063,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7456
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4063
+    }
+   ],
+   "thoughtsTokenCount": 377,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "pq4Sa4vxMPfovdIP9dXa4AI"
+ }
+}

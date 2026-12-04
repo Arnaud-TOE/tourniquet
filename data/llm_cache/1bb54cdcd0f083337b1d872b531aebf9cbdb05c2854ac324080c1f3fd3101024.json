@@ -1,0 +1,127 @@
+{
+ "request_sha256": "1bb54cdcd0f083337b1d872b531aebf9cbdb05c2854ac324080c1f3fd3101024",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "invariant": "Endpoints reject file:// URLs",
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "attacker_inputs": "POST/GET /execute_js, /screenshot, /pdf, /html with JSON body or query string containing url: file:///...",
+          "vuln_class": "path_traversal",
+          "methods": [
+           "POST",
+           "GET",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "legitimate_traffic": "POST/GET requests with http:// or https:// URLs",
+          "capability": "Read arbitrary files from server filesystem via file:// URLs",
+          "surface_scope": "several_routes"
+         },
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "conditions": [
+            {
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "REQUEST_BODY",
+             "value": "file://"
+            }
+           ],
+           "rationale": "Block file:// URLs in request body for /execute_js, /screenshot, /pdf, and /html to prevent local file inclusion via file:// scheme."
+          },
+          {
+           "path": "/execute_js",
+           "rationale": "Block file:// URLs in query string for /execute_js, /screenshot, /pdf, and /html to prevent local file inclusion via file:// scheme.",
+           "conditions": [
+            {
+             "target": "QUERY_STRING",
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "file://",
+             "operator": "rx"
+            }
+           ],
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_3138866012371124404"
+       },
+       "thoughtSignature": "Er0JCroJAVjVB3vDuewjn7Hv1PRlnREhYeZX3HpvhRjFVGss3cdVNE4fUcge4dsBKxmPOkdTsr8HN10vTOZRM33XMU5udM+bvE/Z4Da/Diaz6gtE8rFKvVFbYtazRVxJqGSiveKDr3ga9mQzTazGYBQHf2RuTwW8lBCLt/rXWgpp4ch7+rKErRw6wNy0x2FVDuAuHf10dbpRMeoWzHW+hX3aC6PE7h6B57JtD2V/e7GOGfQBXuERMBzxSxIKZw63p9e9DB7yaFSKNTK+K1TmRUx1rGpP3Oje0pxfw1vyetp0hFquJJCJzzFMsdQiwzNYLGqlUO+vSadwtzft/pBXYnOZOqthfYHSEfMLpcjYdqxFiRHIl/S4H7xKrB4KCTwfDIVWUv9K1TBDPGdjqq3fYcZwBh4fqLrphi23Y+m12C+kUJLKbJz4PlSuxnCShYE6q/WrAyZoimcW2JZFdG8awWA53GMbmCCujTTL0Ma25fKTT+sre0AQ5tRsbX/bl6Z/QKGUD1+t0Dr9ij73+69h4j7XHXOyD3UcX2pzTvvysV2PgbAjLqQWj4wWOm1ESFYgnDNBeArQhj5OJl3jKS7yCQ2wTn281dSuzk9mSxy7Gh5LD2YrvDBEJLDda2FLXOnRi41phanVvuDynICG4L6D63Bz9obQhqsuIC1CJBWEoZho3KwFabu4lDYrR8X0uQ5MoYaLbXSDkwYFM2euniaOc6QY5WIAL6qyCuHMNnpbFYvz/nNJSa5k+LbMrjNwoPdvZRvc7osJQL+AipKvJXon8fjyy6Yzomo96fr2WB7sKmMR1+gtmDwZd8trevr2gBuI1e4438btUVDUIwmSfmQDImy8vG2A1aijKlLmYjAl90hVjTsxmn8m6FyvpMh/e68xbWSMSJgVEnGioDpda/0JxNgv5LpiceIktzPn04/iW4B19lAXTooWlbhLYt1CgY9ZKl3U+q0r61wFueG9D4bS6TY76UFWCeghYR2BUUqpMqvMkLkrvncDC9D4nvQLF0rSwS0OFCg2yePLpH75iopqfSKfaqhXIj/EIC5cHfOGL+TLKZsvzl8N7Q0Y69ynL0xzwiWPLTPqE7NVGFBOMyezPDdvihFkResuM0DbEBByjouGTa8bQtv4ImClnYcOndcm2tUHJYUcrSY/D5OzOpAONvrV+yjVEoHMbypczYutptIBp29r0wi0E/i+Ahp2wBCb+N3sthh54IdfltmCITPI6OptKay227VS+gpNn8W+11tH0mjMaljLaFBJXyydugb0nsm0ap3Roop9D7UO8fk9C8I+w4hcbGQmtO2x8bAiDo3NOxu1jZGUI/gqQGgR+M43jdVgA72xmTfJ2USxTFzCvyZGT6CASkBqja+ySP0heUQ/wDpWl5d2kE1mYCYKVv9WnLsnFPlTK6ahPOpbWdyVf/+nGlOuEGFSad7w4gW/4V7VyMG0wi9l8Kdgi6WEyVo9iSviTzj8FEYnrzfiMNHlCsbh6fS14mnt74TuqXE2gT2t0uKEWSwCR/CdSglwPb9VzVnT9f12r3btDxlRsLglVZUvFmB/P19uSAL4g9/HXjliU/ThzMj7JEwnlqgKNrgwsWMmh7TShS0J/otEPBmM8g=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12014,
+   "candidatesTokenCount": 452,
+   "totalTokenCount": 12770,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12014
+    }
+   ],
+   "thoughtsTokenCount": 304,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Q7ESa7TVGoqwvdIPt7jD8Ag"
+ }
+}

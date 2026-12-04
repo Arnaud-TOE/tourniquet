@@ -1,0 +1,142 @@
+{
+ "request_sha256": "b2c8ded2ba1e163ac1e1c25ba21db53249287acbf8753b48eb64c5a8d8e4b921",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/api/ai-scanner/status-webhook",
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"test\", \"status\": \"completed\"}",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"scan_id\": \"test\", \"status\": \"completed\"}",
+           "content_type": "application/json",
+           "target": "/api/ai-scanner/callback"
+          }
+         ],
+         "spec": {
+          "surface_scope": "several_routes",
+          "capability": "Write arbitrary data to database without authentication.",
+          "legitimate_traffic": "Legitimate webhook and callback requests containing credentials.",
+          "invariant": "Requests to AI scanner webhook and callback endpoints must include credentials.",
+          "attacker_inputs": "POST /api/ai-scanner/status-webhook and /api/ai-scanner/callback without credentials",
+          "input_locations": [
+           "header",
+           "json_body"
+          ],
+          "methods": [
+           "POST",
+           "PUT",
+           "PATCH",
+           "GET"
+          ],
+          "vuln_class": "missing_authentication"
+         },
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "PUT",
+            "PATCH",
+            "GET"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "path": "/api/ai-scanner/status-webhook",
+           "rationale": "Block unauthenticated requests lacking any credentials to AI scanner webhook and callback endpoints.",
+           "path_match": "route",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "{\"scan_id\": \"test\", \"status\": \"completed\"}",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_valid_api_key_12345"
+            }
+           ],
+           "content_type": "application/json",
+           "target": "/api/ai-scanner/status-webhook",
+           "method": "POST"
+          },
+          {
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_valid_api_key_12345"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"test\", \"status\": \"completed\"}",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_16471126453454088342"
+       },
+       "thoughtSignature": "EocJCoQJAVjVB3s/xNaAWVvywgfoKNhwm2Zfo51DS/wvjD82e4FQSVVOXHPHk46n1geEpEHesI/+pbW3T52Tx+vwxcxgL2jPAdcD3CYw2s1ZbnDHN+/yd2VdEGqPqz3W6O/GLdHrwo1X3JlqqGAg8iB56PdbVbH+XGec22Hkwn8UZmBuPkbFvVbjTqxlI1Fg9Krf2ijRUOEFJnGCXhglW+Jmmk8G9Cj520TOgdPt9Ai+7DCzsN1tkRoVuofpIYdU0FVPC2FOzILjB15VUu0Rttd0B/c/1J16YxI48TWF+XucsIzgycrBaykBckNhMmfPvKTH0ydPFOwx8b+klCe/PEhiJ9SY5jK6caE90SDFde2AayAgm1IzMhGZnw9SnosDHQR54kczww+p474ASQ+DLx+skwoXaEPapjYGi6stMIVWUHCcvwvHCCKTfhbROqjxWXczg9EtVRGiV36H2lK+jviAV2irArIIIWl6XRJAzGdinHo8EBfTYn0Q6zPSzMMZrz29dU7RjfuBINMDMG5mfNeD4ZIxn237PcxOH6k7sOGjhUFpjIH+pyuqbjfSTCURFSdG47X8Ki53xSuHkrPMLqrgE5s9CvhXWX0FlruxGtCBjxajdo/9zs16t5KPKcdiT9IEAn2PrJQFto1xwSkXjCgwNIFME1kr6/4NQu9HHrreeWA0Q51qHzhzga7xk+QxvohfM8X2jkgNYi+HiGEqikVuqF4Ej7VzPgsNXmOMCA+BJ9phytWLxUDj78E7DE9WgUecQXAqdsUQNOkW3Gl7lrv/8CrDZf6ztbXUOffttKBmA8sDecR81lQ3WgJ3uVBT2FBUgupaUp8XxcCX1TNSkO2zqJK7zSTo4clkKj87qfedbOYfHN4DQ4JChGf0Sd+leizXbqVohZD66okFxI7WmRgo/SWpWXyd+8gmsKnfxrhmHgI/cp++N4vxKp1Hw84ivbCVrUJkp3DeVgAuyybnDvUvMEkDp+9qMbtKtGG9y4wKU0Eq5xud0CbtD7NN7LMsbv/jWioubhQ6na4Z92QSGKzrshhN22qJgLm44uXaddOlvcFhsbTP/RLf2TmFPN0vIWkVUxOydWY7KXzrFpot6GeC9vU1IFUIbCYyPOeQSgL0Q4088RRhigaiZcJx2IOfITgZO20GBKwjZbh9z4Ej03dEsqMWa6U0TDMPiicv4B+TOQ5XmAdbdpsic323GLfuZ9Kv/7lVAzrJgnJlSSNPyDrWsMoJhiLAai1cpiKYQyIenpQy4QyFfGGTYZ1syP1pp9y7v3ELGLtKCWwYsl43GWexxf7nqBkxkTWV7KefDNuNN5c1TZW1gZAOkIHXGl97udcJdK3nuyett99XNLoAZjU0AbIvxOAZS+wXlgURnklLWZJXPrjB2h0xkEn5m4koqRB3ibAWc8aKRRUmOA1xG/OyRLuoBQhCuuhOLd4LTPSsrbaCjEktjC7o+NKyspObJwCPVjyWA7R+7hlKt8kdJuFrXmO57GaKyotYi9DuYAaBMb3mneDPm5/mvGwB1EJLRrXTt0rRyJNAqg=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14119,
+   "candidatesTokenCount": 578,
+   "totalTokenCount": 14994,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14119
+    }
+   ],
+   "thoughtsTokenCount": 297,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "zbgSa43LI7X9vdIP-pGHoA0"
+ }
+}
