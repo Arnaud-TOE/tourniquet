@@ -337,3 +337,22 @@ pools.
   data** for agent v4.3; the v4.2 result on pool E stands as recorded. The 2026-12-05 schedule above is cancelled
   (quota goes to v4.3 development and to pool F); E6 on pool E and the E3 baselines are dropped unless quota is
   left.
+- 2026-12-04 ~13:30–16:40 UTC — **agent v4.3 = condition E8** (`tourniquet/agent_v43.py`; v4.2 module untouched,
+  hash still `f9a863d3…`), written from the pool-E post-mortem (pool E is development data). Failure causes found:
+  auth gates on routes anonymous visitors still use after the fix (8237 `message_detail`, 56270 `loginmethod`,
+  46339) where the fix checks permission or filters the response; a `present` condition on a parameter legitimate
+  clients also send (53976, lockdown); WordPress `?rest_route=` and an exact AJAX action name missed (63030, 65442);
+  guessed field names (53755). Changes: (1) **self-twins** — the evaluator's deterministic twin generator
+  (`twins.make_twins`) is applied to the agent's *own* attack examples (never to the probe) at test time, at submit
+  (one repair) and at merge; (2) spec field `fix_kind`, auth gates only for fixes that add authentication;
+  (3) compiler `wp_rest` (a `/wp-json/` rule also covers `?rest_route=`; off for earlier agents) and WordPress AJAX
+  actions / REST routes in the code-extracted hints; (4) field names in conditions grounded in what the agent read
+  (standard headers exempt); (5) playbook: deny the dangerous value, not the presence, of a parameter legitimate
+  clients send. Offline checks on earlier development patches (frozen candidates, no model call): the self-twins
+  check flags none of the 15 protecting surgical patches and every lockdown; field grounding flags 0 of 34
+  protecting patches and 4 of 48 failures; the merge filter changes no protecting outcome and turns 46339 from a
+  benign hit into `PROTECTED_SURGICAL`. Stronger free models were tried on development rows of pool E only
+  (`gemini-3.6-flash`, `gemini-4-hydrogen`): both hit a free-tier limit of about 20 requests a day, too few for an
+  agent that needs ~20 per CVE, so v4.3 keeps `gemini-3.5-flash-lite` like every earlier version (its gains come
+  from the agent, not the model). Planned: E8 development check on five pool-E rows after the quota reset
+  (2026-12-05 08:10 UTC), then the freeze, then **E8 on pool F** and on new live rows.
