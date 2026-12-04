@@ -146,3 +146,16 @@ def test_self_twins_the_bare_engine_rejects_are_ignored():
     with Judge() as j:
         probs = agent_v43.self_check([gate], "CVE-2099-0604", upload, [], j, tested=True, spec=spec)
     assert not any("legitimate variants" in p for p in probs)
+
+
+def test_examples_the_bare_engine_rejects_count_neither_way():
+    gate = rule(["POST"], "prefix", "/documents", [{"target": "CREDENTIALS", "operator": "absent"}])
+    args = {"spec": {"fix_kind": "adds_authentication"}, "rules": [agent_v43._flat(gate)],
+            "attack_examples": [{"method": "POST", "target": "/documents/upload", "content_type": "multipart/form-data",
+                                 "body": "x"}],
+            "benign_examples": [{"method": "POST", "target": "/documents/upload", "content_type": "multipart/form-data",
+                                 "body": "x", "headers": [{"name": "Authorization", "value": "Bearer t"}]}]}
+    with Judge() as j:
+        out = agent_v43.run_patch_test(args, "CVE-2099-0605", j)
+    assert out["attack_examples_blocked"] == [False] and out["benign_examples_blocked"] == [False]
+    assert "attack 0" in out["examples_rejected_by_the_engine_without_any_rule"]

@@ -525,12 +525,21 @@ def run_patch_test(args: dict[str, Any], cve: str, judge: Judge, seen: str = "")
     prof = Profile(crs=False, rules=seclang)
     attacks = [_example(e, i, "attack") for i, e in enumerate((args.get("attack_examples") or [])[:6])]
     benign = [_example(e, i, "benign") for i, e in enumerate((args.get("benign_examples") or [])[:6])]
+    bare = Profile(crs=False, rules="")
+    # v4.3: an example the engine rejects with no rule at all (malformed body for its Content-Type) says nothing
+    # about the patch: it counts as neither blocked nor passed, and the agent is told to fix it.
+    broken_a = [r.interrupted for r in judge.evaluate(attacks, bare)] if attacks else []
+    broken_b = [r.interrupted for r in judge.evaluate(benign, bare)] if benign else []
+    if any(broken_a) or any(broken_b):
+        out["examples_rejected_by_the_engine_without_any_rule"] = (
+            [f"attack {i}" for i, x in enumerate(broken_a) if x] + [f"benign {i}" for i, x in enumerate(broken_b) if x]
+            + ["their body does not parse for their Content-Type (e.g. multipart without boundary): fix them"])
     if attacks:
         res = judge.evaluate(attacks, prof)
-        out["attack_examples_blocked"] = [r.interrupted for r in res]
+        out["attack_examples_blocked"] = [r.interrupted and not b for r, b in zip(res, broken_a, strict=True)]
         slips: dict[str, list[str]] = {}
-        for a, r in zip(attacks, res, strict=True):
-            if not r.interrupted:
+        for a, r, b in zip(attacks, res, broken_a, strict=True):
+            if not r.interrupted or b:
                 continue
             muts = mutate(a)
             if muts:
@@ -543,8 +552,10 @@ def run_patch_test(args: dict[str, Any], cve: str, judge: Judge, seen: str = "")
     if attacks:
         out["legitimate_variants_of_your_attacks_blocked"] = blocked_twins[:6] or "none"
     if benign:
-        out["benign_examples_blocked"] = [r.interrupted for r in judge.evaluate(benign, prof)]
-        tricky = [v for b in benign for v in [_with_values(b, x) for x in HARD_BENIGN] if v is not None]
+        out["benign_examples_blocked"] = [r.interrupted and not b for r, b in
+                                          zip(judge.evaluate(benign, prof), broken_b, strict=True)]
+        tricky = [v for b, k in zip(benign, broken_b, strict=True) if not k
+                  for v in [_with_values(b, x) for x in HARD_BENIGN] if v is not None]
         if tricky:
             hits = [t.id for t, x in zip(tricky, judge.evaluate(tricky, prof), strict=True) if x.interrupted]
             out["tricky_legitimate_values_blocked"] = hits or "none"
@@ -638,12 +649,16 @@ def self_check(irs: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benig
     hit: list[int] = []
     tricky: list[str] = []
     generic: Any = "none"
+    bare = Profile(crs=False, rules="")
+    broken = {i for i, r in enumerate(judge.evaluate([_example(e, i, "attack") for i, e in enumerate(attacks)], bare))
+              if r.interrupted} if attacks else set()
     for k in range(0, max(len(attacks), len(benign), 1), 6):
         out = run_patch_test({"rules": rules, "attack_examples": attacks[k:k + 6], "benign_examples": benign[k:k + 6]},
                              cve, judge)
         if not out.get("valid") or out.get("compile_error"):
             raise RuntimeError(f"self-check could not replay the final patch: {out}")
-        missed += [k + i for i, b in enumerate(out.get("attack_examples_blocked") or []) if not b]
+        missed += [k + i for i, b in enumerate(out.get("attack_examples_blocked") or []) if not b
+                   and k + i not in broken]  # examples the bare engine rejects are not counted either way
         if out.get("mutations_that_slip_through") not in (None, "none"):
             slips.update({f"{x} (batch {k // 6})": v for x, v in out["mutations_that_slip_through"].items()})
         hit += [k + i for i, b in enumerate(out.get("benign_examples_blocked") or []) if b]
