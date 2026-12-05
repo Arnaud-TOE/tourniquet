@@ -59,7 +59,7 @@ from .sources.repo import Repo
 from .twins import BENIGN_VALUES, GENERIC_BENIGN, make_twins
 
 VERSION = "v4.3"
-DEFAULT_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"  # NVIDIA NIM (chosen on pool-E development rows)
 MAX_TESTS = 4
 MAX_REPO_CALLS = 12
 MAX_TURNS = 22
@@ -949,6 +949,9 @@ def propose(cve: str, client: Client, judge: Judge, condition: str = "E6") -> Pr
     rules = [ir for i, ir in enumerate(rules) if i not in conflicts]
     rules = benign_regression(rules, cve, benign, judge)
     rules = self_twin_regression(rules, cve, [m.transcript for m, _ in members], judge)
+    # Never ship an auth gate on a route clients call before they have a session: it would break login for all.
+    rules = [ir for ir in rules if not (_is_gate(ir) and ir.scope is not None
+                                        and any(_PRELOGIN.search(v) for v in ir.scope.path.all_values()))]
     first = members[0][0]
     p = Proposal(cve=cve, condition=condition, decision="ABSTAIN", model=client.model,
                  context_chars={"members": len(members), **first.context_chars})

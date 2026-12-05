@@ -213,8 +213,9 @@ def cmd_agent_hash(a: argparse.Namespace) -> None:
         print(agent_v4.config_sha256(model, a.thinking_level))
     elif a.version == "v4.2":
         print(agent_v42.config_sha256(model, a.thinking_level))
-    elif a.version == "v4.3":
-        print(agent_v43.config_sha256(a.model or agent_v43.DEFAULT_MODEL, a.thinking_level))
+    elif a.version == "v4.3":  # thinking level applies to Gemini models only (the NIM client sends none)
+        m43 = a.model or agent_v43.DEFAULT_MODEL
+        print(agent_v43.config_sha256(m43, a.thinking_level if m43.startswith("gemini") else None))
     else:
         print(agent.config_sha256(model, a.thinking_level))
 
