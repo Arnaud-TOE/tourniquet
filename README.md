@@ -27,6 +27,23 @@ One command:
 When the patch cannot be made safe, Tourniquet ships nothing and says why: `NOT_WAF_PATCHABLE`,
 `ADVISORY_TOO_THIN`, or a failed verification.
 
+A real run on CVE-2026-34847 (open redirect in Hoppscotch; files in [`examples/CVE-2026-34847`](examples/CVE-2026-34847)):
+
+```
+[1/4] fetching the advisory and the fix for CVE-2026-34847
+[2/4] agent v4.3 is writing the patch (advisory + fix diff + vendor code)
+[3/4] verifying the patch in Coraza (no exploit needed)
+[4/4] writing the patch
+CVE-2026-34847 · agent v4.3 (0188b46a) · 12 turns
+  - Blocks GET/HEAD/POST requests to paths containing the route `/enter` when parameter `redirect` matches
+    the pattern `^(?:[a-z][a-z0-9+.-]*://|//)`.
+  - … (2 more rules)
+  verified in Coraza: attacks blocked 48/48 · mutations blocked 316/316 · legitimate requests passed 48/48 ·
+  tricky legitimate values passed 352/352 · generic traffic passed 6/6
+  count mode: patches/CVE-2026-34847/CVE-2026-34847.count.conf
+  block mode: patches/CVE-2026-34847/CVE-2026-34847.block.conf
+```
+
 ## Proof on CVEs it never saw
 
 <!-- results:start -->

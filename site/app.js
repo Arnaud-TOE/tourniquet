@@ -38,7 +38,7 @@
                  ["pool-f", "data/ledger-pool-f.json", "pool F (frozen, held out for v4.3)"],
                  ["pool-g", "data/ledger-pool-g.json", "pool G (2025 CVEs, templates from Mar 2026; held out for v4.3)"],
                  ["live", "data/ledger-live.json", "live (templates added from Dec 1)"]];
-  const KILL = ["pool", "pool-b"], HELD = ["pool-c", "live"], HELD4 = ["pool-d", "live"], HELD42 = ["pool-e", "live"], HELD43 = ["pool-f", "pool-g", "live"];
+  const KILL = ["pool", "pool-b"], HELD = ["pool-c", "live"], HELD4 = ["pool-d", "live"], HELD42 = ["pool-e", "pool-f", "pool-g", "live"], HELD43 = ["pool-f", "pool-g", "live"];
 
   function surgical(leds, names, cond) {
     const have = leds.filter((l) => names.includes(l.pool) && (l.summary.by_condition || {})[cond]
@@ -58,10 +58,8 @@
       [m ? `${sum((s) => s.crs_pl1_blocked)}/${m}` : "—", "fresh CVE exploits blocked by stock OWASP CRS (PL1)"],
     ];
     const add = (v, l) => { if (v) items.push([v, l]); };
-    const v43 = surgical(leds, HELD43, "E8");
-    add(v43, "protected by agent v4.3 (current) on CVEs it never saw · pools F + G + live");
-    add(surgical(leds, HELD42, "E7"), v43 ? "agent v4.2, same protocol · pool E + live"
-                                          : "protected by agent v4.2 (current) on CVEs it never saw · pool E + live");
+    add(surgical(leds, HELD42, "E7"), "protected by agent v4.2 (Gemini Flash-Lite) on CVEs it never saw that CRS misses · pools E + F + G + live");
+    add(surgical(leds, HELD43, "E8"), "agent v4.3 (Nemotron 3 Ultra 550B), same protocol · pools F + G + live");
     add(surgical(leds, HELD4, "E6"), "agent v4.1, same protocol · pool D + live");
     const v2 = surgical(leds, HELD, "E3"), v3 = surgical(leds, HELD, "E5");
     add(v2 && v3 ? `${v2} · ${v3}` : null, "earlier agents v2 · v3 · pool C + live");
