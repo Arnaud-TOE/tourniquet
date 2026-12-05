@@ -116,6 +116,19 @@ def development(pool: str, cond: str) -> list[str]:
             f"well the agent generalises."]
 
 
+def dev_summary(pool: str, name: str) -> str:
+    """Development runs kept outside the ledgers (judged in-process): shown for transparency, never counted."""
+    path = DATA / pool / name
+    if not path.exists():
+        return "Not run."
+    rows = json.loads(path.read_text(encoding="utf-8"))["rows"]
+    o = Counter(r["outcome"] for r in rows)
+    parts = ", ".join(f"{k.split(':')[-1].lower().replace('_', ' ')} {v}" for k, v in o.most_common())
+    return (f"{len(rows)} development rows of pool {LABEL[pool]} run with the final agent before its freeze "
+            f"(`data/{pool}/{name}`): {parts}. These rows were analysed to write the agent, so they show that the "
+            f"fixes work as intended, not how well the agent generalises.")
+
+
 def ablation(pools: list[str], cond: str = "E4", ref: str = "E3") -> list[str]:
     """Probe-visible ablation: not probe-withheld by design, so counted apart from every headline number."""
     rows = [(p, r) for p, r in _rows(pools) if cond in r["conditions"]]
@@ -195,7 +208,7 @@ def render() -> str:
            "pool F (frozen, untouched, before that post-mortem) or new live rows. Judged on twins v4.", "",
            *condition_table(HELD_V43, ["E1", "E7", "E8"]), "", *paired(HELD_V43, "E7", "E8"), "",
            *forged(HELD_V43, "E8"), "",
-           "Development (not a result): " + " ".join(development("pool-e", "E8")), "",
+           "Development (not a result): " + dev_summary("pool-e", "dev_v43_nemotron.json"), "",
            "## Agent v4.2 — held-out pool E + live", "",
            "Agent v4.2 (E7) was written from the post-mortem of agent v4.1 on pool D, then frozen before it touched",
            "pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on twins v4.", "",
