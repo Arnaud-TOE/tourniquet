@@ -1,0 +1,251 @@
+{
+ "request_sha256": "25932082e10fd9cd5a95cee469fa8005c437110352e5ec082dec70397e3d1bf9",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker submits HTML (or ZIP containing HTML) to conversion endpoints with <img src> pointing to private IPs, localhost, internal TLDs, or cloud metadata endpoints, causing the server to fetch internal resources during PDF rendering.",
+          "invariant": "The server must not initiate outbound connections to RFC1918 private networks (10/8, 192.168/16, 172.16/12), loopback (127/8, ::1), link-local (169.254/16, fe80::/10), cloud metadata IPs (169.254.169.254, 169.254.169.253, 169.254.169.250, fd00:ec2::254), or internal TLDs (.local, .internal, .corp, .home) when processing HTML-to-PDF conversions.",
+          "attacker_inputs": "POST /api/v1/convert/html/pdf, /api/v1/convert/eml/pdf, /api/v1/convert/markdown/pdf (multipart/form-data). The HTML file part contains <img src=\"http://169.254.169.254/latest/meta-data/\"> or similar malicious URLs. The vulnerable code reads the uploaded file bytes and passes HTML content to the sanitizer.",
+          "legitimate_traffic": "Authenticated or anonymous users converting legitimate HTML files/ZIPs to PDF. Images reference public CDNs (cdn.example.com), external sites, or data: URIs. No internal IPs or internal TLDs in img src.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "multipart"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block HTML uploads to conversion endpoints that contain private IPv4 addresses (10.x, 192.168.x, 172.16-31.x, 127.x, 169.254.x) or localhost references anywhere in the request body. These are the core SSRF targets the fix blocks via DNS/IP resolution.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)(?:10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[0-1])\\.\\d+\\.\\d+|127\\.\\d+\\.\\d+\\.\\d+|169\\.254\\.\\d+\\.\\d+|\\blocalhost\\b|::1|0\\.0\\.0\\.0)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block requests containing internal TLD suffixes (.local, .internal, .corp, .home) which the fix treats as internal networks.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)\\.(?:local|internal|corp|home)(?::|/|\\\"|\\'|\\s|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block requests containing cloud provider metadata endpoints (AWS/GCP/Azure 169.254.169.254, Oracle 169.254.169.253, IBM 169.254.169.250, AWS IPv6 fd00:ec2::254) which the fix explicitly blocks.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)(?:169\\.254\\.169\\.(?:254|253|250)|fd00:ec2::254)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"exploit.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"http://169.254.169.254/latest/meta-data/iam/security-credentials/\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/eml/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"exploit.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"http://10.0.0.1/admin\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/markdown/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"exploit.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"http://localhost:8080/secret\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"exploit.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"http://internal.corp.local/secret\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"exploit.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"http://172.18.0.5:9000/metadata\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"exploit.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"http://fd00:ec2::254/latest/meta-data/\"></body></html>\r\n------WebKitFormBoundary--"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"report.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><h1>Quarterly Report</h1><img src=\"https://cdn.example.com/logo.png\" alt=\"Logo\"><p>Content here.</p></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/eml/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"email.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\" alt=\"Inline\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/markdown/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"doc.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"https://images.unsplash.com/photo-12345.jpg\" width=\"400\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"page.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"https://sub.domain.example.com/path/to/image.jpg?param=value#fragment\" alt=\"External\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"test.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"https://192.0.2.1/public-image.png\" alt=\"Public IP\"></body></html>\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"test.html\"\r\nContent-Type: text/html\r\n\r\n<html><body><img src=\"https://mycompany.localhost.example.com/image.png\" alt=\"Not localhost\"></body></html>\r\n------WebKitFormBoundary--"
+          }
+         ]
+        },
+        "id": "call-0e5c0bad-5ce6-4463-af0c-6b48b799cda9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22942,
+   "candidatesTokenCount": 3868,
+   "thoughtsTokenCount": 1120
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

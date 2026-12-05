@@ -1,0 +1,130 @@
+{
+ "request_sha256": "b99a126a412cc7ba7f8c5f38deeb0966178cdd6d1159c2e3cf4532da5856b513",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "empty_null_or_default_credentials",
+          "capability": "An unauthenticated attacker can access the /expr debug endpoint on the main HTTP server using a weak, predictable default authentication token derived from etcd.rootPath (default: 'by-dev'), enabling arbitrary expression evaluation. Additionally, the full REST API (/api/v1/*) is registered on the metrics/management port (9091) without any authentication, allowing unauthenticated access to all business operations including data manipulation and credential management.",
+          "invariant": "The /expr endpoint must require strong authentication (not a weak default token). The /api/v1/* endpoints on the metrics port must require the same authentication as the main HTTP server when authorization is enabled.",
+          "attacker_inputs": "1. GET/POST /expr on main HTTP server with 'auth' parameter (or header) set to the default weak token 'by-dev' (or empty/weak values). 2. Any HTTP method on /api/v1/* on metrics port (9091) without any authentication when authorization is enabled.",
+          "legitimate_traffic": "1. Legitimate internal/admin access to /expr with a strong, configured root password (not the default). 2. Authenticated API calls to /api/v1/* on the metrics port with valid credentials (Authorization header, token, etc.) when authorization is enabled. 3. Unauthenticated access to /api/v1/* on the metrics port when authorization is disabled (open mode) - but virtual patch assumes secure config.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "path",
+           "query",
+           "form_body",
+           "json_body",
+           "header",
+           "cookie"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The /expr debug endpoint uses a weak default authentication token derived from etcd.rootPath (default 'by-dev'). Attackers can bypass authentication by sending this default token or 'null'/'undefined' strings in the 'auth' query/form/JSON parameter. Block requests to /expr that provide these known weak values.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/expr",
+           "conditions": [
+            {
+             "target": "ARGS:auth",
+             "operator": "rx",
+             "value": "^(?:by-dev|null|undefined)$",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The /expr debug endpoint uses a weak default authentication token derived from etcd.rootPath (default 'by-dev'). Attackers can bypass authentication by sending this default token or 'null'/'undefined' strings in the Authorization header. Block requests to /expr that provide these known weak values in the Authorization header.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/expr",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "rx",
+             "value": "^(?:by-dev|null|undefined)$",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni",
+              "trim"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The fix adds authentication middleware to /api/v1/* on the metrics port (9091) only when authorization is enabled. Before the fix, these endpoints were completely unauthenticated. Block unauthenticated requests (no credentials of any kind) to /api/v1/* on the metrics port. This matches the fix's behavior: when authorization is enabled, the route rejects every anonymous request.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/v1",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent",
+             "value": ""
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-d800709d-7f80-4e6a-8def-114c6b250fbb"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 24126,
+   "candidatesTokenCount": 2317,
+   "thoughtsTokenCount": 1430
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

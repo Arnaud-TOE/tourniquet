@@ -1,0 +1,79 @@
+{
+ "request_sha256": "c56e71939cd381f079d9ae9a7aed43f12115e78909d811fef0a7e68134afe9b7",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Unauthenticated attackers can force the server to make arbitrary GET requests to any URL, including internal services, localhost, private network ranges (RFC 1918), and cloud metadata endpoints (169.254.169.254).",
+          "invariant": "The fixed code will enforce authentication (check_access) and validate the target URL against a domain whitelist while explicitly blocking private IP ranges, localhost, and the cloud metadata IP.",
+          "attacker_inputs": "POST /api/proxy with a JSON body containing a 'url' field (parsed into ProxyRequest.url). The vulnerable code reads request.url directly and passes it to httpx.AsyncClient.get().",
+          "legitimate_traffic": "Authenticated users (with valid session/credentials) making proxy requests to whitelisted external domains. The endpoint requires authentication after the fix.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds authentication via check_access(). Block all unauthenticated requests to /api/proxy since the fixed endpoint will reject every anonymous request. Use CREDENTIALS absent condition to catch requests with no Authorization, Cookie, API key, or token.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "The fix will block private IP ranges (RFC 1918), localhost, and cloud metadata IP (169.254.169.254). Deny the 'url' parameter when it contains these dangerous destinations. Match IPv4 literals, 'localhost', and the metadata IP in the URL value. Use urlDecodeUni to catch double-encoded variants.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(^|[^0-9.])(127\\.|10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.(2[0-4][0-9]|25[0-5]|[01]?[0-9]?[0-9])\\.(2[0-4][0-9]|25[0-5]|[01]?[0-9]?[0-9])|192\\.168\\.|169\\.254\\.169\\.254|localhost)([^0-9.]|$)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-855d77a9-660f-4d21-bea6-d1feee5fde5a"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10475,
+   "candidatesTokenCount": 1133,
+   "thoughtsTokenCount": 479
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

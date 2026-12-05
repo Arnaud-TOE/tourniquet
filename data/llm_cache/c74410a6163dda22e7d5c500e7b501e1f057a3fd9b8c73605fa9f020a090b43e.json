@@ -1,0 +1,66 @@
+{
+ "request_sha256": "c74410a6163dda22e7d5c500e7b501e1f057a3fd9b8c73605fa9f020a090b43e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker supplies a URL (inside the content sent to /api/files/export-content) that points to an internal IP, loopback, link-local address, or the AWS metadata endpoint (169.254.169.254). The server-side _download_image_to_temp() fetches it, giving the attacker internal network access, cloud metadata access, port scanning, and potential RCE.",
+          "invariant": "Only public http/https URLs may be fetched. Any URL whose host resolves to a private (RFC 1918), loopback, link-local, multicast, reserved IP, or the fixed metadata IP 169.254.169.254 must be rejected before the outbound request is made.",
+          "attacker_inputs": "POST /api/files/export-content with a JSON body containing an image URL (e.g. in a markdown/HTML image tag) that points to http://127.0.0.1/, http://169.254.169.254/latest/meta-data/, http://10.0.0.1/, http://192.168.1.1/, http://172.16.0.1/, or a domain that resolves to such an address. The vulnerable function _download_image_to_temp() extracts the src attribute and passes it to requests.get() without validation.",
+          "legitimate_traffic": "Authenticated users exporting documents that contain normal public image URLs (https://cdn.example.com/img.png, https://user-content.com/photo.jpg, etc.). The request is a POST with JSON content; users are logged in (session cookie or Authorization header).",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds _validate_url() which rejects any URL whose host is a private/loopback/link-local/multicast/reserved IP or the AWS metadata IP 169.254.169.254, whether given as an IP literal or a domain resolving to one. This rule blocks the same malicious URLs at the WAF edge by scanning the raw request body for http/https URLs containing those forbidden host patterns. It covers IP literals and 'localhost'; DNS-resolved names cannot be fully validated at the edge, but blocking the literal IPs and localhost stops the vast majority of SSRF payloads.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/files/export-content",
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "https?://(?:127\\.0\\.0\\.1|localhost|169\\.254\\.169\\.254|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01])\\.\\d{1,3}\\.\\d{1,3})",
+             "negate": false,
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-0c16f7b5-dca7-4d69-90dd-554c1bea97e7"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11331,
+   "candidatesTokenCount": 2130,
+   "thoughtsTokenCount": 1361
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

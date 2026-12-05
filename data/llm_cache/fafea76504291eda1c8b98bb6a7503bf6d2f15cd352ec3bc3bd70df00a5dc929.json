@@ -1,0 +1,124 @@
+{
+ "request_sha256": "fafea76504291eda1c8b98bb6a7503bf6d2f15cd352ec3bc3bd70df00a5dc929",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "legitimate_traffic": "Exporting markdown/text without images or with public image URLs or base64 data URIs.",
+          "input_locations": [
+           "json_body"
+          ],
+          "attacker_inputs": "ARGS:content in POST /api/files/export-content containing internal/private IP addresses, loopback, IPv6, or metadata service URLs in image references.",
+          "surface_scope": "one_route",
+          "invariant": "Exported content image URLs must not target internal, private, loopback, or cloud metadata IP addresses or domains.",
+          "capability": "Make arbitrary HTTP requests to internal services and cloud metadata endpoints via SSRF.",
+          "vuln_class": "ssrf",
+          "methods": [
+           "POST"
+          ]
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "(?:169\\.254\\.169\\.254|127\\.\\d+(?:\\.\\d+){0,2}|localhost|0\\.0\\.0\\.0|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d+\\.\\d+|\\[[0-9a-f:]+\\]|0x[0-9a-f]+|metadata\\.google\\.internal)",
+             "operator": "rx",
+             "target": "ARGS:content"
+            }
+           ],
+           "rationale": "Block SSRF attempts in export-content content parameter targeting internal IPs, loopback, IPv6 addresses, hex IPs, or cloud metadata endpoints.",
+           "methods": [
+            "POST"
+           ],
+           "path": "/api/files/export-content",
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/files/export-content",
+           "body": "{\"content\": \"# Hello World\\nThis is a test document.\", \"format\": \"pdf\"}"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "body": "{\"content\": \"![logo](https://example.com/logo.png)\", \"format\": \"docx\"}",
+           "method": "POST"
+          },
+          {
+           "target": "/api/files/export-content",
+           "content_type": "application/json",
+           "body": "{\"content\": \"![data uri](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==)\", \"format\": \"pptx\"}",
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "method": "POST",
+           "body": "{\"content\": \"![img](http://169.254.169.254/latest/meta-data/)\", \"format\": \"pdf\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/files/export-content",
+           "body": "{\"content\": \"<img src=\\\"http://127.0.0.1:8000/admin\\\">\", \"format\": \"docx\"}",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"content\": \"![local](http://[::1]/secret)\", \"format\": \"pptx\"}",
+           "target": "/api/files/export-content",
+           "content_type": "application/json",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_6038231654428313127"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 24611,
+   "candidatesTokenCount": 826,
+   "totalTokenCount": 26353,
+   "cachedContentTokenCount": 22345,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24611
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 22345
+    }
+   ],
+   "thoughtsTokenCount": 916,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "hDkUa_GwM8eAkdUPl9DWkQQ"
+ }
+}

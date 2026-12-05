@@ -1,0 +1,136 @@
+{
+ "request_sha256": "d23a5da2d02146c6cb60fb8614d3992c13d728e9e47780ff03e8d25c96d96e59",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "capability": "Make arbitrary HTTP requests to internal services and cloud metadata endpoints via SSRF.",
+          "vuln_class": "ssrf",
+          "legitimate_traffic": "Exporting markdown/text without images or with public image URLs or base64 data URIs.",
+          "invariant": "Exported content image URLs must not target internal, private, loopback, or cloud metadata IP addresses or domains.",
+          "input_locations": [
+           "json_body"
+          ],
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "attacker_inputs": "ARGS:content in POST /api/files/export-content containing internal IP addresses, IPv6, hex IPs, metadata domains, or cloud metadata endpoints in image/URL references."
+         },
+         "attack_examples": [
+          {
+           "body": "{\"content\": \"![img](http://[::1]/)\", \"format\": \"pdf\"}",
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "method": "POST"
+          },
+          {
+           "body": "{\"content\": \"![img](http://0xa9fea9fe/)\", \"format\": \"pdf\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/files/export-content"
+          },
+          {
+           "body": "{\"content\": \"![img](http://metadata.google.internal/)\", \"format\": \"pdf\"}",
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "body": "{\"content\": \"![img](http://127.1/)\", \"format\": \"pdf\"}"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/files/export-content",
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ],
+           "rationale": "Block SSRF attempts in export-content content targeting internal IPs, IPv6 addresses in brackets, hex IPs, metadata domains, or cloud metadata service (169.254.169.254).",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "(?:169\\.254\\.169\\.254|127\\.\\d+(?:\\.\\d+){0,2}|localhost|0\\.0\\.0\\.0|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d+\\.\\d+|\\[[0-9a-f:]+\\]|0x[0-9a-f]+|metadata\\.google\\.internal)",
+             "target": "ARGS:content",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/files/export-content",
+           "body": "{\"content\": \"# Hello World\\nThis is a test document.\", \"format\": \"pdf\"}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "method": "POST",
+           "body": "{\"content\": \"![logo](https://example.com/logo.png)\", \"format\": \"docx\"}"
+          },
+          {
+           "body": "{\"content\": \"![data uri](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==)\", \"format\": \"pptx\"}",
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "method": "POST"
+          },
+          {
+           "body": "{\"content\": \"Some plain text export without images.\", \"format\": \"txt\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/files/export-content"
+          }
+         ]
+        },
+        "id": "call_18274175902028715036"
+       },
+       "thoughtSignature": "EoMHCoAHAVjVB3vEZrDfuL557zpSViKGtnNPp8iu/3+Ix5YR5MjJRYJSgwpB/u46WnsM2pyIK2F6wdiUtLPVpG2v+ZJOJ8Hj+/doQ8zFa2Fgbp+QK6Su0Iy2eaX6OhBI7gNpF7oNmd65VcIkavAtK7Y4shf6wSYoQCfMQ2kr1PcrgF0oEDi0g74S3oIsnfllG7a9cyQ1EgtekxVpvAsECs6ch4sk7c2Gx3sNf4EoK2/PYh1ftsS81DQDlq7mQZEd4hFehbCDL+Z0AHJHwYqhU5cRq9JB8tHYS8lFbF2NYKpC4VzNG7sr9TUcZ0e73AKenShAOEw3mu3MMsfiP4CTTQguYDlrWMdm03UVCcNuEZskxKKiniC3Aa0V4JKd37nk7nfdLzbvx3LYD/z05QZ327CXyVReN9VAScT8Qa90eU3m1jCLfJjzGOgWTlXSPm8cTrho3D1gqsefIodT4CsXSh1IvjEE4Ds6AzdIRdyq9ZfIDfRe3pW5J8eUAwPlumw0hBJS2v4PCxnZ3HNIbWePSrTla5Dzhctjq9Y9ij/u1gc9X2OfwAUhotvIl3DemPow3TuhAdq55DK/13lRTbpYIbzHdu7xzyW3HmuuCmZaN22qrkM0vNNfuYvbawIrA6PbX1X4bm4jbra0K0XVssEDsyC1Z9ftlm68WMY3aKnMg2rp+b7/68yJcbtDElY3h2PwfLLFbAW62doDbwRCLjjcMmZl8KmhpFyPk1SOQzrFvzy2cu5HZKBJC/Q2ZGSA9CuV4fAdf62ae3jkNGo7BvY0QbTeZG1j8cS9nzvpjWy2HxooEklO8C8iGAs6W1hcsJZbPMlxfMB44YAVmiJn1YPGVDiPMDByFnad7bSNWiMkB1d8+AVPScUizfQn3ZyKHjbaHbmnlY9DWl3K3uTqeSglxYo31EptkRmQEe61m5eANPBAZngZgJLvFfPGxSFJmNB7fcux7jarMMpCt17/vpwkwLvBTmbZ+/uJvoV6HtJVo8+OnAHU9GDizoFWl6LSQ7RUUghFqERq8Yb0EPA0G2Z4w3g+K1A6i3L/gqEP0kPIm/4tumPR4F5y0yWCkAEehvRNHqhJtDoI7j6PBi4IP+JufDYGd0CyW8CTjheNrWUS+/eIbPc1rMiEcPBFcTuVKRwvH3SxJYP5l7T3IbJInTV0XdCiNxDtl0CLgTTC1d6BFMHwZSmZayk="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 23051,
+   "candidatesTokenCount": 925,
+   "totalTokenCount": 24291,
+   "cachedContentTokenCount": 20311,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 23051
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20311
+    }
+   ],
+   "thoughtsTokenCount": 315,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "ezkUa5PoNoj5nsEPupXqkQQ"
+ }
+}

@@ -1,0 +1,123 @@
+{
+ "request_sha256": "2cfdcbd6e48aeecf84445aa402da5440b74e94710e506fea92b07b0fc998aa9b",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "body": "host=-oProxyCommand=touch+/tmp/pwn&user=root",
+           "target": "/login",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/login",
+           "body": "server=example.com&username=-oIdentityFile=/etc/passwd"
+          },
+          {
+           "target": "/login?destination=-F/dev/null&login_name=admin",
+           "method": "GET"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block any argument starting with hyphen on login endpoint to prevent SSH argument injection.",
+           "conditions": [
+            {
+             "value": "^-",
+             "operator": "rx",
+             "transforms": [
+              "trim"
+             ],
+             "target": "ARGS"
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path": "/login",
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "host=localhost&user=admin",
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/login"
+          },
+          {
+           "method": "GET",
+           "target": "/login"
+          },
+          {
+           "body": "host=my-server.example.com&user=john_doe",
+           "target": "/login",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "capability": "Inject arbitrary SSH command-line options (e.g., -oProxyCommand, -F) to achieve remote code execution on the Cockpit host without authentication.",
+          "attacker_inputs": "host, destination, server, login_to, hostname, user, username, or login_name parameters sent via POST or GET to /login starting with a hyphen (-)",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "invariant": "Hostnames and usernames must not start with a hyphen (-), preventing them from being interpreted as command-line options by the SSH client.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "vuln_class": "command_injection",
+          "legitimate_traffic": "Normal login requests with valid hostnames (e.g. localhost, server.example.com) and usernames (e.g. admin, john_doe)."
+         }
+        },
+        "id": "call_13749449795519593036"
+       },
+       "thoughtSignature": "Es0ICsoIAVjVB3tZiE9/Slhsn4qedpSXiSZijiMq1V/LqYeI5TWYwYgUKjQnQOAoQRy/S9qmzoPmR2Ju50tyobGcbmVJ34XQONF8h8ALMHvkNcz0Q4KaUMpWPSCiUEWzSQKjj9MWKjyZbNXAcEGDZW7+d+Hdp0v2whIuQlQ5N2mdrPp/lZpWh4TmgAS490RX/MdV2Ga8odQtGdL1SCGlOwjU5Y5GUNbdu/9ZY6VFPrbxZrnILG8Ms3GIip9NgJCfmd8sumJkZvugTXuVkNAR9ZEsIM9eyUAxhvalm/WPUt/ESgmOyerBC3ucgBzW9zo9e3VmiQlACD+6T+TPPTY0Oa8ICkrLqV5fcaNm5ikDXMa7HcqpVlniF3gmFwQu6z7bUOzSvWupWDV7nma/Ovpgq6V5ZKKRoO2aLottue65n+wHQO8PyX+ahTcLSbJ0qNeWQSxIh28qntWmUDzO6gSGyVFj0XSKVc7pcez3AYQyxbwk2uFi9Jt0sevSCRMkb6pwn5siA8FUHYDThzuHhNzFxk9PyAIhZ7mw0U8Fag4AKkHFKFHWEgDFB45hSvGoYGD7lcsJSF2qXjNUxmp7BAj/QEnGFFxXJh2AWxzZA9DJopUbwcj1X48arI0OKFyIEgY7Jyg5tq4W8askyJpg+x4y9k8JSl5M7IAWCPZzsZyooNMcvnayNHKR8GZG1/Oa/vmZSgQzkiAOe9n1gDm1e0vOlCUB5txkvE7NUk8jYG3i/yLaG5hOdrVHHv6L2q/fn/ldvuXybSv6RyZ+nVBPX7Alx8PgQAVEqLv0As/u9Iwkcsm2RjGQie23zrUA3TeRN4uoZl1/rFNP07PwRAaxd+y2yYOrfhZ2tEwJKj+T7jL8E78AOR246sb1d+MlS2sy4b39jx97sNCOF/BJzHF/if9rOAQSklePmOWNQ0j8Z8/gyNUP66B7wA42u3NzWTH/36Vldb+jKKDZRv+43GuaVkEiRpvvat12QnAC53pzpy05xL4xbMQi0EKqliw+SwvnP1Rrmb6mHE0DEcMW/mG2OmqO3aiVfCRAAF5uIPeVQtbgGaa4oexABU9ZY1YtIjb4OksYq6wjQkPu9Jg60lkjkl0sfOAtFrSagln4SIV4ZVYpbJNsjmMaK54USZIjH2TE+WIfIhAG3Yc/E3MFQm3LycKnfb4P+Qqz9Ik43xO8QWw5ORZZbExPz5DUjBArsXv/hstdSpcZDLStG9ZJk5GFRj9SMmJqIM6+DLTBUZ6QgmndMGX7GKopKq+QD+UXvs9UmoS8uZHjE4X3zISXQIrkx57Sutq//59aDRvycVo98AmGL0Tr8+nEwJUVuJOrHvgAqkW80IpF2JS6jKzzhQ67+smuLyfCRIkqIG/ogN00fVGdYUMhRNMbtSD9gFmZQqc1KjJ6n8A18XHl8PG/FX60vmvua0L8V7mfH0vuVLE6bsiAj5G8H+uVd80UAl+Ux3l5hPql"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14003,
+   "candidatesTokenCount": 531,
+   "totalTokenCount": 14795,
+   "cachedContentTokenCount": 10152,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14003
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10152
+    }
+   ],
+   "thoughtsTokenCount": 261,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "yTYUa9ihI6XxnsEP9Z2guQg"
+ }
+}

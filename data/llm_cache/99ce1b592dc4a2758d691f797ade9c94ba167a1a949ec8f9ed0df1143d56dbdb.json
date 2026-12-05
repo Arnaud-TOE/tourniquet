@@ -1,0 +1,67 @@
+{
+ "request_sha256": "99ce1b592dc4a2758d691f797ade9c94ba167a1a949ec8f9ed0df1143d56dbdb",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can upload files for text extraction and export content in various formats through three endpoints, leading to DoS through resource exhaustion and information disclosure",
+          "invariant": "All file processing and export endpoints require an authenticated user (valid JWT Bearer token or equivalent credential)",
+          "attacker_inputs": "POST /api/files/extract-text (multipart file upload), POST /api/files/export-markdown (form with content), POST /api/files/export-content (JSON with content and format) - all without Authorization header or valid credentials",
+          "legitimate_traffic": "Authenticated users (with valid Bearer token in Authorization header or session cookie) uploading files for text extraction or exporting content",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "header",
+           "multipart",
+           "form_body",
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds Depends(get_current_active_user) to three endpoints under /api/files router: /extract-text, /export-markdown, /export-content. These endpoints were previously accessible without authentication. The virtual patch blocks any request to these routes that carries no credential of any kind (no Authorization header, no session cookie, no API key).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/files/extract-text",
+           "more_paths": [
+            "/api/files/export-markdown",
+            "/api/files/export-content"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-6178ab58-8a17-4457-8352-44c1fd1a0f07"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 23372,
+   "candidatesTokenCount": 3578,
+   "thoughtsTokenCount": 3211
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

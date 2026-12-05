@@ -1,0 +1,166 @@
+{
+ "request_sha256": "294b2f332d9d89ba0ded9cb3b8aacfec8b570cf80c4f713ac86a80a10c2ad244",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "vuln_class": "missing_authentication",
+          "input_locations": [
+           "query",
+           "header"
+          ],
+          "surface_scope": "shared_prefix",
+          "capability": "Unauthenticated access to protected ChurchCRM API endpoints by appending api/public to the query string.",
+          "attacker_inputs": "GET/POST /api/... with api/public in query parameters/string and no credentials (Auth/Cookie/ApiKey absent).",
+          "invariant": "Requests to API endpoints using api/public in query parameters must not bypass authentication when credentials are absent.",
+          "legitimate_traffic": "Authenticated requests to protected endpoints, and legitimate requests to public API endpoints."
+         },
+         "attack_examples": [
+          {
+           "target": "/api/v1/families?api/public",
+           "headers": [
+            {
+             "value": "127.0.0.1",
+             "name": "X-Forwarded-For"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "X-Forwarded-For",
+             "value": "127.0.0.1"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/search?q=test&api/public=true"
+          },
+          {
+           "target": "/api/v1/families?%2561pi%252Fpublic",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "127.0.0.1",
+             "name": "X-Forwarded-For"
+            }
+           ]
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS_NAMES",
+             "value": "api/public",
+             "operator": "rx"
+            },
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path": "/api/",
+           "rationale": "Block unauthenticated requests to API endpoints that inject api/public into arguments/parameters to bypass AuthMiddleware."
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=valid_session_cookie"
+            }
+           ],
+           "target": "/api/v1/families"
+          },
+          {
+           "headers": [
+            {
+             "value": "Bearer valid_api_token",
+             "name": "Authorization"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/v1/members"
+          },
+          {
+           "target": "/api/public/auth/login",
+           "headers": [
+            {
+             "name": "X-Api-Key",
+             "value": "valid_key"
+            }
+           ],
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_9704728815105424136"
+       },
+       "thoughtSignature": "EpEICo4IAVjVB3uRGTsiceZWibbMY72FmU4LQCqynjKMRHCeK6k5/zSutybL2X15RM5XZyOK5yQghrUgFLaF47IHJr8y3tFPsyM30U8piwstLuDeOyI8jr8PwmmOyxHA1a0ukOViQsDrtSrp9BAvCwgvhBpP47kF/RZk++foyDS9eytLLOkjX9W+IPZLwwogR0rfj6H27XXU/LPsFpXUJECEAgAmnc6RAr/V1PHoIppBEHQpI0g5MQuPEoT2golJpe+nCF0rqWopSFi1cKas/xFdB1rsC329nSCcY9uEO3pzxG2KkPmj5t0DNzx1XALO3rDSdK+MNP8VMIrgJfG8/kV1C3GrnkkjaGSSt5glO5rJX/FaDuIhWIgMWzQoBBqw0TBvvvpJaFMGwwCbI6EZimKTXmrp8Y3g/cSCL5HimOWFEeO+5lZOcI5m8jKK+j7YPiD3hm2B4ChoaP0sJFi3H2mDvUmAIa/U2ZLbjh5+SSxje0pJIGBfYZYER+8yd5PUEZDlQmiR069irwusP7l5gGTNZclKcLzMlEGtRClbqd1HvyTSR+hxt8QygV20CTlGC/Vwnz2VrW32S3SgRnJVgsi7JKx2yImYJfzajrLm2xMWTuMAwEKLifKMd7/VKgH7YewLUdtTUsXnaRN7FU/mVYrltZ7tceeQObVVXIiSnKV5CCmadlyWWogwliCqjj++tb8Nge7Kvip5c09AgenkqVc2bB2nQxH8p3WYjyB51RUzqTXmSMY50Hx+DZCuy1rcO1v0UdelP8Uzc0IUg5hJL7l//CAPOBssgiXwKpvcjniXFDCtPUEUGXkIhGME89BDJ5su8eMjoN0RhdVItQy6CgZgrLcVLrCG04cTxpIjggQ7n5kSglHDNQH/Xxpr3mtqKttFRSditiyMFKrKZJqoYAvj4dP1kUNYmQI5YxOxwWerdtnQDoTXZ1tRDomFTt+6l/b6Tpf+I50ibO7trvYVIa+kORPCqDGwtbahYjMwnCVqwQeuYt6vmCG9pzb2SYCDyZKWXiexOyMDsqh4etMwaXLiu/zBwabTQ5MkTXaDywfjGyBHbkD2k4831e33l0PFtyGs3czbSUNSXh1HmDAYTYk8XQLbm9KwUQNYa2QUKEyzuDh6SuJ6GRDp8hbabwQ31FS+vciPLUtYjYOKaIn8Y2xTeSJQxSEXRwVSEI3FaidZAj0mj6gzeXu3ow8VoKpSiEkfCF8fgD20yijuKEDmlQ/kfgTcsCcOGXqaOX1u95WtIO3O3aGUZcFg9JDrvhnQFaZTu8aPaJFV7toSw/g+ATiQOs9u3DyxpQnNv2RgYm5Sv7FpTS1vTbHS4cmKDJq2qopDj11z0LMQNaXbXv/5hsVnJG0uwxUug2xmvqqJZeozF0Y7"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13415,
+   "candidatesTokenCount": 603,
+   "totalTokenCount": 14297,
+   "cachedContentTokenCount": 10180,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13415
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10180
+    }
+   ],
+   "thoughtsTokenCount": 279,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "fzgUa87cLrOpvdIPge7PwAc"
+ }
+}

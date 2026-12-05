@@ -1,0 +1,118 @@
+{
+ "request_sha256": "9e9e6665c61cabfb15d803f1f9aaa1772bf447fd96998c83ce98d95f7bd4de1b",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path": "/api/files/export-content",
+           "path_match": "route",
+           "rationale": "Blocks SSRF attempts targeting local, private, and metadata IP addresses including IPv6 and localhost via export-content while allowing public URLs and data URIs without false positives on ordinary numbers.",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "(?i)(?:127\\.\\d+\\.\\d+\\.\\d+|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[0-1])\\.\\d+\\.\\d+|169\\.254\\.\\d+\\.\\d+|0\\.0\\.0\\.0|localhost|\\[?::1\\]?|\\[?::ffff:[^\\]]+\\]?)"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "{\"content\": \"![img](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)\"}",
+           "target": "/api/files/export-content",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "method": "POST",
+           "body": "{\"content\": \"![img](https://example.com/logo.png)\"}"
+          }
+         ],
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Make arbitrary HTTP requests to internal network, localhost, and cloud metadata services from the server.",
+          "surface_scope": "one_route",
+          "attacker_inputs": "JSON body or parameters containing URL pointing to internal services, localhost, or cloud metadata via /api/files/export-content",
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "invariant": "Requests to internal, private, loopback, link-local, and metadata IP addresses are forbidden.",
+          "legitimate_traffic": "Export requests with data URIs or public image URLs (e.g. https://example.com/logo.png).",
+          "methods": [
+           "POST",
+           "GET"
+          ]
+         },
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"src\": \"http://[::ffff:7f00:1]/not-found\"}",
+           "target": "/api/files/export-content",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "target": "/api/files/export-content",
+           "content_type": "application/json",
+           "body": "{\"src\": \"http://127.0.0.1:8000/admin\"}"
+          },
+          {
+           "body": "{\"src\": \"http://169.254.169.254/latest/meta-data/\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/files/export-content"
+          }
+         ]
+        },
+        "id": "call_13261082602871781245"
+       },
+       "thoughtSignature": "EtEICs4IAVjVB3vyFlNzBpbf/Sc1DrYy3jnvCbWv7oUAejF14kRW4K4HrEbgoB4lxDdt40gq1OnnZsPVVVvBl/vurQCADIMDyenIkLwV1MwVxkTJ8mPH2k5bBVt/46pbNT9YTJlT/oT1u7KZ/K4hFu0DXXbx5jd/HycJ13JcJgYVfLafuOX30fWW+U8vn/EzyneIUv7bqbuOsktIM+Q9p+tcv64tVO53DUhnJbLuc9ymNV+CKBCqlRXTb2MdwkXIMXQTjbJgglWhifte+SReilIILsEdUoLLoMqpz4lUeugABsW4RhpIGFyFEqqk/E/vumXFpRojerI3+j6FPIMrvyc1eICRxCgsiKpwy6r6wLfxaQ80K0So1geoFSZeyYsrLR0EaYvEwGzCNTWc4W39VtRh6OYvmKGKBbENlC3Xo0fQOxoVbQ7xACLI6nLLAH+0IeBMTKIj787T7Wgg2vuAAaBQbQ4L50u9VhJGnwvJywlIBXx71Qsy4fp7iZTXsZbyDGWFu2pDtUhaZNJ6PcK/WDVHCOCEggZnZhbHBOA6Prq/gmO6pQzwzdadxRi+QlcYLyphyi1FVvJIacJW+11FVVNCeC3puYSwrZJ2XuJjA7FF8/mUrZlDjMzPca7ftEAPDhFTOpeXmhVJVzWU9OFxLDdlt7PknCSx3oSWm1BXBe2piquJig0ucK7xB4O0jVCsNbFRws/RFv4fPjAGJQtlG9Ev6TpBrfjaTN6hSLuAfqdPA8QooerefHtEAlwIb4SY91LfnCkm7OmaPsSkcTutZWI8/gELRDnL9s2ugE2lFb1O+IQAmQq8uS05GX2jf1gHZ/BwxqOZs2A3TVhMI45FOzM5gzGiP3c66OFtStcGgERk9b7oi4n10rrPuWCq36Y/ZGobnG9++iTJ96/WPDd0Y/rTKE8zLc8wdU0ZldvFn2L/WEq948UpfwVa7GH2VglKxfTGtlY+DRx1XnQGo9pk6G94BqJXG/fxxmNPRHqOunNtxuo+35ftR/sm0g6khIrBeDImVwtnOFv8oAsEw/CD1E/M9anANv0vZWD+TGlSog/b+RPNoDwyaDFauu63SYIV8uSIWzaya74NNQs++LFtwI6TC/+s8GeNfVPPc/ivDN/qe/SsQhgzesEIDLt1KRZplZHKD7o1ho9cMU8Jm6R4ho9bodyvtwHEXm73WcgF94LhG4GYQXAXGcB3lIUc7kevdwygltMh7E0BI2XVOmFmJKfa4fe4zhLlESzsYgPRPunADHUH+w+4RDoUBHHzkdufmEOLmf9WmP8xBm0VyuX2j3L33PrNZy9nyMjbgG0yqRBnC7A5EgX6udlY2xeAT4bBmE83NVUw8I2UCM76o58/I5Cxhsuv95R6cI6aXXqbVm0D7YRUiqBQW8W+A8e6rYLxoYdMGAC6Dte0DQSzCnddwXGk2BYoIC818assPFRXYwkT7o3tJGkKWFykvhoZVGSZPavAMA=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13198,
+   "candidatesTokenCount": 730,
+   "totalTokenCount": 14257,
+   "cachedContentTokenCount": 10179,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13198
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10179
+    }
+   ],
+   "thoughtsTokenCount": 329,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "vjgUa__7Ke__vdIP4IeS4Q8"
+ }
+}

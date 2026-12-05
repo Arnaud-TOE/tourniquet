@@ -1,0 +1,89 @@
+{
+ "request_sha256": "48e33c33f0d216562319941d90839d106070d96a96421f8f95bd17adadb2f307",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "value": "(?i)(?:127\\.|169\\.254\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2\\d|3[0-1])\\.|0\\.0\\.0\\.0|localhost|\\[?::1\\]?|metadata|2130706433)",
+             "target": "ARGS:url",
+             "operator": "rx",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ],
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "rationale": "Block SSRF attempts in image URLs targeting internal networks, private IPs, loopback, and cloud metadata services (e.g. 169.254.169.254, 127.0.0.1, localhost, decimal IPs) on chat completion and generation endpoints.",
+           "path": "/chat/completions",
+           "more_paths": [
+            "/generate",
+            "/completions",
+            "/encode"
+           ]
+          }
+         ],
+         "spec": {
+          "invariant": "The application only fetches external, globally routable URLs for images, blocking private, loopback, link-local, and metadata addresses.",
+          "attacker_inputs": "POST /v1/chat/completions with image_url url parameter pointing to internal/private/metadata IPs (169.254.169.254, 127.0.0.1, localhost, decimal IPs).",
+          "methods": [
+           "POST"
+          ],
+          "legitimate_traffic": "Chat completion requests referencing public image URLs (https://...) or data URIs (data:image/...).",
+          "surface_scope": "several_routes",
+          "vuln_class": "ssrf",
+          "capability": "Attacker can force the server to issue HTTP requests to internal IP addresses and cloud metadata services to steal credentials or access internal resources.",
+          "input_locations": [
+           "json_body"
+          ]
+         }
+        },
+        "id": "call_15445569302667968635"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 24945,
+   "candidatesTokenCount": 444,
+   "totalTokenCount": 25969,
+   "cachedContentTokenCount": 22347,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24945
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 22347
+    }
+   ],
+   "thoughtsTokenCount": 580,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "UTsUa6BRwuqR1Q-ilcGYAg"
+ }
+}

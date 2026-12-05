@@ -1,0 +1,67 @@
+{
+ "request_sha256": "9992b09ab659e2d28f355a54996aa4e9547a0069b286b172c824df459cd7948b",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Unauthenticated network attackers can execute arbitrary OS commands by sending a POST request with a non-HTTP/HTTPS URL (e.g., `calc.exe`, `cmd /c calc`, `file:///etc/passwd`) to the Metro dev server's open-url endpoint, which passes the value directly to the `open` package.",
+          "invariant": "The `url` parameter must be a valid absolute HTTP or HTTPS URL before being passed to the `open` package; any other protocol or malformed value must be rejected.",
+          "attacker_inputs": "POST request to the open-url endpoint (likely `/open-url`, `/openURL`, or `/open_url`) with a JSON or form-encoded body containing a `url` field. The middleware reads `req.body.url`.",
+          "legitimate_traffic": "POST requests from the React Native debugger or dev tools sending valid http:// or https:// URLs (e.g., `https://example.com`, `http://localhost:8081`) in the `url` parameter. No authentication is required; the dev server is intentionally unauthenticated.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix in openURLMiddleware.ts and throwIfNonHttpProtocol.ts validates that the `url` parameter is a valid HTTP/HTTPS URL using `new URL(url)` and checking `protocol === 'http:' || protocol === 'https:'`. Since the exact route path is not specified in the advisory or diff, apply to any POST request with a `url` parameter. Block values using dangerous protocols (file:, javascript:, data:, vbscript:), bare Windows executable names (.exe, .bat, .cmd, .ps1, .msi, .com, .scr at end of a simple filename), or shell command prefixes (cmd /c, powershell -c, sh -c, etc.) which enable command injection via the `open` package. This deny-list targets the exploit syntax demonstrated in the advisory while allowing ordinary strings (numbers, words, emails) that the fixed server would reject with 400 but are not command injection vectors.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(file|javascript|data|vbscript):|^[a-zA-Z0-9_.-]+\\.(exe|bat|cmd|ps1|msi|com|scr)(\\s|$)|(cmd|powershell|pwsh|sh|bash|zsh)\\s+/c\\s+",
+             "negate": false,
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-e9642493-cdc8-4b04-a9d5-ff98b5cb90ce"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12162,
+   "candidatesTokenCount": 3875,
+   "thoughtsTokenCount": 3229
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

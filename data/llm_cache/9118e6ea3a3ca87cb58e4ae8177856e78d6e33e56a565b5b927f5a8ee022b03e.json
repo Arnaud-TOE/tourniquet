@@ -1,0 +1,161 @@
+{
+ "request_sha256": "9118e6ea3a3ca87cb58e4ae8177856e78d6e33e56a565b5b927f5a8ee022b03e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "input_locations": [
+           "form_body",
+           "query"
+          ],
+          "surface_scope": "one_route",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "capability": "Execute arbitrary SSH options or shell commands on the Cockpit host via SSH command-line argument injection.",
+          "attacker_inputs": "host, user, and destination parameters in login requests (/login) containing values starting with - (hyphen).",
+          "invariant": "Host, user, and destination parameters passed to SSH must not start with a hyphen (-) or contain command-line options.",
+          "legitimate_traffic": "Normal login requests with standard hostnames and usernames (e.g. localhost, example.com, root, admin)."
+         },
+         "attack_examples": [
+          {
+           "target": "/login",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST",
+           "body": "host=-oProxyCommand%3dwhoami&user=root&password=test"
+          },
+          {
+           "target": "/login",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "host=localhost&user=-oProxyCommand%3dwhoami&password=test",
+           "method": "POST"
+          },
+          {
+           "body": "destination=-oProxyCommand%3dwhoami&password=test",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/login",
+           "method": "POST"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/login",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "host=localhost&user=root&password=secret",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/login",
+           "body": "host=example.com&user=admin.user&password=password123"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/login",
+           "conditions": [
+            {
+             "value": "^-",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "trim"
+             ],
+             "target": "ARGS:host"
+            }
+           ],
+           "rationale": "Block SSH argument injection in host parameter by denying values starting with a hyphen (-).",
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "GET"
+           ]
+          },
+          {
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path": "/login",
+           "rationale": "Block SSH argument injection in user parameter by denying values starting with a hyphen (-).",
+           "conditions": [
+            {
+             "value": "^-",
+             "transforms": [
+              "urlDecodeUni",
+              "trim"
+             ],
+             "target": "ARGS:user",
+             "operator": "rx"
+            }
+           ]
+          },
+          {
+           "rationale": "Block SSH argument injection in destination parameter by denying values starting with a hyphen (-).",
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path": "/login",
+           "conditions": [
+            {
+             "target": "ARGS:destination",
+             "transforms": [
+              "urlDecodeUni",
+              "trim"
+             ],
+             "operator": "rx",
+             "value": "^-"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_6188038773946150122"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9175,
+   "candidatesTokenCount": 681,
+   "totalTokenCount": 10446,
+   "cachedContentTokenCount": 6104,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9175
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6104
+    }
+   ],
+   "thoughtsTokenCount": 590,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "tTUUa5vECdOgnsEPuuTD-QE"
+ }
+}

@@ -1,0 +1,71 @@
+{
+ "request_sha256": "c943902189ac8f7d670840b43b8fb6c8f90a8b5d5938529948efb1e9414f67ea",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access privileged NVIDIA NIM container management endpoints (pull/start/stop containers, list running containers) and leak valid NVIDIA API tokens via /get-token.",
+          "invariant": "All endpoints under /api/v1/nvidia-nim/* must require a valid credential (JWT, API key, or session cookie). Anonymous requests must be rejected.",
+          "attacker_inputs": "Route prefix /api/v1/nvidia-nim/* (all sub-paths). Methods: GET (get-token, preload, download-installer, list-running-containers) and POST (pull-image, start-container, stop-container, get-image, get-container). No authentication headers/cookies sent. The global auth middleware skips these routes because '/api/v1/nvidia-nim' is in WHITELIST_URLS.",
+          "legitimate_traffic": "Authenticated users (with valid JWT in Authorization header, API key header, or session cookie) accessing NVIDIA NIM management endpoints. All methods (GET, POST) must continue to work for credentialed requests.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "header",
+           "cookie"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The global auth middleware whitelists '/api/v1/nvidia-nim' (constants.ts line 20), causing all sub-routes to skip JWT/API-key validation. Controllers perform no auth checks. The fix removes this prefix from the whitelist, so every request to /api/v1/nvidia-nim/* must carry a credential. This rule blocks any request to that prefix that lacks credentials of any kind (no Authorization, no API-key header, no session cookie, no token parameter).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/nvidia-nim",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-36e90649-550c-4829-b3a5-a8286ad05fce"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9162,
+   "candidatesTokenCount": 542,
+   "thoughtsTokenCount": 55
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

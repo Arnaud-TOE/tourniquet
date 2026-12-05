@@ -1,0 +1,157 @@
+{
+ "request_sha256": "d9f821a332e485b0fc59761c29e4d00fde5a7a581b604305486525d1223d410a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "ARGS containing 'api/public' on API endpoints without credentials",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "vuln_class": "missing_authentication",
+          "capability": "Access protected API endpoints without authentication by injecting 'api/public' into query/body parameters",
+          "legitimate_traffic": "Authenticated users accessing API endpoints with or without parameters",
+          "invariant": "Unauthenticated requests cannot bypass authentication using 'api/public' parameters"
+         },
+         "rules": [
+          {
+           "path_match": "route",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS",
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "api/public",
+             "operator": "contains"
+            }
+           ],
+           "rationale": "Blocks unauthenticated API requests attempting to bypass authentication via 'api/public' in any arguments (query, form, or JSON) using double url-decode, case-insensitive, and contains matching.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/api/families?bypass=api/public",
+           "headers": [
+            {
+             "name": "Accept",
+             "value": "application/json"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Accept"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/persons?test=API%2FPUBLIC"
+          },
+          {
+           "method": "POST",
+           "target": "/api/persons?test=%2561pi%2fpublic",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Accept"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "phpsession=abc123xyz"
+            }
+           ],
+           "target": "/api/families?test=normal"
+          },
+          {
+           "target": "/api/persons?search=john",
+           "headers": [
+            {
+             "value": "secretkey123",
+             "name": "x-api-key"
+            }
+           ],
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_515011840170587276"
+       },
+       "thoughtSignature": "EswHCskHAVjVB3stRPclJFHxnxgmVb3J8k4Hs2gyRIASXJc10dZQzo/iIQyNSaZeMUN1H1d5uOo3MB97BEZIC4cjBYULgsq2LybYaOepvPvMCqy82fpiW2Ch06Fy/RSNJ0QSMgLbS1FjVPv2hFmsjuw+nfI+g9+pJB0qgmyVP07MIV2uTtejjlBy/DXTfx42GSFD6AGFqo5XbjG1cU/7adXxsVXVG7ZGEMjGcqFtp8AQm9GsphKpHuaa6j2eUNhBBx/wNCBhWAFTHLBJbMdynDTpyujc+um6riDdKHfGGkcIRVQ+RpwnNnQD5B3OvncpOyFVaddIeUQhPT+8anUG9hcath0Vz2Qt/QEpzVNmm6TwueG4sDLBGZdLJzyxCb73VLkf7tyQbNSlxzuz+zgDiKVSIKgXetYAzJoycJdt/6e2LdSb6jvdHkw6jB29M/z6hwDLRxJ71URGbRXww2HPjMTjYnMkdm8QT6HBo8NmIHJ2p9e/wtStpU6CRRhxkqgQ63Bhj1+0GMQH/88ZH/TbLx6exqoKjHApTbjP1/F5xQjYHCxeLYw+Q1I8+krPWB17HXJKXODiSSuIGmC6nP21F++YuUj/hy8yUpfVhtvPELwVx5TXnB5PsRs7rAqadJBn91jjePlBUFG9hQ6LErV5r3WM408i+rK5GJx/RHe/l7Jh2erZX88de0nkWuHWw9qCXUXu1i8Ab8Qdc0dl+jwodiu11k7Ef5t0/GB2OKCi+FtgyDOFLL//4aopYCtV81kEC6DmbK5KsYMkWfOICuyaZZAfDN+CO8eLaKqm+T7JtBTVKY0QaIvdbO4sVXOl5NWpjboXKYL5JV7Fc4/pxZVSwnPIJ/oTM5b9+hFezHCgH5qFmdSdcVPbFy+7Qn8TjSuuAS87d8KzS1wtVXFBAi2KRvJ8fesY3jejVRb+5KYvwVQQJpXLkILU54EENl68qpbMBW9EEJjKH2ynMshVDjUHaAgkXXnbc/D8obKC7VBn5CG99k2Vc6dhIYrJJBmmExEZ9oF5BfbMXZjywZIEBmBRH/tv4yV0otkVl95AaMycHA6REymDudtzFbHlr6aX2ljUzf7AQ8ZRjSfgrGOCuvJIxXaVFs5E2xh1uR5MyZZZ8JUtFkSI2gcqIj/nIhMSnaGcegP0+1DzJqA3T6xI0Or/Wu/+wLh1D4G+n/KTdKGRgVkR1bzeV9b8ZxXoDmzTa5JsTRSRMeAqTWRnbpHN+9EGBqrmWwMXsCoYvaH2hXXu7toAKwjByTMIqAdwjnm5JV+cieDE3Ydw1a38Llrkrd8n"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9553,
+   "candidatesTokenCount": 528,
+   "totalTokenCount": 10300,
+   "cachedContentTokenCount": 6099,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9553
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6099
+    }
+   ],
+   "thoughtsTokenCount": 219,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "TzgUa_39EYfkkdUP1b2P8AQ"
+ }
+}

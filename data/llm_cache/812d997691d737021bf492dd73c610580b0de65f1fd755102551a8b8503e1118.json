@@ -1,0 +1,166 @@
+{
+ "request_sha256": "812d997691d737021bf492dd73c610580b0de65f1fd755102551a8b8503e1118",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "target": "/api/v1/monitor/messages",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "localhost:7860",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:7860"
+            }
+           ],
+           "target": "/api/v1/monitor/transactions?flow_id=00000000-0000-0000-0000-000000000000",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:7860"
+            }
+           ],
+           "method": "DELETE",
+           "target": "/api/v1/monitor/messages/session/00000000-0000-0000-0000-000000000000"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "HEAD",
+            "DELETE",
+            "POST"
+           ],
+           "rationale": "Require authentication credentials (Authorization header, cookie, etc.) for sensitive monitor endpoints to prevent unauthenticated access, data leaks, and unauthorized message deletion (CVE-2026-21445).",
+           "more_paths": [
+            "/api/v1/monitor/transactions",
+            "/api/v1/monitor/messages/session/"
+           ],
+           "path": "/api/v1/monitor/messages",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "surface_scope": "several_routes",
+          "vuln_class": "missing_authentication",
+          "invariant": "Requests to monitor endpoints must carry valid authentication credentials.",
+          "attacker_inputs": "GET /api/v1/monitor/messages, GET /api/v1/monitor/transactions, DELETE /api/v1/monitor/messages/session/{session_id} without credentials",
+          "legitimate_traffic": "Authenticated users sending requests with Authorization headers or cookies.",
+          "input_locations": [
+           "header",
+           "cookie"
+          ],
+          "methods": [
+           "GET",
+           "HEAD",
+           "DELETE",
+           "POST"
+          ],
+          "capability": "Access sensitive conversation data, transaction history, or delete user messages without authentication."
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/monitor/messages",
+           "headers": [
+            {
+             "value": "Bearer secret_token_123",
+             "name": "Authorization"
+            },
+            {
+             "name": "Host",
+             "value": "localhost:7860"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "value": "session=abcdef",
+             "name": "Cookie"
+            },
+            {
+             "value": "localhost:7860",
+             "name": "Host"
+            }
+           ],
+           "target": "/api/v1/monitor/transactions?flow_id=00000000-0000-0000-0000-000000000000",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer secret_token_123"
+            },
+            {
+             "name": "Host",
+             "value": "localhost:7860"
+            }
+           ],
+           "method": "DELETE",
+           "target": "/api/v1/monitor/messages/session/00000000-0000-0000-0000-000000000000"
+          }
+         ]
+        },
+        "id": "call_9667572153296436073"
+       },
+       "thoughtSignature": "EqIICp8IAVjVB3tGV1qIkt/P/cMI2xs2BLCSg9NeUmvYoArDjVBcjkeivf2Bvw7tsJ6eC4q43TS0HQIxbcHBimjWnQ8YZV7HqPdR5pw/vEDopf09TPUP8l/Q87LpFKlknFrLmdQ8t8WDVQnnGvAcBUJ605LY4VYr9V0iQY484MaHiPEdVcA7fQ2BdxwHS1FwS64p/gVUTFUxofVLJQoTjfX1npN4OUDpjHxOUZkXmwITFjsraioJrfzSuvqMta3qgt6UnLzU28AfH4PwpDDQLFNgMH8XBOPv8FFqpkFsgqLOIDo+63uIcX/uiXb2kDzOrL2GSuSn0D2gNAKHFRjCXO6sNuM9Gvo2VZfkoa42cNOZ+2SQU0qpkBtgJvJ8H7abLagBGSu0BHIUYyR7MqQSytEDcb6oV2hJsB0jkaxrqlmO0/l6am7ymHlrbg07Xj+i2BrdSVkH0o1/QgUOt6R7BM2vBnjzO51qmeEZb0k9Vf/lWC0DW87r6dbBaK+JH7LRATw2yCEizJqQqO0iKkQlPluE+Xi6qaV0IwdqT/RuVS5zdddoSnj0iis6LMO7VOJYLeIMte++c9Km55KX31MtNdaKAVOnKXoyo4wU8HEjVP2u9IjJ3foAQSDai6XVsQFeNUne3nQ0JH6vzjGEgWL9/LVggGatdx90qxr1HmEvyuwCBARgH2kbF1Djuengi9IZH80GYMi+LOvL0f4O/mB2DjJbIk1lC+4jD/5MtK3aW5mUmdX/ZlnfMKGekebAeZGnkuA7AfcuJH4LFFkeausuNKKP1hcpw6o3lpORAZo8Lrm7xahzSfiMCvm0zTt3fV4aEx52GqcwMm+4Zfua3IFAbIo+ibQP0feGlC+Q+s5/PJGHCE5yd88x+UTsMAdDPk6dZ4RX+3m7oFp8p76Mdc7ixCQQcC9GESEwHEsMTWrZjxK36nBrhFCBseIwfDLOw2nxyb38A/BAUuyIiaaYKuNkJx5Jvq+q59qh0HxvNCrZ1HhVoqraKERHjH3jcvJD1p9GqNmecaknJQ00S99z36RkJZ7lmx5arQBcHN1bmbCI7bY/4k7A8J3hrLtf+W6HDePzbKg0X81KDCNccEzr9DCBgs6HbzGGO/E4kHIIiXDSshic5pU5mApQIlJc/L0BfqRakS+SO6j0xJTeEGokQawbm1SR3jzKwDDflyU2gCEUVj82Z8AxiteiOTE1Gcua5/5QGl0U+pvS404C5EozYFRQUR4NIYBg0iJU5mY9jb6U5EQunapU6nVEbzG6vDNSx0ApoTf2NTyPCohXEv3VEexDbPTBmrnaMKfKS1hU4wxLSZ0x6lUcGPXbNNH9cJrXbi/aPzrH7kb1LJWZAtZ585doa2zc7Ca6pDQTp04pY6lc64+YlnKNut0vGhxtOWrHyI8laFuQybY="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11446,
+   "candidatesTokenCount": 767,
+   "totalTokenCount": 12440,
+   "cachedContentTokenCount": 8135,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11446
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8135
+    }
+   ],
+   "thoughtsTokenCount": 227,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "5SAUa-6oJtXMvdIPsaibkA4"
+ }
+}

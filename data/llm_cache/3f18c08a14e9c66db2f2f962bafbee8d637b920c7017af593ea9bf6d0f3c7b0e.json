@@ -1,0 +1,117 @@
+{
+ "request_sha256": "3f18c08a14e9c66db2f2f962bafbee8d637b920c7017af593ea9bf6d0f3c7b0e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "conditions": [
+            {
+             "value": "^https?://(?:[a-z0-9-]+\\.)?(?:github\\.com|raw\\.githubusercontent\\.com)/",
+             "target": "ARGS:url",
+             "negate": true,
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Allow only trusted template sources (github.com and raw.githubusercontent.com over http/https) in ARGS:url for /api/templates/fetch, blocking SSRF to internal networks, metadata, and arbitrary hosts.",
+           "path": "/api/templates/fetch"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Fetching templates from official GitHub repositories via HTTPS.",
+          "invariant": "Template fetch requests must only target trusted template repository domains (github.com and raw.githubusercontent.com).",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "attacker_inputs": "ARGS:url via GET/POST /api/templates/fetch",
+          "vuln_class": "ssrf",
+          "capability": "Perform SSRF and port scanning against internal infrastructure, metadata services, and arbitrary external hosts.",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "surface_scope": "one_route"
+         },
+         "attack_examples": [
+          {
+           "target": "/api/templates/fetch?url=http://127.0.0.1:8080/",
+           "method": "GET"
+          },
+          {
+           "target": "/api/templates/fetch?url=http://169.254.169.254/latest/meta-data/",
+           "method": "GET"
+          },
+          {
+           "target": "/api/templates/fetch?url=http://attacker.example/ssrf",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=file:///etc/passwd"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/templates/fetch?url=https://raw.githubusercontent.com/arcane-docker/templates/main/templates.json",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=https://github.com/SelfhostedPro/selfhosted_templates/blob/main/default.json"
+          }
+         ]
+        },
+        "id": "call_5026783906322188703"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8993,
+   "candidatesTokenCount": 529,
+   "totalTokenCount": 10019,
+   "cachedContentTokenCount": 6097,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8993
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6097
+    }
+   ],
+   "thoughtsTokenCount": 497,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "DjgUa6-LOKCunsEP_-jPiQQ"
+ }
+}

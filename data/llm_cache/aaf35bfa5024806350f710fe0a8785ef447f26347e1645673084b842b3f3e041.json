@@ -1,0 +1,94 @@
+{
+ "request_sha256": "aaf35bfa5024806350f710fe0a8785ef447f26347e1645673084b842b3f3e041",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can write arbitrary data to the AI Scanner database via /api/ai-scanner/status-webhook and /api/ai-scanner/callback endpoints, causing DoS through storage exhaustion, corrupting scan history records, and polluting database fields with malicious data.",
+          "invariant": "Only requests bearing a valid X-API-Key header that matches the scan's admin's API key may update scan status or callback data; all anonymous requests must be rejected.",
+          "attacker_inputs": "POST requests to /api/ai-scanner/status-webhook and /api/ai-scanner/callback with a JSON body containing scan_id, status, summary, findings, etc., but no X-API-Key header (or an empty/invalid one). The code reads the key from request.META.get('HTTP_X_API_KEY').",
+          "legitimate_traffic": "Callbacks from the external AI Scanner worker service, which sends POST requests with a JSON body and a valid X-API-Key header that matches the scan owner's configured API key. Normal CyberPanel users do not call these endpoints directly.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH"
+          ],
+          "input_locations": [
+           "json_body",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds mandatory X-API-Key authentication to both /api/ai-scanner/status-webhook (receive_status_update) and /api/ai-scanner/callback (scan_callback). Before the fix, these endpoints accepted unauthenticated POSTs and wrote attacker-controlled data to ScanHistory. After the fix, any request lacking an X-API-Key header is rejected with 401. This rule blocks requests where the X-API-Key header is completely absent.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "path_match": "route",
+           "path": "/api/ai-scanner/status-webhook",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "The fix rejects empty or whitespace-only X-API-Key headers (provided_key.strip() == '') with 401. This rule blocks requests that send the X-API-Key header but with an empty or whitespace-only value.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "path_match": "route",
+           "path": "/api/ai-scanner/status-webhook",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "rx",
+             "value": "^\\s*$"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-64f7b03d-4c57-4591-b85e-795c8c71ddff"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22032,
+   "candidatesTokenCount": 2448,
+   "thoughtsTokenCount": 1805
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

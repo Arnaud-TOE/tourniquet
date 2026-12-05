@@ -1,0 +1,164 @@
+{
+ "request_sha256": "8e430bc4d9c1b3462d6074a1a28666da52967a2adf430b4a418a61dd20b56483",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path_match": "route",
+           "more_paths": [
+            "/api/v1/monitor/transactions",
+            "/api/v1/monitor/messages/session/"
+           ],
+           "methods": [
+            "GET",
+            "HEAD",
+            "DELETE"
+           ],
+           "rationale": "Require authentication credentials (Authorization header, cookie, etc.) for sensitive monitor endpoints to prevent unauthenticated access, data leaks, and unauthorized message deletion (CVE-2026-21445).",
+           "path": "/api/v1/monitor/messages"
+          }
+         ],
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Access sensitive conversation data, transaction history, or delete user messages without authentication.",
+          "input_locations": [
+           "header",
+           "cookie"
+          ],
+          "methods": [
+           "GET",
+           "HEAD",
+           "DELETE"
+          ],
+          "legitimate_traffic": "Authenticated users sending requests with Authorization headers or cookies.",
+          "invariant": "Requests to monitor endpoints must carry valid authentication credentials.",
+          "surface_scope": "several_routes",
+          "attacker_inputs": "GET /api/v1/monitor/messages, GET /api/v1/monitor/transactions, DELETE /api/v1/monitor/messages/session/{session_id} without credentials"
+         },
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "value": "localhost:7860",
+             "name": "Host"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/v1/monitor/messages"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/monitor/transactions?flow_id=00000000-0000-0000-0000-000000000000",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:7860"
+            }
+           ]
+          },
+          {
+           "target": "/api/v1/monitor/messages/session/00000000-0000-0000-0000-000000000000",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:7860"
+            }
+           ],
+           "method": "DELETE"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "Bearer secret_token_123",
+             "name": "Authorization"
+            },
+            {
+             "value": "localhost:7860",
+             "name": "Host"
+            }
+           ],
+           "target": "/api/v1/monitor/messages",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abcdef"
+            },
+            {
+             "value": "localhost:7860",
+             "name": "Host"
+            }
+           ],
+           "target": "/api/v1/monitor/transactions?flow_id=00000000-0000-0000-0000-000000000000",
+           "method": "GET"
+          },
+          {
+           "method": "DELETE",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer secret_token_123"
+            },
+            {
+             "name": "Host",
+             "value": "localhost:7860"
+            }
+           ],
+           "target": "/api/v1/monitor/messages/session/00000000-0000-0000-0000-000000000000"
+          }
+         ]
+        },
+        "id": "call_17352889351818622547"
+       },
+       "thoughtSignature": "EvMXCvAXAVjVB3tuIdYfwbwE1AgWa1yFkq2YLn1NkZ8I61QTqRBJOjH+Y7uwU+xcwQP10KUXb/fPHo8JyO6oFYt6jgmBJQlkBSJq9vS4lnHE0cSK1uz8EYVkQb1vgrW6cWmfeAeZBNGuwlVTiZTwVTalPvS8GvJKOm/z+XErgysX+VvrDjgQ2m1sg1qOfYMF8ibbzY0IgYENyvFFnqt4xf/nLO+clnmxRXHio43NoYbKnZz4xqFKwVff1le+gcjB+ia/t1dYuJ2qnscXRNXpewYq9A2pQvr/DCoi/EOD1QvD5a9pTmjQhZWI+7JfMC0Yy7Y+9MA8D/gZn2o+/+koOWSrCEL8scPHM69BVxEpZ3C1Rhe1FgLhNzmanouXxcPpYHWQTeL9122GslBeCX6DnbrWS3zH5fyQEwaqZIbXO3YdgKlkBax0+xfw2W7H0e/cfjNraDFyjwYivv5DNcTSFJFKKOTDN9gODp1ZtowE2+jZaPAv+F0FTJC6ilIlbfofSOarU8D3Nbf5fvPcRTFK7q0Rr2tiw0nDBxyIL7VoIgBz1Ez5Icga1BR2IoIZyV0Rle69Xr402+GQDkT0lfHSfylUt1/Yi5W0RiILT9xTi7WAwB+E6FvjCvnjLlj65HRRhlNeQRsu2POXMP5qZ5sZ4lvZYGq8vpRxVH6vPqeKv1ZfJ1lENeyLrwJPFm6pkaDltNneNWbib2ohmtcpkwa3dU7VwIm+xaa4ieay0LKKndmYATFaeKvI4GdO8Dd3HUYL3yKRiuzsxRk/5tayK2tEN7eyrzVxnIy8hncTPvVIlGnFVd/5qFw4Q/AUqcoDf9rD9IJNLTMQQ2k1XUW609/9fEy+DwzVTzWD4cEkQIdIOKjciDFNCvL6zQt0dp0+NRyXMFGeBrwycziLfW4HkZdtW+cbyZ66NIxjQHUcscVTOkrPNcgSwBuMlUa/SLuvsOGZQ1GUW7Qvn2c0seSNrN96euPkYW7zgRh6TCQrEuYTeiPCzY9hJ93419OUDwR0FMjep749rOPHMTu30oP6HSLQnB69Idp2IJIbE+RXw1oSHZMT6Lgf1MA58cql6YVb4VLrvRT2f6Fx3qA2iqzSNpO1x7HcxBGOUk9x9y4zB2EP6rii1eJ7i2YHVoLXUzPG8oD3NE2N5g5vC5ozOWNc6y8D/WqzofAbRsfgC/FwiInHus1T55sUom1BQSz8qkf5yz40gvLG5GRfGgdxF0vbjqsKEmSZYT8t4SnTmEZtTcmd3tfjU+N9738Wov3MyBplm33OjoUB6/1N5zBtLB0o7BVQTSghNHt+Kc53yMW8GW3ciix0K/tDAqqXFKDZJRGYtbUMV/xX9dARu6+c9A4rVgOJQ6UahdT8LMgNNlR72KUSiKdUdFWL2s74n5wC4Pv0+gtkQOxmqLTfa8BT5YsyMDmrpTyNKVy2fJh4Y6rsz7JnMW2YfCQDQ255TC8pf/ARJXOxlStTLu08lTaYrokFkNkgprPWzKOQSVoRaLJ2A9uD85WlQVVjfM8/DXLLsXyNllsS1q/bQ5AuHjVT3/0n7QYsHCLjGd/N3VoeSnYtxdUF7O2D9pX4HxBvRjboh5uOUqb0OTOxUB4zkTVjgu4ITbQifnQOkipoqu13H99GSlO89vcMp1S06A0R7jdWEnq5MVCEDv6ujCDN03bUpSvHO3H0gZhfxFSwiMZuuqUxpvFVzwEBgYfq9KVoBTMYgHaKJdNwQjWpCq0QT9F1yqRiJhAuqcZtQAnrNBaSTEQdKyjeSA5QoBroJRdHwlOA6RpNDsQpnr+R3/Tqx5otaUpNn81BKuqRyan0ATD0ayysxdz8zn/PfiP8by1jeIxt34F7xNkhq0EZxCCqT+Pb7an1PW+vIBk8f0mEwOMQhvjbTqE9lIbYr5NZmVO0ZthguZpM12Y7EXctt8I77gehU13nMKU1PKTasWPHYgWSqVzieIKG5XufmiIX9b+bE5aF+9mzaVdl22hGJSX1XiZAN1eq9N9IU4jCJw+SIfFn2ujKqdhoEjNH2Wqhdl/rLpRXQC6jEYyeG8/hZM/amAzrd6z0d4VIcKGvVw/lUvuTGnnlUJnFv67cAT1xaphp3qaQ+NT/CFUxPnZFUHqZIdydC6+wyldAkP7ZM8EQFYW79xzxyrhNZAL9/6GU+Ed9Tnv+6bCOSGGpgSuiKKBo08Rkqd0E55PpBgfSuSvNr1EVeisDbI5ST5/hF0hHjekWGK8ckATYoBxqRKfjaFjIZ9xMH7vfqsIhothoK4MTnXhQPz+A5suyPQFaNQOiFDv7YbFX2GQeabXhS14Po1ZAnBE6S3lbCvaOI/lhrJ3wKbH+/ndIuRvnvTI9b2MQppwbt+OZwBdHS7Xs8oAKPM6we2Gx2NHakbfeENEi/3wpY7q1nPsIEfFGf89iRNo5iY0hcUOrpTyLE9M/NcNE8iliJqcy3sJVi/lm5vcivFRq5yTqQh7ojE1vbVH3oLejjE7zJdfcNh11ur4g/l48mKMi51jkJjIeSYwHInPSSgVp6xij1n2Juwa3/L63Y4rohLTFpPlujGxcUePjCZ3GW0atYDz6yBvDgwc1YfOb8hbiYjwqcHuel3j1zxQoKvjcTw3DqylgLipI5eUXBBLOTKDOMUzXki34yX7/WoRUBPqNKlyN/GwLE3i2QyQT5P1OOVzOnFqcK5SC6ClP/3m7d2sr/pNWAMdeQRk8fYOFduL70iAxGI9zxW1pJOXKSr+u9Jg7UKTLfCJUYCAc5q7CQqGO2giCN7/pZTEGW1mTw8+ckqnlItlEmv1SBUXLlo8koOQUEx04w6WNYjAur8M6yEDqpf2amJmg6SCxPedSVjp1VNawFCphQexv4nfTbYO71H/t/mylj7ZToe5jl9Q7eZiQwlsCvp0K7bd/DAHP42jwxLliQZG7RPJ8gmn/r7TvrXQJfshd8CIeceF//i3tdTiMWLrH2L37btCgM3/yntLETQwLUzxha3rSnYVPdnCNmBfweZTKKJ61LQTXc7xz9DaAcCaAbge2nOQwgJ8Q5O2v4vrxxLO/VXqSAvJgKRA0O4KZPizKgiOPjq5PI5T5P7AziSVConVfbDibdcx3ulOjQbkP4/08IK7iRB9VliBc061wats2qF9KbbJH3+v9cSTx56SxPZ3qwRisdL6GHycPsbL7sD9VpkOluu98O4aGTC/3XQZruJu/jrJZJ4fx+DXaAC4Q87S8PK6j3tPcgnb6zz7Ror4bwC4d3TJtjTMNnJRtBH5qgRUUIxQ+Pjfum7vVKdgAqojmIiJVP7Mdp+CROevxAb8Icngx/oEuXRVxrH+EW1H3hW7lMddf3oW9X+XWSBx7XOH3PrDnhkPycXK3vu5AVajvS91A8+YtmhAq4EMKxKGKOEzGSPMf4UR38u9FSLSUk9hhJhgsrqE14uQxk1mAMghB5Cz9Cvyc76rdbZYJrNuDJUynIUe8yIQWmUCH4hBbwPHycDjZ1dh2qnFdHOPzP+6ElO7fjMgf18pstvXPrnSqReegd/92AG8t9UEOzxP/liNmng7BA6XoJMkxET2PFGYTdNg9VwT6eildQ2Ov96CX058o3Dwu5if+Vnjbnlrpw6zm5b3aq2/2JirrwjsawZuXv9oVBp6xcY8ICB/hjjhJwCQHInyOBQUVm41S/fHz7Tgp9OgTLEYbCzKOSq8X5QcH4ML3jK2WX1xM+F24k+EYU7wlbZL0ZMLhpgoV4ULLsex8f7+X1tf0WSag1lX1Dcn17Hfl9za8ce1JD+jzun8k26yFRCk5jdxceC+ngaTjq28udXgWCboJAKLMj1sZRHZqcla+h+EoCICEzW2JAybAU1msHChIVmQxDUfsUxPXUzZg0Bagoh8a/c4p/iqZYkTgQ0vZN61jlcYqSELbBECJsLpdQ8VVJbH7OQUlG5Jo0ERJxSULaehxqcjM+Rx3+sqtY8fh00Zy6ZJhmty0iO4WpCvgq0eLkHqzwxbZtiJH3M8Fkk3DlU3XLbgja5VDJOvTTvP/YVd3WvFJVfN6P+MJrX/CwGW38IazuzdMikhOfzScW49GvVINenNdx5opA4eSNz/zDp4/mpFrZLw="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8900,
+   "candidatesTokenCount": 759,
+   "totalTokenCount": 10406,
+   "cachedContentTokenCount": 4069,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8900
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4069
+    }
+   ],
+   "thoughtsTokenCount": 747,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "2iAUa_6lNueUkdUPxKmggAU"
+ }
+}

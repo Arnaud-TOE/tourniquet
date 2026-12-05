@@ -1,0 +1,60 @@
+{
+ "request_sha256": "38d60c601cb9f4f7fdfff2d2dd2175480d9738d00c00f849354a3b6ae1fcc2b8",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Unauthenticated remote code execution by sending base64-encoded Python code to the /exec-py debugging endpoint, which decodes and executes it directly on the host.",
+          "invariant": "The /exec-py debugging endpoint must not be accessible in production; no unauthenticated request should be able to execute arbitrary Python code.",
+          "attacker_inputs": "Route: /exec-py; Method: POST; Parameter: 'code' (form field, base64-encoded Python string); Content-Type: application/x-www-form-urlencoded. The vulnerable code reads request.form.get('code'), base64-decodes it, writes it to a file, and executes it via execute_module().",
+          "legitimate_traffic": "None. This is a debugging/test endpoint inside the ai/sandbox testing module that was never meant for production. The vendor fix deletes the entire ai/ directory. No legitimate user or automated client should ever call /exec-py.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "form_body"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The /exec-py route is a debugging endpoint that accepts base64-encoded Python code via the 'code' form parameter and executes it. The vendor fix removes the entire ai/ testing module. Block POST requests to /exec-py that contain the 'code' parameter, which is the sole attack vector.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/exec-py",
+           "conditions": [
+            {
+             "target": "ARGS:code",
+             "operator": "present"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-ba05a3e4-837e-4d60-b068-0500ef6e8a55"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20951,
+   "candidatesTokenCount": 422,
+   "thoughtsTokenCount": 46
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,101 @@
+{
+ "request_sha256": "3fa53fbdc814619bc53047d4f2ce73f12cd57a09db5b0563bd3a8cf3cf318918",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to full REST API (/api/v1/*) on metrics/management port (port 9091), allowing arbitrary data manipulation and credential management",
+          "invariant": "All /api/v1/* routes on the metrics port must require authentication when authorization is enabled",
+          "attacker_inputs": "HTTP requests to any /api/v1/* route on the metrics/management port (port 9091) without any authentication credentials (no Authorization header, no session cookie, no API key/token in header or query)",
+          "legitimate_traffic": "Authenticated requests to /api/v1/* routes bearing valid credentials (Authorization header, session cookie, or API key/token). Legitimate users are authenticated. Non-/api/v1/* endpoints like /metrics may remain unauthenticated. Requests to the main HTTP server (default port 19530) are unaffected.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "header",
+           "cookie",
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds authentication middleware to the /api/v1/* group on the metrics port (port 9091) when authorization is enabled. This rule blocks any request to /api/v1/* on the metrics port that carries no credential of any kind. We match the Host header for port 9091 to avoid affecting the main HTTP server.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "prefix",
+           "path": "/api/v1/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": ":9091($|:)"
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "Also block if Host header contains 9091 in other forms (e.g., localhost:9091, 127.0.0.1:9091, [::1]:9091)",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "prefix",
+           "path": "/api/v1/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "(^|:)9091($|:)"
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-82b62a8a-b638-4c66-a1f3-0fdc8f2ee2f0"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8943,
+   "candidatesTokenCount": 627,
+   "thoughtsTokenCount": 29
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

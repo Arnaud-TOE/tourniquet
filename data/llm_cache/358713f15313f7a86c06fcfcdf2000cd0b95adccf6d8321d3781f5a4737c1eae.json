@@ -1,0 +1,162 @@
+{
+ "request_sha256": "358713f15313f7a86c06fcfcdf2000cd0b95adccf6d8321d3781f5a4737c1eae",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "surface_scope": "one_route",
+          "legitimate_traffic": "Normal login requests with standard hostnames and usernames (e.g. localhost, example.com, root, admin).",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "invariant": "Host, user, and destination parameters passed to SSH must not start with a hyphen (-) or contain command-line options.",
+          "attacker_inputs": "host, user, and destination parameters in login requests (/login) containing values starting with - (hyphen).",
+          "input_locations": [
+           "form_body",
+           "query",
+           "json_body"
+          ],
+          "capability": "Execute arbitrary SSH options or shell commands on the Cockpit host via SSH command-line argument injection."
+         },
+         "benign_examples": [
+          {
+           "body": "host=my-host.example.com&user=admin-user&password=secret",
+           "method": "POST",
+           "target": "/login",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"host\":\"192-168-1-1.local\",\"user\":\"test_user\",\"password\":\"password123\"}",
+           "target": "/login"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "body": "host=%2d oProxyCommand%3dwhoami&user=root&password=test",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/login"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/login",
+           "body": "host=localhost&user=%2D-oProxyCommand%3dwhoami&password=test"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"destination\":\"-oProxyCommand=whoami\",\"password\":\"test\"}",
+           "target": "/login"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "rationale": "Block SSH argument injection in host parameter by denying values starting with a hyphen (-).",
+           "path": "/login",
+           "conditions": [
+            {
+             "target": "ARGS:host",
+             "value": "^-",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "trim"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block SSH argument injection in user parameter by denying values starting with a hyphen (-).",
+           "path": "/login",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "trim"
+             ],
+             "operator": "rx",
+             "value": "^-",
+             "target": "ARGS:user"
+            }
+           ],
+           "path_match": "route"
+          },
+          {
+           "path": "/login",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "rationale": "Block SSH argument injection in destination parameter by denying values starting with a hyphen (-).",
+           "conditions": [
+            {
+             "target": "ARGS:destination",
+             "transforms": [
+              "urlDecodeUni",
+              "trim"
+             ],
+             "operator": "rx",
+             "value": "^-"
+            }
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_7664455184259905238"
+       },
+       "thoughtSignature": "Es8KCswKAVjVB3t43KXBW//iNK3w5sMCQ4qwbOzgiKnW3tpZMvxmHY9bdmyicFJUUb9oUhApbfSfUe2cJMXQ1XDhR7a2ngZxCKlVKDRy6PMKmpDjVoYISUq+ANQSJgiPm1M5LwImo9yMNkSvX/3CyaqriZyqd2Kfc/oz1910B9QEhWqZrgBdTNX78fVFCBftZv+/1Ai5FGgpx24KR49w+EKPalBn6dfXR3pOY1ng2M3m/zFKWNblbdrMjGSAQzc9kEFmQH/G/h9GRIZ3uCRYT8iu3L3a0N1ktI1GSmRvKi5JkT0aT8eiA4XjQHmQY2dIulNFrGfvbTOQISu3DBUHIuXfzaLqsEpy+78XLiia8t7fkUtinnkx/Cl9dH7c9oRiXBB/26T5sgJUtv2NSjxUUE2dxzQmKQDCx4vBt0gX+44nklVEbnCjjJgsb7/GPsyygh+9E2cJiXrbf1puPPtVGfhE84knsxjNAiPVvor44/Vfy6BMw1xfONMoJQQDAaaOoJFCsyjFnlvWcIk0WlgzU9ywh/IpXvKqKEtOBTMFmYxurPDF8KWmBYqiIGWtScA5d3IercXQtTUnTdT/7dxYhhExQ9ZBF51Ec9PEoP7AU4EJXXZTWwUtKN1sA7OVJB2E1vvi0od5UBE6xPvWbFF3laUtDXO6HfWHocLQ2T5riGo8lu9cmesZXrpP0o0BaLqdXAzKiMIGNBHd63+J3aop93E6gcZhfoQtFRrcwg7HMGbSdxliPfuHSiMt8y8vNAVA5PfM5nINZRVAuLLjnHzzXJBuT0grfXhRb2b13jGqDz/KDmgfhPaSL2aPp6xYT12Y+OOaRjsYM0xGxPPQO7eQbAez4Iys6yp1yBEx0AfZuvBfuTH4qZmmmg+Q+/JQZupM9CpJZTt2lS6yxERNtOJvviBahwevQlzCH8AK3ble1mKJNFKXF1O7cHlqZBNaUXzATWNYzEoEwg8CWX/RpP4wp5ppzrSVaVm+EUWiidhRRQxmF1xIxTs8n064+m3EnB4EoubB6K+e0roEMbhyos2pFx1huPR4Z5pwHLOKxPWJz/9e9Z9MeaAJX8h6dJfSwyEpIZG0k2pSI8vZx2xUOh/KL6p4UwPf7KZvd5MC36Ihx9YQfin7/g5emeJszOc0Bogi6WcKlkab1poGQHtPTrmyhkkJU6l/ZpxuHp3+//EZ9Wp2j9nGLWcvQfi7Qq7okRIu4GHk1O3OzuYjM8u3qjaqDL7BMn+eE3+f7w/o0FqLsohAbGB7MKfIKZJBKFuhkVf7Ti1+rusu6ed26Lh0MzAiZmau/lt2n76jqbwBS+q4ABCFDDDeNWZJPe4a6F1EZmpCsoHvjbX6iUOnGZlmBze/AKeUQXbXwpR2y7UY1MIux8UM9H0uxTLgE08OopyUm2K97liiWGLA9TR2QNSCYkMJwr8bbRdvLGzpxLGnRnqyhSCYg7bTzVhPp5a/cjQ03rqvxwtEC9TBM8r9fhfPS9Buw12Ns/6Fw1xYAkRLtVWrekKz97UUlCNcXoYpg5S4DH0+n9mRv1GAAC8qkg9eBd0mh3dEWPVqyszlLacDTeU8ISxuxt4g+nUBA8jQckMDW0Xhi37X99LDXv/6qo9z2oOe/DkGv4PonuU/FXMFvL0pbBPA4aHY0JjN2OEoffMAxXerDWss5Zb5PQE0KHjA8qgCLrBqEV25892a3QLmxL3bbubDaotNazzkfoa33gXiKn45c0HHU1UT4HxlV9DY7Gn93v8XsoTj1Grmi5CrfQi864lNdiNL+eQ5OHmZl1gWiuMF64dgJ2MZDYskVlhNHCUtVwUd"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10636,
+   "candidatesTokenCount": 701,
+   "totalTokenCount": 11677,
+   "cachedContentTokenCount": 8139,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10636
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8139
+    }
+   ],
+   "thoughtsTokenCount": 340,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "xDUUa8_VE9iMxN8P8-qW8A8"
+ }
+}

@@ -1,0 +1,116 @@
+{
+ "request_sha256": "485b2c4b4a766599b218e3a31b3c2d0b69d5b5eb3b184777d374bb933b68f002",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "value": "^[a-z][a-z0-9+.-]*:|^//"
+            }
+           ],
+           "rationale": "Block absolute URLs and schemes in ARGS:url for /api/templates/fetch to prevent SSRF.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path": "/api/templates/fetch"
+          }
+         ],
+         "spec": {
+          "invariant": "Template fetch requests must use relative paths or local template references rather than arbitrary absolute URLs.",
+          "surface_scope": "one_route",
+          "attacker_inputs": "ARGS:url via GET/POST /api/templates/fetch",
+          "legitimate_traffic": "Fetching local or relative templates.",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "vuln_class": "ssrf",
+          "capability": "Perform SSRF and port scanning against internal infrastructure, metadata services, and arbitrary external hosts."
+         },
+         "attack_examples": [
+          {
+           "target": "/api/templates/fetch?url=http://127.0.0.1:8080/",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=http://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "target": "/api/templates/fetch?url=http://attacker.example/ssrf",
+           "method": "GET"
+          },
+          {
+           "target": "/api/templates/fetch?url=file:///etc/passwd",
+           "method": "GET"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/templates/fetch?url=templates/default.json",
+           "method": "GET"
+          },
+          {
+           "target": "/api/templates/fetch?url=/api/templates/local/standard",
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_18025738028999719914"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7564,
+   "candidatesTokenCount": 449,
+   "totalTokenCount": 8853,
+   "cachedContentTokenCount": 4064,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7564
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4064
+    }
+   ],
+   "thoughtsTokenCount": 840,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "BTgUa5zEBL7pkdUPy4Gc8QE"
+ }
+}

@@ -1,0 +1,119 @@
+{
+ "request_sha256": "a81e84d7240bc0c815b8c027f22a5b0be0348c13afa6a6037bb62f7068c781b4",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=/templates/official/standard.json"
+          },
+          {
+           "target": "/api/templates/fetch?url=/templates/custom/app.json",
+           "method": "POST"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=HTTP://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "method": "POST",
+           "target": "/api/templates/fetch?url=https://attacker.example/malicious"
+          },
+          {
+           "target": "/api/templates/fetch?url=//internal-service/foo",
+           "method": "PUT"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block absolute URLs (with case-insensitive scheme matching) in the template fetch parameter across all HTTP methods to prevent SSRF to arbitrary external and internal hosts.",
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "target": "ARGS:url",
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//)"
+            }
+           ],
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path": "/api/templates/fetch",
+           "path_match": "route"
+          }
+         ],
+         "spec": {
+          "legitimate_traffic": "Legitimate users fetching local or relative template paths.",
+          "surface_scope": "one_route",
+          "invariant": "The template fetch endpoint must only accept relative paths or local templates, rejecting absolute URLs.",
+          "input_locations": [
+           "query",
+           "json_body"
+          ],
+          "capability": "Unauthenticated SSRF to fetch arbitrary external and internal URLs",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "vuln_class": "ssrf",
+          "attacker_inputs": "url parameter via query or JSON body on /api/templates/fetch endpoint"
+         }
+        },
+        "id": "call_12699825869190784716"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12895,
+   "candidatesTokenCount": 451,
+   "totalTokenCount": 13851,
+   "cachedContentTokenCount": 10177,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12895
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10177
+    }
+   ],
+   "thoughtsTokenCount": 505,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "XTcUa_2GKtDonsEPlYCfsA4"
+ }
+}

@@ -1,0 +1,148 @@
+{
+ "request_sha256": "62b87218f05af4291c448c172f7b9bd28dee9a1382ba5c66d558599952b848fc",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can upload and process files through /api/files/extract-text, /api/files/export-markdown, and /api/files/export-content endpoints, leading to DoS via resource exhaustion and information disclosure",
+          "invariant": "All three endpoints must require an authenticated user (logged-in session or valid API credentials); anonymous requests must be rejected",
+          "attacker_inputs": "Three POST endpoints under /api/files/: /extract-text (multipart file upload), /export-markdown (form fields: content, filename), /export-content (JSON body). The vulnerable code reads the uploaded file or form/JSON payload without any authentication check.",
+          "legitimate_traffic": "Authenticated users (via session cookie or Authorization header) uploading files for text extraction, exporting markdown, or exporting content. They always present credentials.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "multipart",
+           "form_body",
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds Depends(get_current_active_user) to /extract-text, /export-markdown, and /export-content. An auth gate blocking requests with no credentials (CREDENTIALS absent) on these three routes stops anonymous abuse while letting authenticated users through.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/files/extract-text",
+           "more_paths": [
+            "/api/files/export-markdown",
+            "/api/files/export-content"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/files/extract-text",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"test.txt\"\r\nContent-Type: text/plain\r\n\r\nHello world\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/files/export-markdown",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "content=Hello%20world&filename=test.md"
+          },
+          {
+           "method": "POST",
+           "target": "/api/files/export-content",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"format\":\"md\",\"content\":\"Hello world\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/files/extract-text",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----WebKitFormBoundary"
+            },
+            {
+             "name": "Cookie",
+             "value": "session=abc123"
+            }
+           ],
+           "body": "------WebKitFormBoundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"test.txt\"\r\nContent-Type: text/plain\r\n\r\nHello world\r\n------WebKitFormBoundary--"
+          },
+          {
+           "method": "POST",
+           "target": "/api/files/export-markdown",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer token123"
+            }
+           ],
+           "body": "content=Hello%20world&filename=test.md"
+          },
+          {
+           "method": "POST",
+           "target": "/api/files/export-content",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Cookie",
+             "value": "session=xyz789"
+            }
+           ],
+           "body": "{\"format\":\"md\",\"content\":\"Hello world\"}"
+          }
+         ]
+        },
+        "id": "call-b57b07c1-13c8-47c5-aa44-950360a019af"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7811,
+   "candidatesTokenCount": 1368,
+   "thoughtsTokenCount": 522
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,135 @@
+{
+ "request_sha256": "9bc3e660b9fb5518924919a2eb232b54bdc2ab94fcc5a2bce8bac3b8a6ef4b0a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"https://example.com/images/cat.jpg\"}}]}]}",
+           "content_type": "application/json",
+           "target": "/v1/chat/completions",
+           "method": "POST"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/v1/chat/completions",
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Hello, how are you?\"}]}]}"
+          },
+          {
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD...\"}}]}]}",
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "content_type": "application/json"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://127.0.0.1:8080/metadata\"}}]}]}",
+           "content_type": "application/json",
+           "target": "/v1/chat/completions"
+          },
+          {
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://169.254.169.254/latest/meta-data/\"}}]}]}",
+           "target": "/v1/chat/completions",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"file:///etc/passwd\"}}]}]}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/v1/chat/completions"
+          },
+          {
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://10.0.0.1/secret\"}}]}]}",
+           "content_type": "application/json",
+           "target": "/v1/chat/completions"
+          }
+         ],
+         "rules": [
+          {
+           "more_paths": [
+            "/v2/chat/completions"
+           ],
+           "path_match": "route",
+           "rationale": "Block SSRF attempts in chat completions by restricting image URLs pointing to private/internal/loopback IP addresses, localhost, or non-http file/gopher/ftp/dict schemes.",
+           "path": "/chat/completions",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "value": "(?:127\\.|169\\.254\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2\\d|3[0-1])\\.|0\\.|localhost|::1|fe80:|file://|gopher://|ftp://|dict://)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx"
+            }
+           ],
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "spec": {
+          "vuln_class": "ssrf",
+          "legitimate_traffic": "Chat completion requests with public image URLs (https://example.com/...) or base64 data URIs or text-only messages.",
+          "methods": [
+           "POST"
+          ],
+          "surface_scope": "one_route",
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "attacker_inputs": "image_url / url parameter in chat completions API (`/v1/chat/completions`) pointing to internal IPs, metadata services, or non-http schemes.",
+          "invariant": "Image URLs fetched by the server must not point to internal/private IP ranges, loopback, metadata addresses, or non-http schemes.",
+          "capability": "Fetch arbitrary internal network resources, cloud metadata (169.254.169.254), local loopback, and sensitive files via SSRF in vision-language image loading."
+         }
+        },
+        "id": "call_18340690736079298756"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13564,
+   "candidatesTokenCount": 1035,
+   "totalTokenCount": 15277,
+   "cachedContentTokenCount": 10195,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13564
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10195
+    }
+   ],
+   "thoughtsTokenCount": 678,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "djoUa9GTMLTY7M8P4K3k-Q4"
+ }
+}

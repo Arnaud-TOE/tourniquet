@@ -1,0 +1,63 @@
+{
+ "request_sha256": "3354516f9eb5cb2a56f2de4b2c889f606206042a3b627e92a19588a14ef14970",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Attacker can access installer API endpoints (envFileSetup, runMigration, runSeeder, adminConfigSetup) on an already-installed application by sending X-Requested-With: XMLHttpRequest header, allowing them to rewrite environment configuration, run database migrations/seeders, and overwrite administrator credentials.",
+          "invariant": "Once the application installation is complete (marked by storage/installed file), all installer API endpoints that modify system state must be completely inaccessible. The fix removes the AJAX exemption that allowed X-Requested-With: XMLHttpRequest to bypass the installation check.",
+          "attacker_inputs": "Routes under /install path: /install/env-file-setup, /install/run-migration, /install/run-seeder, /install/admin-config-setup (and any mounted prefixes like /api/install/...). Methods: POST. Attack vector: X-Requested-With: XMLHttpRequest header to bypass the AJAX exemption in the middleware.",
+          "legitimate_traffic": "During initial installation only, these endpoints are called via POST to configure the application (without X-Requested-With: XMLHttpRequest header). After installation completes, no legitimate traffic should reach these endpoints. The installer UI (GET /install) may be accessed but redirects to admin dashboard after installation.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "path",
+           "header"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The fix removes the AJAX exemption in CanInstall middleware that allowed requests with X-Requested-With: XMLHttpRequest header to bypass the installation-complete check. On a production (already-installed) system, any POST to /install/* with this header is an attack attempting to reach the state-changing installer APIs (envFileSetup, runMigration, runSeeder, adminConfigSetup). Legitimate installation traffic does not send this header. This rule blocks only the attack vector (the header), not the endpoints themselves, so initial installation still works.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "prefix",
+           "path": "/install",
+           "more_paths": [],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-Requested-With",
+             "operator": "streq",
+             "value": "XMLHttpRequest"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-a9a88233-1d0a-4985-99fb-2be9c4bf3263"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15842,
+   "candidatesTokenCount": 569,
+   "thoughtsTokenCount": 59
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

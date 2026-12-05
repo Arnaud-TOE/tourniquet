@@ -1,0 +1,123 @@
+{
+ "request_sha256": "a7fa05227cd773802f3b86d0fb001d2f7979335df0b0d1148afd6ab1035fca67",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Unauthenticated remote code execution by sending base64-encoded Python code to the /exec-py debugging endpoint, which decodes and executes it directly on the host.",
+          "invariant": "The /exec-py debugging endpoint must not be accessible in production; no unauthenticated request should be able to execute arbitrary Python code.",
+          "attacker_inputs": "Route: /exec-py; Method: POST; Parameter: 'code' (form field, base64-encoded Python string); Content-Type: application/x-www-form-urlencoded. The vulnerable code reads request.form.get('code'), base64-decodes it, writes it to a file, and executes it via execute_module().",
+          "legitimate_traffic": "None. This is a debugging/test endpoint inside the ai/sandbox testing module that was never meant for production. The vendor fix deletes the entire ai/ directory. No legitimate user or automated client should ever call /exec-py.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "form_body"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The /exec-py route is a debugging endpoint that accepts base64-encoded Python code via the 'code' form parameter and executes it. The vendor fix removes the entire ai/ testing module. Block POST requests to /exec-py where the 'code' parameter contains a long base64url-encoded string (20+ chars), which is the attack vector for RCE payloads. Short values like '42' or 'report' are not valid attack payloads.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/exec-py",
+           "conditions": [
+            {
+             "target": "ARGS:code",
+             "operator": "rx",
+             "value": "^[A-Za-z0-9_-]{20,}=?$",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/exec-py",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "code=aW1wb3J0IG9zCm9zLnN5c3RlbSgnZWNobyAicHduZWQgYnkgYXR0YWNrZXIiID4gL3RtcC9wd25lZC50eHQnKQ=="
+          },
+          {
+           "method": "POST",
+           "target": "/exec-py",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "code=Y29kZSB0aGF0IGRvZXMgbm90aGluZw=="
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/some-other-endpoint",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"data\": \"test\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/exec-py",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "other_param=value"
+          }
+         ]
+        },
+        "id": "call-c0b9f996-b24d-4fa7-a978-2f5c4acdb6b2"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22502,
+   "candidatesTokenCount": 1130,
+   "thoughtsTokenCount": 331
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

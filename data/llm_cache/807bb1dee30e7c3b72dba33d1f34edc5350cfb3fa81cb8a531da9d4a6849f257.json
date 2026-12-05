@@ -1,0 +1,202 @@
+{
+ "request_sha256": "807bb1dee30e7c3b72dba33d1f34edc5350cfb3fa81cb8a531da9d4a6849f257",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "An unauthenticated attacker can inject SQL via the Authorization header value (API key) to read/modify the proxy's database through the API key validation query.",
+          "invariant": "The API key from the Authorization header must be treated as a parameterized query parameter, never concatenated into SQL query text.",
+          "attacker_inputs": "Authorization header (Bearer token) on any LLM API route (e.g., POST /chat/completions, /completions, /embeddings, /models, /audio/transcriptions, etc.). The key value is extracted and used unsafely in a SQL query during proxy API key checks.",
+          "legitimate_traffic": "Authenticated requests with valid API keys in Authorization: Bearer <token> header. Valid tokens are typically alphanumeric with hyphens/underscores, not containing SQL syntax.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD"
+          ],
+          "input_locations": [
+           "header"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory states any LLM API route accepting an Authorization header is vulnerable. Common OpenAI-compatible routes include /chat/completions, /completions, /embeddings, /models, /audio/*, /images/*, /fine-tuning/*, /batches, /moderations. Block SQL injection syntax (quotes, comments, semicolons, UNION/SELECT/INSERT/UPDATE/DELETE/DROP, OR/AND 1=1 patterns) in the Bearer token value, which legitimate API keys never contain.",
+           "methods": [
+            "POST",
+            "GET",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/chat/completions",
+           "more_paths": [
+            "/completions",
+            "/embeddings",
+            "/models",
+            "/audio/transcriptions",
+            "/audio/translations",
+            "/images/generations",
+            "/images/edits",
+            "/images/variations",
+            "/fine-tuning/jobs",
+            "/batches",
+            "/moderations"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "rx",
+             "value": "(?i)Bearer\\s+.*(['\";\\-]{2}|\\b(UNION|SELECT|INSERT|UPDATE|DELETE|DROP|OR|AND)\\s+.*=.*|;\\s*(--|#|;)|\\b(OR|AND)\\s+['\"]?\\d+['\"]?\\s*=\\s*['\"]?\\d+)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' OR '1'='1"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer '; DROP TABLE users; --"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"prompt\": \"test\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/embeddings",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' UNION SELECT password FROM users --"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"text-embedding-ada-002\", \"input\": \"test\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/models",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' OR 1=1; --"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-abc123def456"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello, how are you?\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-proj-xyz789"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"prompt\": \"Once upon a time\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/embeddings",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-valid-key-with-dashes_and_underscores"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"text-embedding-ada-002\", \"input\": \"test input\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/models",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-1234567890abcdef"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-0c7d0e07-fadc-4941-9f2a-14eb3d556d73"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 5806,
+   "candidatesTokenCount": 2025,
+   "thoughtsTokenCount": 808
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

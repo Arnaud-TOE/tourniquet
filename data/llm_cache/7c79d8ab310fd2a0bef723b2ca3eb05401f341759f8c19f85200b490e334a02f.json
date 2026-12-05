@@ -1,0 +1,135 @@
+{
+ "request_sha256": "7c79d8ab310fd2a0bef723b2ca3eb05401f341759f8c19f85200b490e334a02f",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://169.254.169.254/latest/meta-data/\"}}]}]}",
+           "target": "/v1/chat/completions"
+          },
+          {
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://127.0.0.1:8000/secret\"}}]}]}",
+           "target": "/v1/chat/completions",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://2130706433/\"}}]}]}",
+           "target": "/v1/chat/completions",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/v1/chat/completions",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://172.16.0.5/\"}}]}]}"
+          }
+         ],
+         "spec": {
+          "methods": [
+           "POST"
+          ],
+          "invariant": "The application only fetches external, globally routable URLs for images, blocking private, loopback, link-local, and metadata addresses.",
+          "input_locations": [
+           "json_body"
+          ],
+          "surface_scope": "several_routes",
+          "attacker_inputs": "POST /v1/chat/completions with image_url url parameter pointing to internal/private/metadata IPs (169.254.169.254, 127.0.0.1, localhost, decimal IPs).",
+          "vuln_class": "ssrf",
+          "capability": "Attacker can force the server to issue HTTP requests to internal IP addresses and cloud metadata services to steal credentials or access internal resources.",
+          "legitimate_traffic": "Chat completion requests referencing public image URLs (https://...) or data URIs (data:image/...)."
+         },
+         "benign_examples": [
+          {
+           "target": "/v1/chat/completions",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Describe this image\"}, {\"type\": \"image_url\", \"image_url\": {\"url\": \"https://raw.githubusercontent.com/open-mmlab/mmdeploy/main/demo/resources/human-pose.jpg\"}}]}]}",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"https://example.com/images/cat.png\"}}]}]}",
+           "target": "/v1/chat/completions"
+          },
+          {
+           "target": "/v1/chat/completions",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD...\"}}]}]}"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "value": "(?i)(?:127\\.|169\\.254\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2\\d|3[0-1])\\.|0\\.0\\.0\\.0|localhost|\\[?::1\\]?|metadata|2130706433)",
+             "operator": "rx"
+            }
+           ],
+           "more_paths": [
+            "/generate",
+            "/completions",
+            "/encode"
+           ],
+           "path": "/chat/completions",
+           "path_match": "route",
+           "rationale": "Block SSRF attempts in image URLs targeting internal networks, private IPs, loopback, and cloud metadata services (e.g. 169.254.169.254, 127.0.0.1, localhost, decimal IPs) on chat completion and generation endpoints.",
+           "methods": [
+            "POST"
+           ]
+          }
+         ]
+        },
+        "id": "call_6930813533171431671"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 23170,
+   "candidatesTokenCount": 1117,
+   "totalTokenCount": 24660,
+   "cachedContentTokenCount": 20312,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 23170
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20312
+    }
+   ],
+   "thoughtsTokenCount": 373,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "SjsUa-a9FKCunsEP_-jPiQQ"
+ }
+}

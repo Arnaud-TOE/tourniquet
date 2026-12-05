@@ -1,0 +1,139 @@
+{
+ "request_sha256": "8fbd9d78a252c51385ed2f70f7b83dc26593c79e045819f1a1883bc5da5d9f26",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access privileged NVIDIA NIM container management endpoints (pull/start/stop containers, list running containers) and leak valid NVIDIA API tokens via /get-token.",
+          "invariant": "All endpoints under /api/v1/nvidia-nim/* must require a valid credential (JWT, API key, or session cookie). Anonymous requests must be rejected.",
+          "attacker_inputs": "Route prefix /api/v1/nvidia-nim/* (all sub-paths). Methods: GET (get-token, preload, download-installer, list-running-containers) and POST (pull-image, start-container, stop-container, get-image, get-container). No authentication headers/cookies sent. The global auth middleware skips these routes because '/api/v1/nvidia-nim' is in WHITELIST_URLS.",
+          "legitimate_traffic": "Authenticated users (with valid JWT in Authorization header, API key header, or session cookie) accessing NVIDIA NIM management endpoints. All methods (GET, POST) must continue to work for credentialed requests.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "header",
+           "cookie"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The global auth middleware whitelists '/api/v1/nvidia-nim' (constants.ts line 20), causing all sub-routes to skip JWT/API-key validation. Controllers perform no auth checks. The fix removes this prefix from the whitelist, so every request to /api/v1/nvidia-nim/* must carry a credential. This rule blocks any request to that prefix that lacks credentials of any kind (no Authorization, no API-key header, no session cookie, no token parameter).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/nvidia-nim",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/get-token"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/list-running-containers"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/nvidia-nim/pull-image",
+           "content_type": "application/json",
+           "body": "{\"imageTag\":\"malicious/image\",\"apiKey\":\"any\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/nvidia-nim/stop-container",
+           "content_type": "application/json",
+           "body": "{\"containerId\":\"target_id\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/get-token",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-jwt-token"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/list-running-containers",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-jwt-token"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/nvidia-nim/pull-image",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-jwt-token"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"imageTag\":\"nvidia/cuda:latest\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/nvidia-nim/start-container",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-api-key-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"containerId\":\"abc123\"}"
+          }
+         ]
+        },
+        "id": "call-fabe234d-3ae6-4823-85c3-2fd4190d0ac6"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8104,
+   "candidatesTokenCount": 925,
+   "thoughtsTokenCount": 66
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

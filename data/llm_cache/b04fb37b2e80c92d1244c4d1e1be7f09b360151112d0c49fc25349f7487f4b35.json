@@ -1,0 +1,99 @@
+{
+ "request_sha256": "b04fb37b2e80c92d1244c4d1e1be7f09b360151112d0c49fc25349f7487f4b35",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "capability": "Unauthenticated Server-Side Request Forgery and access to internal or external services via /api/proxy.",
+          "attacker_inputs": "POST /api/proxy with unauthenticated requests or absolute URL SSRF payloads.",
+          "input_locations": [
+           "json_body",
+           "header"
+          ],
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "invariant": "Requests to /api/proxy must be authenticated and not contain arbitrary absolute URLs.",
+          "vuln_class": "ssrf",
+          "legitimate_traffic": "Authenticated requests with relative paths or valid inputs.",
+          "surface_scope": "one_route"
+         },
+         "rules": [
+          {
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "exact",
+           "rationale": "Enforce authentication on /api/proxy endpoint by blocking unauthenticated requests (CVE-2026-33340)."
+          },
+          {
+           "methods": [
+            "POST"
+           ],
+           "path_match": "exact",
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(?i)^(?:[a-z][a-z0-9+.-]*:|//)"
+            }
+           ],
+           "rationale": "Block absolute URLs / arbitrary SSRF targets in /api/proxy input."
+          }
+         ]
+        },
+        "id": "call_5627106493864027472"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15803,
+   "candidatesTokenCount": 322,
+   "totalTokenCount": 16487,
+   "cachedContentTokenCount": 11535,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 15803
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11535
+    }
+   ],
+   "thoughtsTokenCount": 362,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "dTMUa8HZHNmWvdIPxdjKCQ"
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "request_sha256": "1e0ffeec900c04806cd1106939dfb5cfa45b832f9d5bdf687b0889ca963224ec",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "invariant": "Requests to /api/proxy must be authenticated with valid credentials.",
+          "capability": "Unauthenticated attackers can invoke /api/proxy to force the server into making arbitrary GET requests to internal services, local networks, or cloud metadata endpoints.",
+          "vuln_class": "missing_authentication",
+          "attacker_inputs": "POST /api/proxy with JSON body containing url parameter without credentials",
+          "surface_scope": "one_route",
+          "input_locations": [
+           "json_body"
+          ],
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "legitimate_traffic": "Authenticated users sending POST requests to /api/proxy with Authorization header or session cookies."
+         },
+         "benign_examples": [
+          {
+           "body": "{\"url\":\"https://example.com/api\"}",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "value": "Bearer secret-token-123",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/proxy"
+          },
+          {
+           "target": "/api/proxy",
+           "content_type": "application/json",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abc123xyz"
+            }
+           ],
+           "body": "{\"url\":\"https://huggingface.co/api\"}"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path": "/api/proxy",
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "rationale": "Block unauthenticated requests to /api/proxy by requiring credentials (Authorization header, Cookie, etc.), fixing the missing authentication flaw (CVE-2026-33340)."
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/api/proxy",
+           "body": "{\"url\":\"http://169.254.169.254/latest/meta-data/\"}",
+           "method": "POST"
+          },
+          {
+           "target": "/api/proxy",
+           "body": "{\"url\":\"http://127.0.0.1:8000/admin\"}",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_14428304795165823025"
+       },
+       "thoughtSignature": "Eo4ICosIAVjVB3tKEw7hbHq4jod9EcstiT/IRHiYYlqTSD6bCvXDPYmEYT93A8oTSp+yflOK3beBmma+UA3b26dQhke5mvgjznQUkI8qEYz+YjrJr33ZcsdAbUAEFdijTL2dQGsCLwSXvTaUCuNnu/oPxfWvVktzq0NqJ+ZLXDiSV7GgOf78LxzfhxCsIpTbG5UaQvwbwrfnmpuYc0Jzgya64A/6DIUK3aiAI1Q+LAtbLexfFUkzWiAMvuu7My3RF4ARO+cXQAJ3iNtZ846Lcw9GoHWvksu6nD4hDymh914PunzvWQVgyBH/j6uLdvA2/aMZy/ktyn/J5ZDCyCWZiPgk42w0JJshK4rHzfu2xgobFY1p8ImKsodClQgVAPY3fQRP5qcOfmvI1OInA1vDcfKKEbgMpZe95uSOKllpBaDaH2dgEnl6ip7NtyvMbcWLKvrt78/ip1t8cpMP4PHWE0Q/f2j2NzIz0TsTHPOfYBdB8q6cOquyutbMd3EaiVd9Vmk2tpuBsMl1XNr8Uy9x7wEKhaCv9fMPcqtOhiKUmwyCniY7vh5bTmkYOhfgJHG+3eyfZ7rv7BJq1nzjK637yjrgl98zH4FVhbQlbOA0VL2CBsxJdj8/TMPh3lwvZ3IWzDng2wW553VUz0Dqo55ZMR1D9Owvqpk0hK7fP03pjcRYVISsomY9hrvF9WTstvGlF3LMCgxOSxar8hQg9u19O5Xa8zlcWnpM8Ijb/xx2ZJqdn3nM0VqR5O/jeaLNIb2x89JtLOUHTL+Dw8LBfKtYCakCsyscu26dxkf7Ti46DVmhln96ENknlFP3GVTUDXgOkGSc8HbFC9PdvHRMxQF/8jqPdHYu7+3XtcKcwgvrjLydBgO+VG9oswuV4QOZx7k5/59LcvjK83mf90bjYD8ayZN2zO7ZRGsoxiLIBgUPLAxmTr8AdC1+C3P+B/ByA8llGIURmAXoSYlXvffINpopZ0005prd+sKKEJ/otOXZSPqYEAPZXuu83jCnL/3iuwte4Ne6+qkRacIkw8+z+fulDxU9dx9dAG2lXIQI4ptCQcG7QdTz9sfAElCqbrQ6DiXFH5pwwy61It4VtWCnYBlYfyWbG34AO4NngqkwElrQp+UiIewFHrg5dnAuI87ddI1s3DuM3T/u0LxP9GdDqBllctZiKes8jmL+4AvpjXg2GDBOf0ayiU009ReDZlhMpbNcduxSMVNoCeoY2Z2ejhTMQ6GzUj/iLfWsT7Gw+U72fWSg8jBauhuvUPkKx+TSBiC6yAWOpuOqYdGf5FiB2zZGqxkW+tpgsc2aZL0fz1hN4ja7+xdaNBS0T3rp5jikJcA/XfNYJHEqBPp1IbWj3F0hMmi1ccgfLwE0Vg62o7cIskJG"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11123,
+   "candidatesTokenCount": 554,
+   "totalTokenCount": 11898,
+   "cachedContentTokenCount": 8141,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11123
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8141
+    }
+   ],
+   "thoughtsTokenCount": 221,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "vDIUa7juB6n-vdIP5eqQkAU"
+ }
+}

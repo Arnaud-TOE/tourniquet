@@ -1,0 +1,57 @@
+{
+ "request_sha256": "047f956a9dcdbab1b550d100260cb4b52a52916076828c72e2d70affb5f53c38",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Attacker can access installer API endpoints (envFileSetup, runMigration, runSeeder, adminConfigSetup) on an already-installed application by sending X-Requested-With: XMLHttpRequest header, allowing them to rewrite environment configuration, run database migrations/seeders, and overwrite administrator credentials.",
+          "invariant": "Once the application installation is complete (marked by storage/installed file), all installer API endpoints that modify system state must be completely inaccessible.",
+          "attacker_inputs": "Routes under /install path: /install/env-file-setup, /install/run-migration, /install/run-seeder, /install/admin-config-setup (and any mounted prefixes like /api/install/...). Methods: POST. Attack vector: X-Requested-With: XMLHttpRequest header to bypass the AJAX exemption in the middleware.",
+          "legitimate_traffic": "During initial installation only, these endpoints are called via POST to configure the application. After installation completes, no legitimate traffic should reach these endpoints. The installer UI (GET /install) may be accessed but redirects to admin dashboard after installation.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "path",
+           "header"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds abortIfInstalled() to all four installer API controller methods (envFileSetup, runMigration, runSeeder, adminConfigSetup) and updates the CanInstall middleware to block all requests (including AJAX) to /install/* paths once the installation marker exists. These endpoints rewrite .env, run migrations/seeders, and set admin credentials — they must never be reachable on a production system. This rule locks down all POST requests to /install/* paths, which covers the four state-changing API endpoints regardless of their exact route names (which are not in the diff but are known to be under /install).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "prefix",
+           "path": "/install",
+           "more_paths": [],
+           "conditions": []
+          }
+         ]
+        },
+        "id": "call-333f8038-f7e5-4eed-9ec5-271fbdf334a1"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13967,
+   "candidatesTokenCount": 533,
+   "thoughtsTokenCount": 68
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,315 @@
+{
+ "request_sha256": "6a854481f97b2e58f2078b0bcb61c8880a69621f36b157bc74d77b1dd4784c90",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can write arbitrary data to the AI Scanner database via /api/ai-scanner/status-webhook and /api/ai-scanner/callback endpoints, causing DoS through storage exhaustion, corrupting scan history records, and polluting database fields with malicious data.",
+          "invariant": "Only requests bearing a valid X-API-Key header that matches the scan's admin's API key may update scan status or callback data; all anonymous requests must be rejected.",
+          "attacker_inputs": "POST requests to /api/ai-scanner/status-webhook and /api/ai-scanner/callback with a JSON body containing scan_id, status, summary, findings, etc., but no X-API-Key header (or an empty/invalid one). The code reads the key from request.META.get('HTTP_X_API_KEY').",
+          "legitimate_traffic": "Callbacks from the external AI Scanner worker service, which sends POST requests with a JSON body and a valid X-API-Key header that matches the scan owner's configured API key. Normal CyberPanel users do not call these endpoints directly.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH"
+          ],
+          "input_locations": [
+           "json_body",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds mandatory X-API-Key authentication to both /api/ai-scanner/status-webhook (receive_status_update) and /api/ai-scanner/callback (scan_callback). Before the fix, these endpoints accepted unauthenticated POSTs and wrote attacker-controlled data to ScanHistory. After the fix, any request lacking an X-API-Key header is rejected with 401. This rule blocks requests where the X-API-Key header is completely absent.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "path_match": "route",
+           "path": "/api/ai-scanner/status-webhook",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "The fix rejects empty X-API-Key headers (provided_key.strip() == '') with 401. This rule blocks requests that send the X-API-Key header but with an empty value.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "path_match": "route",
+           "path": "/api/ai-scanner/status-webhook",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "streq",
+             "value": ""
+            }
+           ]
+          },
+          {
+           "rationale": "The fix treats 'null' or 'undefined' string values as missing authentication (provided_key.strip() == '' after stripping). This rule blocks requests that send the X-API-Key header with the literal values 'null' or 'undefined' (case-insensitive).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "path_match": "route",
+           "path": "/api/ai-scanner/status-webhook",
+           "more_paths": [
+            "/api/ai-scanner/callback"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "rx",
+             "value": "^(?:null|undefined)$",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 999}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 999}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": ""
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 1}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "invalid-key"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 1}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "null"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 1}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "undefined"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 1}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "NULL"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 1}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "Undefined"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 1}, \"findings\": []}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 5}, \"findings\": []}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"total_findings\": 3}, \"findings\": []}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_different_valid_key_12345678901234567890"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440001\", \"status\": \"running\", \"summary\": {\"total_findings\": 0}, \"findings\": []}"
+          }
+         ]
+        },
+        "id": "call-f84d64d1-1e8f-4484-af52-17df08962d13"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 19099,
+   "candidatesTokenCount": 3608,
+   "thoughtsTokenCount": 1132
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

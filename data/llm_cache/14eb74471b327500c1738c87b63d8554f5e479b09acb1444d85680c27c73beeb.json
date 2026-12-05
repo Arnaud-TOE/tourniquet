@@ -1,0 +1,86 @@
+{
+ "request_sha256": "14eb74471b327500c1738c87b63d8554f5e479b09acb1444d85680c27c73beeb",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "legitimate_traffic": "Chat completion requests with public image URLs (https://example.com/...) or base64 data URIs or text-only messages.",
+          "vuln_class": "ssrf",
+          "methods": [
+           "POST"
+          ],
+          "invariant": "Image URLs fetched by the server must not point to internal/private IP ranges, loopback, metadata addresses, or non-http schemes.",
+          "capability": "Fetch arbitrary internal network resources, cloud metadata (169.254.169.254), local loopback, and sensitive files via SSRF in vision-language image loading.",
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "surface_scope": "one_route",
+          "attacker_inputs": "image_url / url parameter in chat completions API (`/v1/chat/completions`) pointing to internal IPs, metadata services, or non-http schemes."
+         },
+         "rules": [
+          {
+           "path": "/chat/completions",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "value": "(?:127\\.|169\\.254\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2\\d|3[0-1])\\.|0\\.|localhost|::1|fe80:|file://|gopher://|ftp://|dict://)"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block SSRF attempts in chat completions by restricting image URLs pointing to private/internal/loopback IP addresses, localhost, or non-http file/gopher/ftp/dict schemes.",
+           "methods": [
+            "POST"
+           ]
+          }
+         ]
+        },
+        "id": "call_11819226958749885403"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17299,
+   "candidatesTokenCount": 397,
+   "totalTokenCount": 18361,
+   "cachedContentTokenCount": 14270,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17299
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14270
+    }
+   ],
+   "thoughtsTokenCount": 665,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "jToUa4O4JN_CvdIPwOuloQU"
+ }
+}

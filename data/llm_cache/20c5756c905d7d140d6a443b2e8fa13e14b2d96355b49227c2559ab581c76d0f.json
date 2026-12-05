@@ -1,0 +1,159 @@
+{
+ "request_sha256": "20c5756c905d7d140d6a443b2e8fa13e14b2d96355b49227c2559ab581c76d0f",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Attacker can access installer API endpoints (envFileSetup, runMigration, runSeeder, adminConfigSetup) on an already-installed application by sending X-Requested-With: XMLHttpRequest header, allowing them to rewrite environment configuration, run database migrations/seeders, and overwrite administrator credentials.",
+          "invariant": "Once the application installation is complete (marked by storage/installed file), all installer API endpoints that modify system state must be completely inaccessible.",
+          "attacker_inputs": "Routes under /install path: /install/env-file-setup, /install/run-migration, /install/run-seeder, /install/admin-config-setup (and any mounted prefixes like /api/install/...). Methods: POST. Attack vector: X-Requested-With: XMLHttpRequest header to bypass the AJAX exemption in the middleware.",
+          "legitimate_traffic": "During initial installation only, these endpoints are called via POST to configure the application. After installation completes, no legitimate traffic should reach these endpoints. The installer UI (GET /install) may be accessed but redirects to admin dashboard after installation.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "path",
+           "header"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds abortIfInstalled() to all four installer API controller methods (envFileSetup, runMigration, runSeeder, adminConfigSetup) and updates the CanInstall middleware to block all requests (including AJAX) to /install/* paths once the installation marker exists. These endpoints rewrite .env, run migrations/seeders, and set admin credentials — they must never be reachable on a production system. This rule locks down the four state-changing API endpoints for POST requests, which is the method used by the installer and the attack.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/install/env-file-setup",
+           "more_paths": [
+            "/install/run-migration",
+            "/install/run-seeder",
+            "/install/admin-config-setup"
+           ],
+           "conditions": []
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/install/env-file-setup",
+           "headers": [
+            {
+             "name": "X-Requested-With",
+             "value": "XMLHttpRequest"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"key\":\"value\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/install/run-migration",
+           "headers": [
+            {
+             "name": "X-Requested-With",
+             "value": "XMLHttpRequest"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{}"
+          },
+          {
+           "method": "POST",
+           "target": "/install/run-seeder",
+           "headers": [
+            {
+             "name": "X-Requested-With",
+             "value": "XMLHttpRequest"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{}"
+          },
+          {
+           "method": "POST",
+           "target": "/install/admin-config-setup",
+           "headers": [
+            {
+             "name": "X-Requested-With",
+             "value": "XMLHttpRequest"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"password\":\"newpass123\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/install",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "email=user@example.com&password=secret"
+          },
+          {
+           "method": "GET",
+           "target": "/admin/dashboard",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abc123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/install/env-file-setup",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-304aa92d-fd22-48eb-9ab9-ae19a33935a7"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11447,
+   "candidatesTokenCount": 8284,
+   "thoughtsTokenCount": 7385
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

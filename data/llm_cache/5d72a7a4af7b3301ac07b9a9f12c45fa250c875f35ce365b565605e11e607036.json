@@ -1,0 +1,153 @@
+{
+ "request_sha256": "5d72a7a4af7b3301ac07b9a9f12c45fa250c875f35ce365b565605e11e607036",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated remote attackers can write arbitrary data to the database via the AI Scanner worker API endpoints (/api/ai-scanner/status-webhook and /api/ai-scanner/callback), causing denial of service through storage exhaustion, corrupting scan history records, and polluting database fields with malicious data.",
+          "invariant": "Every request to /api/ai-scanner/status-webhook and /api/ai-scanner/callback must present a valid X-API-Key header that matches the API key configured for the scan's administrator in AIScannerSettings. Requests without this header must be rejected.",
+          "attacker_inputs": "Two POST endpoints: /api/ai-scanner/status-webhook (and alias /api/ai-scanner/callback/status-webhook) handled by receive_status_update in aiScanner/status_api.py, and /api/ai-scanner/callback handled by scan_callback in aiScanner/api.py. Both read JSON body (scan_id, status, findings, etc.) and the X-API-Key header from request.META.get('HTTP_X_API_KEY'). Before the fix, neither endpoint validated the X-API-Key header.",
+          "legitimate_traffic": "AI Scanner platform workers sending scan status updates and completion callbacks. They must include a valid X-API-Key header matching the admin's API key in AIScannerSettings. These are authenticated machine-to-machine requests, not user-facing.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "header",
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds mandatory X-API-Key header validation to both /api/ai-scanner/status-webhook and /api/ai-scanner/callback endpoints. Before the fix, these endpoints accepted unauthenticated POST requests and wrote attacker-controlled data to the database. The virtual patch blocks any POST to these routes that lacks the X-API-Key header, which is exactly what the fix now requires (returns 401).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/ai-scanner/status-webhook",
+           "more_paths": [
+            "/api/ai-scanner/callback/status-webhook",
+            "/api/ai-scanner/callback"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"phase\": \"scanning_files\", \"progress\": 75, \"current_file\": \"wp-content/plugins/suspicious/malware.php\", \"files_discovered\": 1247, \"files_scanned\": 935, \"files_remaining\": 312, \"threats_found\": 5, \"critical_threats\": 2, \"high_threats\": 3, \"activity_description\": \"Scanning file 935/1247\""
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"threat_level\": \"HIGH\", \"total_findings\": 3, \"files_scanned\": 25, \"cost\": \"$0.0456\"}, \"findings\": [{\"file_path\": \"wp-content/plugins/file.php\", \"severity\": \"CRITICAL\", \"title\": \"Issue title\", \"description\": \"Detailed description\", \"ai_confidence\": 95}], \"ai_analysis\": \"AI summary text\", \"completed_at\": \"2025-06-23T11:40:12Z\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"phase\": \"completed\", \"progress\": 100, \"files_discovered\": 100, \"files_scanned\": 100, \"files_remaining\": 0, \"threats_found\": 0}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"phase\": \"scanning_files\", \"progress\": 75, \"current_file\": \"wp-content/plugins/suspicious/malware.php\", \"files_discovered\": 1247, \"files_scanned\": 935, \"files_remaining\": 312, \"threats_found\": 5, \"critical_threats\": 2, \"high_threats\": 3, \"activity_description\": \"Scanning file 935/1247\""
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"status\": \"completed\", \"summary\": {\"threat_level\": \"HIGH\", \"total_findings\": 3, \"files_scanned\": 25, \"cost\": \"$0.0456\"}, \"findings\": [{\"file_path\": \"wp-content/plugins/file.php\", \"severity\": \"CRITICAL\", \"title\": \"Issue title\", \"description\": \"Detailed description\", \"ai_confidence\": 95}], \"ai_analysis\": \"AI summary text\", \"completed_at\": \"2025-06-23T11:40:12Z\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/ai-scanner/callback/status-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "cp_GrHf3ysP0SKhrEiazmqt3kRJA5KwOFQW8VJKcDQ8B5Bg"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"scan_id\": \"550e8400-e29b-41d4-a716-446655440000\", \"phase\": \"completed\", \"progress\": 100, \"files_discovered\": 100, \"files_scanned\": 100, \"files_remaining\": 0, \"threats_found\": 0}"
+          }
+         ]
+        },
+        "id": "call-dbb1261c-e4bd-4f1d-bfcb-d427bae3d72a"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20932,
+   "candidatesTokenCount": 2261,
+   "thoughtsTokenCount": 425
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

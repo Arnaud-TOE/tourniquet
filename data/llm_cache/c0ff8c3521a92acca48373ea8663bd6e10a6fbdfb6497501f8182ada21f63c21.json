@@ -1,0 +1,152 @@
+{
+ "request_sha256": "c0ff8c3521a92acca48373ea8663bd6e10a6fbdfb6497501f8182ada21f63c21",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make the server send HTTP requests to arbitrary URLs, including internal services (127.0.0.1, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), cloud metadata endpoints (169.254.169.254), and localhost-bound services, with partial response data exfiltrated via HTML <title> tag extraction.",
+          "invariant": "The website_url parameter must only contain public HTTP/HTTPS URLs that resolve to non-private, non-reserved IP addresses. No other schemes, no private IPs, no localhost, no cloud metadata IPs.",
+          "attacker_inputs": "GET /api/website/title with website_url query parameter. The handler reads it via ctx.ShouldBindQuery(&dto) where dto.WebSiteURL (form tag 'website_url') receives the value.",
+          "legitimate_traffic": "Anonymous users requesting titles of public websites (e.g., https://example.com, https://github.com, http://public-site.org). No authentication required.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block dangerous URL schemes (file://, ftp://, gopher://, dict://, javascript:, data:, etc.) and protocol-relative URLs (//) in the website_url parameter. The fix only allows http and https schemes. Legitimate traffic only uses http:// or https://. This regex matches any scheme other than http/https, or a leading //, but allows values without a scheme (the app will validate).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?i)(?:^[a-z][a-z0-9+.-]*://(?!https?://)|^//)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block private/reserved IPv4 addresses directly embedded in the website_url parameter (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16). The fix resolves hostnames and blocks these ranges; at the edge we block literal IPs in these ranges.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?i)(?:127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|169\\.254\\.\\d{1,3}\\.\\d{1,3})",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block localhost and common localhost aliases in the website_url parameter. The fix blocks 127.0.0.0/8 and ::1; at the edge we also block the hostname 'localhost' and variants.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?i)(?:^|[^a-z0-9.-])(?:localhost|localhost\\.localdomain|ip6-localhost|ip6-loopback)(?:$|[^a-z0-9.-])",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block private/reserved IPv6 addresses directly embedded in the website_url parameter (::1/128, fc00::/7, fe80::/10). The fix blocks these ranges after DNS resolution; at the edge we block literal IPv6 addresses in these ranges (enclosed in [...] in URLs).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?i)(?:\\[::1\\]|\\[fc[0-9a-f]{2}:|\\[fe8[0-9a-f]:)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-f1ca2f8a-3937-4b8c-84b1-accaa1bd6310"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14585,
+   "candidatesTokenCount": 3620,
+   "thoughtsTokenCount": 2364
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

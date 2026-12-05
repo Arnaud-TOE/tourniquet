@@ -1,0 +1,189 @@
+{
+ "request_sha256": "e1749ac754a7e6f50876f8c50660256a9adfde7bbe4308a0cc7cf93385d43c80",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An unauthenticated attacker can make the server send HTTP requests to arbitrary URLs, including internal services, cloud metadata endpoints (169.254.169.254), and localhost-bound services, with partial response data exfiltrated via HTML <title> tag extraction.",
+          "invariant": "The website_url parameter must only contain public http/https URLs; requests to private IP ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, fc00::/7, fe80::/10, ::1), localhost hostnames, or non-http/https schemes must be rejected.",
+          "attacker_inputs": "GET /api/website/title with query parameter website_url (read via ctx.ShouldBindQuery into DTO field WebSiteURL). No authentication required.",
+          "legitimate_traffic": "Authenticated or anonymous users requesting titles of public websites (e.g., https://example.com, https://github.com/user/repo). The endpoint is intentionally public.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF via the website_url query parameter by denying URLs that target private IP ranges, localhost, cloud metadata IP, or use non-http/https schemes. The fix validates scheme and resolves+blocks private IPs; at the WAF edge we deny the dangerous URL patterns directly in the attacker-controlled parameter.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:)?//(?:(?:127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})|(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})|(?:172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d{1,3}\\.\\d{1,3})|(?:192\\.168\\.\\d{1,3}\\.\\d{1,3})|(?:169\\.254\\.\\d{1,3}\\.\\d{1,3})|(?:\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})?)(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:)?//(?:localhost|localhost\\.localdomain)(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:file|ftp|gopher|dict|ldap|ldaps|tftp|scp|sftp|ssh|telnet|mailto|news|nntp|prospero|rtsp|mms|svn|git|ws|wss):",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block IPv6 private/link-local addresses and cloud metadata IPv6 in the website_url parameter (::1, fc00::/7, fe80::/10).",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:)?//\\[?(?:::1|fe80::|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:)[^\\]]*\\]?(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block bare private IPs without scheme (e.g., 127.0.0.1, 169.254.169.254) since TrimURL only trims slashes and the HTTP client may treat them as relative or scheme-less URLs.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|169\\.254\\.\\d{1,3}\\.\\d{1,3})(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://127.0.0.1:6379/info",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://10.0.0.1/admin",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://localhost:8080/admin",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=file:///etc/passwd",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=gopher://127.0.0.1:6379/_INFO",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://example.com",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://github.com/user/repo",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://example.com/path?query=value",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://sub.domain.example.com:8443/page",
+           "headers": []
+          },
+          {
+           "method": "HEAD",
+           "target": "/api/website/title?website_url=https://example.com",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://example.com/page%20with%20spaces",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call-9d6943d9-f6fb-41ba-ba9f-fd1c416ef356"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7379,
+   "candidatesTokenCount": 2300,
+   "thoughtsTokenCount": 543
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

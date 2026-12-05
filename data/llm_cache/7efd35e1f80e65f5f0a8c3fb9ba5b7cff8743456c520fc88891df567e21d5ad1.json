@@ -1,0 +1,190 @@
+{
+ "request_sha256": "7efd35e1f80e65f5f0a8c3fb9ba5b7cff8743456c520fc88891df567e21d5ad1",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker controls the image_url parameter in chat completions requests to make the server fetch arbitrary URLs, including internal/private IPs (127.0.0.1, 10.x.x.x, 172.16-31.x.x, 192.168.x.x, 169.254.x.x), localhost, and non-http/https schemes, enabling cloud metadata theft and internal network access.",
+          "invariant": "The server must only fetch globally routable HTTP/HTTPS URLs; any URL resolving to a non-global IP (private, loopback, link-local, multicast, reserved) or using a non-http/https scheme must be rejected before the outbound request is made.",
+          "attacker_inputs": "POST /v1/chat/completions with JSON body containing an image_url object with a url field (at messages[].content[].image_url.url) pointing to internal IPs, localhost, or non-http schemes. The vulnerable code path is load_image() -> _load_http_url() in lmdeploy/vl/media/connection.py.",
+          "legitimate_traffic": "Authenticated or unauthenticated users sending chat completion requests with public HTTP/HTTPS image URLs (e.g., https://example.com/image.jpg) to the same endpoint. API keys are disabled by default.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF via the image_url.url parameter on the chat completions endpoint. The fix validates that the URL resolves to a globally routable IP (ip.is_global) and uses only http/https schemes. At the WAF layer we deny URLs containing private IPv4 ranges (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16), localhost, IPv6 loopback/link-local/ULA (::1, fc00::/7, fe80::/10), and any non-http/https scheme (file://, ftp://, etc.). ARGS:url catches the url field at any JSON depth. urlDecodeUni handles double-encoding. Path uses /chat/completions to cover all API versions.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/chat/completions",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(?:https?://)?(?:localhost|127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\(\\d{1,3}\\)\\.\\(\\d{1,3}\\)|192\\.168\\.\\d{1,3}\\.\\d{1,3}|169\\.254\\.\\d{1,3}\\.\\d{1,3}|\\[::1\\]|\\[fc[0-9a-f]{2}:|\\[fe80:)(?::\\d+)?(?:/|$)|^(?:file|ftp|gopher|dict|ldap|ssh|telnet):",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\":\"llava\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"What is this?\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"http://127.0.0.1:8889/SSRF_PROOF\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\":\"llava\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"http://169.254.169.254/latest/meta-data/iam/security-credentials/\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\":\"llava\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"file:///etc/passwd\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\":\"llava\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"http://[::1]/internal\"}}]}]}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\":\"llava\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Describe this\"},{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://example.com/photo.jpg\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\":\"llava\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"http://cdn.example.org/images/pic.png?width=800\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\":\"llava\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"image_url\",\"image_url\":{\"url\":\"https://images.unsplash.com/photo-12345.jpeg\"}}]}]}"
+          }
+         ]
+        },
+        "id": "call-7dde23e5-7d21-44c8-a86c-cfe8f9bdb786"
+       }
+      },
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker controls the image_url parameter in chat completions requests to make the server fetch arbitrary URLs, including internal/private IPs (127.0.0.1, 10.x.x.x, 172.16-31.x.x, 192.168.x.x, 169.254.x.x), localhost, and non-http/https schemes, enabling cloud metadata theft and internal network access.",
+          "invariant": "The server must only fetch globally routable HTTP/HTTPS URLs; any URL resolving to a non-global IP (private, loopback, link-local, multicast, reserved) or using a non-http/https scheme must be rejected before the outbound request is made.",
+          "attacker_inputs": "POST /v1/chat/completions with JSON body containing an image_url object with a url field (at messages[].content[].image_url.url) pointing to internal IPs, localhost, or non-http schemes. The vulnerable code path is load_image() -> _load_http_url() in lmdeploy/vl/media/connection.py.",
+          "legitimate_traffic": "Authenticated or unauthenticated users sending chat completion requests with public HTTP/HTTPS image URLs (e.g., https://example.com/image.jpg) to the same endpoint. API keys are disabled by default.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF via the image_url.url parameter on the chat completions endpoint. The fix validates that the URL resolves to a globally routable IP (ip.is_global) and uses only http/https schemes. At the WAF layer we deny URLs containing private IPv4 ranges (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16), localhost, IPv6 loopback/link-local/ULA (::1, fc00::/7, fe80::/10), and any non-http/https scheme (file://, ftp://, etc.). ARGS:url catches the url field at any JSON depth. urlDecodeUni handles double-encoding. Path uses /chat/completions to cover all API versions.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/chat/completions",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(?:https?://)?(?:localhost|127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\(\\d{1,3}\\)\\.\\(\\d{1,3}\\)|192\\.168\\.\\d{1,3}\\.\\d{1,3}|169\\.254\\.\\d{1,3}\\.\\d{1,3}|\\[::1\\]|\\[fc[0-9a-f]{2}:|\\[fe80:)(?::\\d+)?(?:/|$)|^(?:file|ftp|gopher|dict|ldap|ssh|telnet):",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-223c2871-4111-4f32-8ba9-c7457112c9a0"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13108,
+   "candidatesTokenCount": 4702,
+   "thoughtsTokenCount": 2348
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

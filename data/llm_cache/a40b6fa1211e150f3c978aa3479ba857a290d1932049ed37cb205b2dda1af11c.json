@@ -1,0 +1,153 @@
+{
+ "request_sha256": "a40b6fa1211e150f3c978aa3479ba857a290d1932049ed37cb205b2dda1af11c",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An unauthenticated attacker can make the server send HTTP requests to arbitrary URLs, including internal services, cloud metadata endpoints (169.254.169.254), and localhost-bound services, with partial response data exfiltrated via HTML <title> tag extraction.",
+          "invariant": "The website_url parameter must only contain public http/https URLs; requests to private IP ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, fc00::/7, fe80::/10, ::1), localhost hostnames, or non-http/https schemes must be rejected.",
+          "attacker_inputs": "GET /api/website/title with query parameter website_url (read via ctx.ShouldBindQuery into DTO field WebSiteURL). No authentication required.",
+          "legitimate_traffic": "Authenticated or anonymous users requesting titles of public websites (e.g., https://example.com, https://github.com/user/repo). The endpoint is intentionally public.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block non-http/https schemes (file:, ftp:, gopher:, dict:, ldap:, etc.) in the website_url parameter. The fix only allows http and https schemes.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:file|ftp|gopher|dict|ldap|ldaps|tftp|scp|sftp|ssh|telnet|mailto|news|nntp|prospero|rtsp|mms|svn|git|ws|wss):",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block explicit private IPv4 addresses (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16) in the website_url parameter, whether with scheme (http://10.0.0.1) or scheme-relative (//10.0.0.1).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:)?//(?:127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|169\\.254\\.\\d{1,3}\\.\\d{1,3})(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block localhost and localhost.localdomain hostnames in the website_url parameter.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:)?//(?:localhost|localhost\\.localdomain)(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block private/link-local IPv6 addresses (::1, fc00::/7, fe80::/10) in the website_url parameter.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:)?//\\[?(?:::1|fe80::|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:)[^\\]]*\\]?(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block bare private IPv4 addresses without scheme (e.g., 127.0.0.1, 169.254.169.254) since TrimURL only trims slashes and the HTTP client may treat them as relative or scheme-less URLs.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|169\\.254\\.\\d{1,3}\\.\\d{1,3})(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-1452f585-2806-45c8-b988-f236ffd432d1"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15428,
+   "candidatesTokenCount": 1519,
+   "thoughtsTokenCount": 90
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

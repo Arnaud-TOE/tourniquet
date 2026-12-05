@@ -1,0 +1,139 @@
+{
+ "request_sha256": "44f3cc7be9f080689ccd40c671ce099e9ac3297854c405ad798908bc8044f36d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "invariant": "All requests to monitoring endpoints must include authentication credentials (Authorization header, Cookie, etc.).",
+          "vuln_class": "missing_authentication",
+          "attacker_inputs": "GET /api/v1/monitor/messages, GET /api/v1/monitor/transactions, DELETE /api/v1/monitor/messages/session/{session_id} without authentication credentials.",
+          "input_locations": [
+           "path",
+           "query"
+          ],
+          "legitimate_traffic": "Authenticated users sending Authorization headers, session cookies, or API keys when accessing monitoring endpoints.",
+          "capability": "Access sensitive user conversation data, transaction histories, and delete conversation sessions without authentication.",
+          "methods": [
+           "GET",
+           "HEAD",
+           "DELETE"
+          ],
+          "surface_scope": "several_routes"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/monitor/messages"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/monitor/transactions?flow_id=00000000-0000-0000-0000-000000000000"
+          },
+          {
+           "method": "DELETE",
+           "headers": [
+            {
+             "value": "http://localhost:7860",
+             "name": "Origin"
+            }
+           ],
+           "target": "/api/v1/monitor/messages/session/00000000-0000-0000-0000-000000000000"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "Bearer test-token-12345",
+             "name": "Authorization"
+            }
+           ],
+           "target": "/api/v1/monitor/messages",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "value": "session=abcde12345",
+             "name": "Cookie"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/v1/monitor/transactions?flow_id=00000000-0000-0000-0000-000000000000"
+          },
+          {
+           "target": "/api/v1/monitor/messages/session/00000000-0000-0000-0000-000000000000",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "ApiKey sk-proj-12345"
+            }
+           ],
+           "method": "DELETE"
+          }
+         ],
+         "rules": [
+          {
+           "rationale": "Block unauthenticated access to Langflow monitor endpoints (messages, transactions, and session deletion) by requiring authentication credentials (Authorization, Cookie, API key, etc.), preventing unauthorized data access and destructive operations.",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ],
+           "more_paths": [
+            "/api/v1/monitor/transactions"
+           ],
+           "path": "/api/v1/monitor/messages",
+           "methods": [
+            "GET",
+            "HEAD",
+            "DELETE"
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_14370024786755398073"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9085,
+   "candidatesTokenCount": 680,
+   "totalTokenCount": 10360,
+   "cachedContentTokenCount": 4069,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9085
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4069
+    }
+   ],
+   "thoughtsTokenCount": 595,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "vSAUa5XxD8rHnsEP-rOFsQg"
+ }
+}

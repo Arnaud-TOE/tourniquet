@@ -1,0 +1,120 @@
+{
+ "request_sha256": "8b9050a0a8bc32007d7e6b94601d29736cfea15ad8478d8bf4382ff40052462f",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/v1/chat/completions",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"Hello, how are you?\"}]}]}",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD...\"}}]}]}",
+           "content_type": "application/json",
+           "target": "/v1/chat/completions"
+          }
+         ],
+         "spec": {
+          "methods": [
+           "POST"
+          ],
+          "vuln_class": "ssrf",
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "legitimate_traffic": "Chat completion requests with base64 data URIs or text-only messages.",
+          "invariant": "Image URLs fetched by the server must not be arbitrary absolute URLs (external/internal HTTP URLs), enforcing local data URIs or relative paths.",
+          "attacker_inputs": "image_url / url parameter in chat completions API (`/v1/chat/completions`) pointing to arbitrary absolute URLs (including external or internal hosts).",
+          "surface_scope": "one_route",
+          "capability": "Fetch arbitrary internal and external network resources via SSRF in vision-language image loading."
+         },
+         "rules": [
+          {
+           "path": "/chat/completions",
+           "rationale": "Block SSRF attempts in chat completions by disallowing arbitrary absolute URLs in image URLs, requiring base64 data URIs or local references.",
+           "conditions": [
+            {
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//)",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/v1/chat/completions",
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://127.0.0.1:8080/metadata\"}}]}]}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://169.254.169.254/latest/meta-data/\"}}]}]}",
+           "target": "/v1/chat/completions"
+          },
+          {
+           "target": "/v1/chat/completions",
+           "body": "{\"model\": \"llava\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://attacker.example/x\"}}]}]}",
+           "content_type": "application/json",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_9668407660793297956"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18437,
+   "candidatesTokenCount": 743,
+   "totalTokenCount": 19685,
+   "cachedContentTokenCount": 16305,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18437
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16305
+    }
+   ],
+   "thoughtsTokenCount": 505,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "pDoUa6iIDNG-kdUPicqH4Ag"
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "request_sha256": "db5e065878407dee845a0c883e16a5b3b26dec26100426b476b4aab11ff46391",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Attacker supplies an H2 JDBC connection string containing init=RUNSCRIPT FROM 'http://...' (case-insensitive) to load and execute a remote SQL script that creates Java aliases and achieves RCE via Spring ClassPathXmlApplicationContext.",
+          "invariant": "No H2 JDBC URL accepted by the application may contain an init parameter whose value includes RUNSCRIPT FROM (any case), because H2 treats JDBC URL parameters case-insensitively and RUNSCRIPT FROM loads arbitrary remote SQL.",
+          "attacker_inputs": "Any endpoint that accepts a JDBC connection string for testing/configuring a datasource. The JDBC URL arrives in a request parameter (JSON body, form body, or query string) under names like jdbc_url, datasource_url, connection_url, url, etc. The code passes the value directly to H2's DriverManager.getConnection().",
+          "legitimate_traffic": "Authenticated users (valid JWT) configuring or testing datasources with legitimate JDBC URLs for H2, PostgreSQL, MySQL, etc. Legitimate H2 URLs may use INIT for schema initialization (e.g., INIT=CREATE SCHEMA IF NOT EXISTS TEST) but never RUNSCRIPT FROM.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block any request parameter value that contains an H2 JDBC URL (jdbc:h2:) with an init= parameter followed by runscript from (case-insensitive). The previous patch only blocked uppercase INIT/RUNSCRIPT; H2 treats JDBC URL parameters case-insensitively, so the check must be case-insensitive. Since exact routes and parameter names are not confirmed in the advisory/fix, apply globally but only trigger on the specific malicious JDBC URL pattern that legitimate requests never contain.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "jdbc:h2:.*[;&]init=.*runscript\\s+from",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-b91d1296-3f50-4539-b913-ec3bb9db664d"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13736,
+   "candidatesTokenCount": 4328,
+   "thoughtsTokenCount": 3791
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

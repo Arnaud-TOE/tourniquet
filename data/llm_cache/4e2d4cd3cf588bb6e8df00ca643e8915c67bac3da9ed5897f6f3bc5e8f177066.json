@@ -1,0 +1,75 @@
+{
+ "request_sha256": "4e2d4cd3cf588bb6e8df00ca643e8915c67bac3da9ed5897f6f3bc5e8f177066",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Authenticated users can execute arbitrary commands on the server by configuring an H2 datasource with a malicious JDBC URL containing INIT=RUNSCRIPT pointing to a remote SQL script that creates a shell alias (CVE-2025-32966).",
+          "invariant": "H2 datasource JDBC URLs must not contain dangerous parameters like INIT=RUNSCRIPT, RUNSCRIPT FROM, or CREATE ALIAS that enable remote script execution or shell command registration.",
+          "attacker_inputs": "Datasource management API endpoints (likely containing 'datasource' in the path) accepting POST/PUT with JSON body containing type=\"h2\" and a configuration.jdbc field with the malicious JDBC URL. The code reads coreDatasource.getType() and coreDatasource.getConfiguration() parsed as H2.class, then uses configuration.getJdbc() in Driver.connect().",
+          "legitimate_traffic": "Authenticated users creating/updating/testing H2 datasources with valid JDBC URLs such as jdbc:h2:mem:testdb, jdbc:h2:file:/data/mydb, or jdbc:h2:tcp://localhost/mydb with standard parameters like MODE, AUTO_SERVER, etc.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "PUT"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block H2 datasource create/update/test requests where the JDBC URL contains dangerous H2 parameters (INIT=RUNSCRIPT, RUNSCRIPT FROM, CREATE ALIAS) used in the published exploit. The fix in v2.10.8 validates the JDBC URL; this rule enforces that invariant at the edge. Matches the datasource type 'h2' (case-insensitive) and the jdbc field at any JSON depth via ARGS. Uses path_match='route' with '/datasource' to cover all API versions and mount prefixes.",
+           "methods": [
+            "POST",
+            "PUT"
+           ],
+           "path_match": "route",
+           "path": "/datasource",
+           "conditions": [
+            {
+             "target": "ARGS:type",
+             "operator": "rx",
+             "value": "(?i)^h2$",
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS:jdbc",
+             "operator": "rx",
+             "value": "(?i)(INIT\\s*=\\s*RUNSCRIPT|RUNSCRIPT\\s+FROM|CREATE\\s+ALIAS)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-290b1ec4-9802-4b9e-b9ee-4f73d3d5c1ed"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15458,
+   "candidatesTokenCount": 1010,
+   "thoughtsTokenCount": 435
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}
