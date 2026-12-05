@@ -1,0 +1,66 @@
+{
+ "request_sha256": "3ea3ba86696b742ff382daf562fa0fb631c9534c023bcf9c6fabe54f49eb3bd7",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Unauthenticated network attackers can send a POST request to /open-url with a crafted 'url' parameter that causes the 'open' package to execute arbitrary OS commands (executables on all platforms, shell commands with controlled arguments on Windows).",
+          "invariant": "The 'url' parameter must be a valid HTTP or HTTPS URL (protocol http: or https:) before being passed to the 'open' package. Any other protocol or malformed URL is rejected with 400.",
+          "attacker_inputs": "Route: /open-url (mounted at /open-url in connect middleware). Method: POST only (middleware checks req.method === 'POST'). Input: JSON body field 'url' (read via req.body.url after body-parser JSON parsing). The value is passed directly to await open(url).",
+          "legitimate_traffic": "React Native development tools (Metro bundler, CLI) send POST /open-url with a JSON body like {\"url\": \"http://localhost:8081/...\"} or {\"url\": \"https://example.com\"} to open the app in a browser. These are unauthenticated local development requests.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix validates that the 'url' parameter is a well-formed URL with http: or https: protocol before passing it to the 'open' package. This rule blocks any POST to /open-url where the 'url' field in the JSON body does not start with http:// or https:// (case-insensitive), covering both invalid protocols (file:, javascript:, data:, etc.) and raw command strings (calc.exe, cmd.exe /c ...) that the 'open' package would execute on Windows.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/open-url",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^https?://",
+             "negate": true,
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-7ed32355-8e06-442a-ab47-c6c8172e735f"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14879,
+   "candidatesTokenCount": 921,
+   "thoughtsTokenCount": 430
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

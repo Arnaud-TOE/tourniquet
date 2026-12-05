@@ -1,0 +1,108 @@
+{
+ "request_sha256": "f7d3bd2216ab4254c15ded72a6e51a07358191bc0940e7da67eaf4cb1ab2d5c7",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "target": "/api/notifications/test-webhook",
+           "body": "{\"url\":\"https://discord.com/api/webhooks/123/abc\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"url\":\"https://hooks.slack.com/services/T00/B00/XXX\"}",
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "content_type": "application/json"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/notifications/test-webhook",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:url",
+             "value": "(?i)^https?://(?:127\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|169\\.254\\.|localhost|0\\.0\\.0\\.0|\\[::1\\]|\\[0000::1\\])"
+            }
+           ],
+           "rationale": "Block SSRF to internal/private IP addresses in webhook test URL parameter.",
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "spec": {
+          "surface_scope": "one_route",
+          "input_locations": [
+           "json_body"
+          ],
+          "vuln_class": "other",
+          "legitimate_traffic": "Authorized administrators testing valid external webhook endpoints such as Discord or Slack webhook URLs",
+          "invariant": "Webhook test URL must not point to private, loopback, link-local, or internal IP addresses",
+          "capability": "Perform Server-Side Request Forgery (SSRF) against internal network services, cloud metadata endpoints, and localhost via webhook test feature",
+          "methods": [
+           "POST"
+          ],
+          "attacker_inputs": "POST /api/notifications/test-webhook JSON body parameter url with internal or loopback IP addresses"
+         },
+         "attack_examples": [
+          {
+           "body": "{\"url\":\"http://127.0.0.1:8080/secret\"}",
+           "method": "POST",
+           "content_type": "application/json",
+           "target": "/api/notifications/test-webhook"
+          },
+          {
+           "method": "POST",
+           "body": "{\"url\":\"http://169.254.169.254/latest/meta-data/\"}",
+           "target": "/api/notifications/test-webhook",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_16390375721188263718"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7982,
+   "candidatesTokenCount": 549,
+   "totalTokenCount": 9804,
+   "cachedContentTokenCount": 4065,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7982
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4065
+    }
+   ],
+   "thoughtsTokenCount": 1273,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "qUMUa7LTOOHzvdIP7tW7-A8"
+ }
+}

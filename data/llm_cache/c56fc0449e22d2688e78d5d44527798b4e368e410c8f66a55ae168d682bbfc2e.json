@@ -1,0 +1,145 @@
+{
+ "request_sha256": "c56fc0449e22d2688e78d5d44527798b4e368e410c8f66a55ae168d682bbfc2e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "POST"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "rationale": "Require authentication credentials (Authorization, Cookie, or API key header/parameter) on file extraction and export endpoints to prevent unauthenticated access (CVE-2026-0558).",
+           "more_paths": [
+            "/api/files/export-markdown",
+            "/api/files/export-content"
+           ],
+           "path": "/api/files/extract-text",
+           "path_match": "route"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "POST requests to /api/files/extract-text, /api/files/export-markdown, and /api/files/export-content without credentials.",
+          "invariant": "File extraction and export endpoints require authentication credentials.",
+          "legitimate_traffic": "Authenticated users sending POST requests with Authorization headers, cookies, or API keys.",
+          "input_locations": [
+           "header",
+           "cookie"
+          ],
+          "capability": "Unauthenticated file processing and content export leading to denial of service and unauthorized operations.",
+          "methods": [
+           "POST"
+          ],
+          "surface_scope": "several_routes",
+          "vuln_class": "missing_authentication"
+         },
+         "benign_examples": [
+          {
+           "body": "file=test",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/api/files/extract-text",
+           "headers": [
+            {
+             "value": "Bearer token_abc",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "target": "/api/files/export-markdown",
+           "body": "content=test",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "session_id=12345",
+             "name": "Cookie"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "myapikey"
+            }
+           ],
+           "target": "/api/files/export-content",
+           "body": "{\"content\":\"test\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/api/files/extract-text",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST",
+           "headers": [],
+           "body": "file=malicious"
+          },
+          {
+           "method": "POST",
+           "headers": [],
+           "body": "content=test",
+           "target": "/api/files/export-markdown",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "body": "{\"content\":\"test\"}",
+           "headers": [],
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_704121553475706664"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8639,
+   "candidatesTokenCount": 600,
+   "totalTokenCount": 9843,
+   "cachedContentTokenCount": 4068,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8639
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4068
+    }
+   ],
+   "thoughtsTokenCount": 604,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "UD8Ua-q_JZr-vdIP9JzBwQc"
+ }
+}

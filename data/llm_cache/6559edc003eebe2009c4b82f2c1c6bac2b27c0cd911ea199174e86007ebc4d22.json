@@ -1,0 +1,168 @@
+{
+ "request_sha256": "6559edc003eebe2009c4b82f2c1c6bac2b27c0cd911ea199174e86007ebc4d22",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "Authorization header supplied to LLM API routes containing SQL injection payloads.",
+          "surface_scope": "shared_prefix",
+          "vuln_class": "sql_injection",
+          "capability": "Execute arbitrary SQL queries against the proxy database via API key check error-handling path.",
+          "legitimate_traffic": "Normal users sending valid API keys in the Authorization header (e.g. Bearer sk-...).",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "invariant": "The Authorization header value must not contain SQL injection syntax or payloads.",
+          "input_locations": [
+           "header"
+          ]
+         },
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/chat/completions",
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' UNION SELECT 1--"
+            }
+           ],
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "value": "Bearer 1' OR '1'='1",
+             "name": "Authorization"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}"
+          },
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer test' AND 1=CONVERT(int,@@version)--"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"model\": \"text-davinci-003\", \"prompt\": \"hi\"}",
+           "target": "/completions",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "REQUEST_HEADERS:Authorization",
+             "value": "(?i)(?:['\";]|--|/\\*|\\*/|\\b(?:union|select|insert|update|delete|drop|alter|exec|execute)\\b)"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block SQL injection attempts in the Authorization header for LiteLLM API key check vulnerability (CVE-2026-42208).",
+           "path": "/chat/completions",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-1234567890abcdef"
+            }
+           ],
+           "target": "/chat/completions",
+           "method": "POST",
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}",
+           "content_type": "application/json"
+          },
+          {
+           "method": "GET",
+           "target": "/models",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-ant-api03-abcdef1234567890"
+            }
+           ],
+           "content_type": "application/json",
+           "body": ""
+          },
+          {
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "value": "Bearer litellm-proxy-key-12345",
+             "name": "Authorization"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_290455479422885845"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7598,
+   "candidatesTokenCount": 805,
+   "totalTokenCount": 8997,
+   "cachedContentTokenCount": 4064,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7598
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4064
+    }
+   ],
+   "thoughtsTokenCount": 594,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "IUEUa93SBIzNnsEPhdbSqAM"
+ }
+}

@@ -1,0 +1,169 @@
+{
+ "request_sha256": "e3cb9d0d20880525cb6694a595472b1cb63456bfe951fa24a0461f4f2d7104a0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "legitimate_traffic": "Authenticated users sending requests to /api/v1/* on port 9091 with valid credentials, or requests on other ports.",
+          "input_locations": [
+           "header",
+           "cookie"
+          ],
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "surface_scope": "shared_prefix",
+          "attacker_inputs": "HTTP requests to /api/v1/* routes targeting port 9091 without any authentication headers or cookies.",
+          "vuln_class": "missing_authentication",
+          "invariant": "Requests to the REST API (/api/v1/*) on port 9091 must include credentials (Authorization header, Cookie, etc.), enforcing authorization policies consistently.",
+          "capability": "Unauthenticated access to Milvus REST API endpoints on the metrics port (9091), allowing arbitrary data manipulation, queries, and management operations without credentials."
+         },
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer tokenXYZ"
+            },
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            }
+           ],
+           "target": "/api/v1/health",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "auth=valid"
+            },
+            {
+             "name": "Host",
+             "value": "127.0.0.1:9091"
+            }
+           ],
+           "target": "/api/v1/vector/search",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:19530"
+            }
+           ],
+           "target": "/api/v1/health"
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            }
+           ],
+           "target": "/api/v1/health",
+           "method": "GET"
+          },
+          {
+           "target": "/api/v1/vector/search",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "127.0.0.1:9091"
+            }
+           ]
+          },
+          {
+           "target": "/api/v1/collections/123",
+           "headers": [
+            {
+             "value": "milvus-metrics:9091",
+             "name": "Host"
+            }
+           ],
+           "method": "DELETE"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/v1",
+           "rationale": "Enforces authentication on the Milvus REST API (/api/v1/*) exposed specifically on the metrics/management port (9091) by blocking unauthenticated requests targeting port 9091, while allowing authenticated requests and requests on other ports.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            },
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "value": ":9091$",
+             "operator": "rx"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_8695873635371846131"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9817,
+   "candidatesTokenCount": 669,
+   "totalTokenCount": 11245,
+   "cachedContentTokenCount": 6101,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9817
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6101
+    }
+   ],
+   "thoughtsTokenCount": 759,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "pEIUa7epDNemxN8P_disCQ"
+ }
+}

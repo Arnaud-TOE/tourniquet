@@ -1,0 +1,99 @@
+{
+ "request_sha256": "59395c6d2a75706286e6058b90cbf4876b1a63b09f6eff7ed5392902513ee95e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "input_locations": [
+           "json_body",
+           "header",
+           "none"
+          ],
+          "invariant": "Requests to /webapi/proxy must be authenticated and must not target internal or metadata network addresses",
+          "vuln_class": "missing_authentication",
+          "capability": "Make unauthenticated requests or SSRF requests to internal infrastructure and metadata services",
+          "attacker_inputs": "Unauthenticated requests and authenticated requests targeting internal IPs/metadata via /webapi/proxy",
+          "methods": [
+           "GET",
+           "POST",
+           "HEAD"
+          ],
+          "surface_scope": "one_route",
+          "legitimate_traffic": "Authenticated users fetching legitimate external URLs such as https://lobehub.com/docs"
+         },
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path_match": "route",
+           "path": "/webapi/proxy",
+           "rationale": "Block unauthenticated requests to /webapi/proxy"
+          },
+          {
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:url",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "(?:127\\.|169\\.254\\.|10\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|localhost|0\\.0\\.0\\.0|\\[::1\\]|metadata)"
+            }
+           ],
+           "rationale": "Block SSRF attempts targeting internal infrastructure and metadata services even if authenticated",
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD"
+           ],
+           "path": "/webapi/proxy"
+          }
+         ]
+        },
+        "id": "call_6269773302387086583"
+       },
+       "thoughtSignature": "EvIKCu8KAVjVB3tWBTaOaQhKAQATLbN9fm3Eb5z8EgV2xaaQkVyp6lKHKs/x0vQdJTKpHSu6VCvkSpBrV/Gw1kHoqdKIQlDUJ5MSCgd6OCjIfnQvJ5UFFZ9A4EIMHsof6lfqvHUtiOQ5y8tZZtALbTluvB43CnHeeZTcOIunEMeC+htiorSQ6lZNIPKbtU2qbi2MyUdwKB1j/ZhNFA4UpPa5yTCd5Q24HeoV7G7wih7AHuImW1kPI4yXqHxiL8T0BZQch1Gj9AiVAiNWCKCBBvtLRLlZa6Tts9lj7ZmzToiINrR9lEhPGOs7fyWtnZq2GwPzYOcjQ6dtDkXK/kilVLVqFhB2F0uXR3j3zQzRcvIAhn8rwAhSi4CSciBjokHmaibaZIay8SX5QPoukSSbpjLu1ZmsRIxHuliBM03c1343wNptQ9LScsREdKUoDpvadF/JwpzpumZyqjtruU0o6tFzlLr/nCeCrNXqGJ4qwb47x3jeXSGTlH1yrALUm0YH80IZJ7peOu3PXWgTo7zR82AIytsaJjt22xSWkYDkzqhgAxqx+70RIg0Opx1V2ez29LBBCcJTMUvc+LhsWs3+/Z47oLNbsuBTy1dStawsryXjf59tEmYCMoJ/mY6ZXW7kKd9MRKflszwUxMnC9RJloq1RqdkR3LIRfTYok8MLGtrh7lcS4kGS+PhjxG3wowS1aNdB7JP9DASLhHdwgBZde60LeDlM6IozyecXne32wuXzx+N5XNuB8ovEngoFx3owJ/5gVr7AOVGyGsUTEt7d239Xnj1jAWNY6QDRV/hD6P3J8FSmpi75ub8Iw8VvoqGjwC2gIAYk5KbaWQBuM4jUYVOGx24zVB6f/Z2yANOnoCMU9EsAzhNVgKnphsKu/IGQFGlEO7u/442dbmMB1XZsdxSWs6rX7w3aVz4uPQt/C/vEI42RjHjjLu6t6TfeQJqGGM3Gi9WHUUPrYgj0XXGAzwv+ZsmTKHlDPXxJv07UDt0PXMNjv+G8ENs80OI0F2Awo5tnvW6/wpEKjU/ftr0blvgYFoNS53/rPGu+CsB1pOBeXM7vOPrxeVlJycI+fxtRk4au86I/Du+6aYkBPtzKoRUnu69Sru+dEOvR/KWgXxr9Ar4U22mgTK0QsrZT3S6XeoTplpyGr4soqutiJsz9ciQMXX6lmOC+zum40Nfojq7GQEdNqrArXCkdJqi3q9mQljFg1/5KBsE8wG/cFsZpuNmD0UPCxt7Azt4FTolHFfLQ1OV+r/ErI+4WQWleZ4lxCJv4AHz6YhZGr5ek9ptCx09pzBtZxnUCM/Kv2rPi7neiIDb8vhfkLvu+g4LtIbaMRW69Hh054hCOGSw/sk61RSaLe1QQt9DYym9g0Vuo0hXdtRikq0EXrPU1Y4MP3xJi214ZyqaQeM0wfffaV9atkZ3Q2JK+pth3jjW1pvd86gQduZtdYzVAQqvAoSPSwQkMNMSe/+ZuKicnjrwH8WV6+SnMAV4SWdS5dsCWBBclSS4ygZaaC9Ht9M3rsojWTJTDODuAz/BZkQkXJxV4TADMwcITTNKhgzVlcYmthZHWkELqhb5N7/HNGtf2U/TA9uPH8+8ijiNPIF2n7AWSryuRulMf+RrmbicR+Mhp/0X2EpQ/LGpLmi+bBdsRNuY2xlcLfDikQ10gEBv85zFzB8F4FTnlBV2P8bzpsHazXjVcFaonOZ/qV+mTl9vpxeK9XQbS4G/CVezjFWGcpb+4dkEHfkEGjdfX8vsIsEKl8gE9MH7OHAiC1wKn5UpZVuo2pr7FLjl43MlRWhT82G+u51l0JpCqDC1cNcF/Fx2gXrEZCrLZ2G9sjIr3Kdf5wut0qZM7VIQZ0oc="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15720,
+   "candidatesTokenCount": 381,
+   "totalTokenCount": 16425,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 15720
+    }
+   ],
+   "thoughtsTokenCount": 324,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "BUQUa_LzNuPQvdIP1ZmcEQ"
+ }
+}

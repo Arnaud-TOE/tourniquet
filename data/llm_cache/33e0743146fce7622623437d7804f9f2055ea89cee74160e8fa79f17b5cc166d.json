@@ -1,0 +1,166 @@
+{
+ "request_sha256": "33e0743146fce7622623437d7804f9f2055ea89cee74160e8fa79f17b5cc166d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "attacker_inputs": "REQUEST_HEADERS:Host containing path/query separators (/ ? # @ space tab \\)",
+          "legitimate_traffic": "Standard requests with valid domain names, IP addresses, and ports in the Host header.",
+          "invariant": "Host header must not contain path, query, or fragment delimiters like /, ?, #, @, space, tab, or backslash.",
+          "input_locations": [
+           "header"
+          ],
+          "capability": "Supply a malformed Host header to manipulate request.url and bypass middleware or endpoint security checks relying on request.url.",
+          "vuln_class": "trust_header_spoofing"
+         },
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/public",
+           "headers": [
+            {
+             "value": "example.com",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/status",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:8000"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "value": "[::1]:5000",
+             "name": "Host"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/public",
+           "headers": [
+            {
+             "value": "example.com/admin",
+             "name": "Host"
+            }
+           ]
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com?query=1"
+            }
+           ],
+           "method": "GET",
+           "target": "/"
+          },
+          {
+           "headers": [
+            {
+             "value": "example.com@evil.com",
+             "name": "Host"
+            }
+           ],
+           "method": "GET",
+           "target": "/"
+          },
+          {
+           "headers": [
+            {
+             "value": "example.com\\path",
+             "name": "Host"
+            }
+           ],
+           "method": "GET",
+           "target": "/"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "value": "[/?#@ \\t\\\\]",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "any",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "rationale": "CVE-2026-48710: Starlette URL reconstruction vulnerability via malformed Host header containing path/query/fragment delimiters. Blocks Host headers containing /, ?, #, @, space, tab, or backslash."
+          }
+         ]
+        },
+        "id": "call_15313543461038224492"
+       },
+       "thoughtSignature": "EroICrcIAVjVB3vOe71XPNdDLrKlkR3FhDZpHa/1LIQ4s6OZzL2izXVPSfX/Rde5drOBTWIUZvFOyl53It+/1NywfkYl8ICt0Byh7/hFUM7mcMijrk/HaQEWDG8+KbLbUzl2V0DfALp0qRmTCCvBNX2EZhvrxONozGhK/xUAYnMM0sw6ICm6DY8fFGCdrgeGkN1VFI+e7bQcWH1K6WzcbjEhQo9/4C5KnEScxCZ40p8VfGTarMILCNCGdNNeAfedkCcRgu9FDNVOx57K9WmZSY6XMdxb6Tsdno5YvzB7B2U8a12HhHZXPWSDC0JlofSGxicPrx+aUIx+RE/4dqAvhbKbtchsF8BN+1gMnRAdkZ338+fer5oKbmcxxb2CP8+eQvyPQfSkuQe0tvmji78CBMaZydFmjxSufZ7Z+CqqTGRxYtvmgsP0gJjnJ779Lp1AhlQmKBpXeIvcJi2uoXYy6ehweKEsFGZraqHqYm1SMjZGdX6ckwQliT2983U9QSbkBhwfaZDmmQeoVrrHNUt0JvrZ3GHom0/izFI8nQ882k9D1H5ktDjeSZZCgZgar2G6kVM7y9YeMEEltX3iOVI9bWtDe1KBS0Vm/XAAy9ur8EC/P0epBauN9549seOcIhZWtc2aIlhwaj7SKTFEbFW1s14WWYig7cM/O/2URhzzJCPVI4fuBjfxCvOhTwOu/Iy1z0QtZU836SlomY7bX70hevU1L/EQq3OaaaTosoPvtcGXHzUP+eAoJeUJHiIpsgwfsk+VZvH3FCdDgeyDTYSQUcZ79ftMrUxF8E6flwvrxauhiNvobGwF6V0/PhX7lR48dUj89lMPnEeC5B98Djp/gcgJd6kN1nsaCdyDSJihjruLbtMvqB85dtKS7WLiJMpdQsurYx6/w8WwV4B4cKnErq+r26BoGUaB7PKk+EENz+peY6eFAy5yeSSHqvdprk6hsPhE4agnZGqBCEUN7VQYCMKge/ESA7E0/mRan885tdi+bt6JKuy5WrLZzGa2CAsW/po3V8SUubESGU5rzzHjZq+cltpHjiyhXjYOzbCaMI0brcvqQm/MssckQcZhzD5IT6aWy0pK5a0g0Jhe85KAv3p3MWoxcqzC+7hH0sCv0a7sLdQz2gItITiFQdmMBIVVZcKnGDBye1mxhX/B3VpbiIZ5lysAUXWgSNDi/PdTD97fnfckTTlLWwgX+JzO95DbsRG+7XvN4sGX74O1AdegzDQsLQaaugZbyy11QJKiA0Ov3o9T5TkYsnVoeiEyVznXnzJb9pBd5cPWjmPfTnb/yLI/mbWKmMntke/PCkd6IFLkbyR9FSj2QaaYdVaFyaRpWytvgV36PhIvQigFQvGMSCyldFepQ0zfeA5aOMgbMl5JnMrFs7yVFcNjcxWhVIp2COdAwLa3uHxkdxUsiPrKN0chLlMjL4lHNwOpTrE="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8695,
+   "candidatesTokenCount": 561,
+   "totalTokenCount": 9563,
+   "cachedContentTokenCount": 6095,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8695
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6095
+    }
+   ],
+   "thoughtsTokenCount": 307,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "S0IUa_6RCszhnsEPkqaOyAc"
+ }
+}

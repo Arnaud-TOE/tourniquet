@@ -1,0 +1,174 @@
+{
+ "request_sha256": "07245ff2895e98b9ef8756599e2e7859826d2e9c9ae17c716a890d5c7ed1e709",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "more_paths": [
+            "/api/files/export-markdown",
+            "/api/files/export-content"
+           ],
+           "path": "/api/files/extract-text",
+           "rationale": "Prevent unauthenticated access to file extraction and export endpoints by requiring credentials (Authorization, Cookie, etc.) as enforced by the vendor fix adding Depends(get_current_active_user).",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "{\"file\":\"document.pdf\"}",
+           "content_type": "application/json",
+           "target": "/api/files/extract-text",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid_token_abc"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ]
+          },
+          {
+           "body": "content=markdown_content",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session_id=12345"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/files/export-markdown",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "body": "{\"format\":\"md\",\"content\":\"test\"}",
+           "content_type": "application/json",
+           "target": "/api/files/export-content",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "ApiKey user_key_987"
+            },
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "legitimate_traffic": "Authenticated users sending POST requests with Authorization headers or cookies.",
+          "input_locations": [
+           "header",
+           "form_body",
+           "json_body",
+           "multipart"
+          ],
+          "attacker_inputs": "POST requests to /api/files/extract-text, /api/files/export-markdown, and /api/files/export-content without credentials.",
+          "invariant": "Requests to /api/files/extract-text, /api/files/export-markdown, and /api/files/export-content must include user credentials.",
+          "capability": "Unauthenticated users can upload and process files or export content without authentication.",
+          "vuln_class": "missing_authentication"
+         },
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/api/files/extract-text",
+           "method": "POST",
+           "body": "{\"file\":\"test.pdf\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/files/export-markdown",
+           "headers": [
+            {
+             "value": "application/x-www-form-urlencoded",
+             "name": "Content-Type"
+            }
+           ],
+           "body": "content=hello",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "body": "{\"format\":\"md\",\"content\":\"hello\"}",
+           "method": "POST",
+           "target": "/api/files/export-content",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_17640827811265258150"
+       },
+       "thoughtSignature": "EsgHCsUHAVjVB3vCuBKxR9bneAt2OTROlh5M3pq4eNNs5BWr3bBUK/Hgl4XUhAent9/hFunuYVOX/mQmTe+PqWB1iCNOAU7qBeYttWFKxbW+BDZJkYg3J3xYn8n5CGBJeJ95iRXdPXQKAu9tH/8U51FbYCF76ACy7wf20u5R/k3l2XYoWKFotFRlcYmJ+0zY/LnGC9SkDD4J5RRl04EPtTjPegCnUaTjcz6QPQab/yZKg0Jpz/MaAVbGdckMYn7BF8Nu/KD3kjuYrcULYdXeIBCOnzRLs6RRF8a3lOBESn8s8Y6O639hL6oXySHZ0wcoeECQvIs/jSQwOyVlHnwR1W94zFC/8ziPstE2T/9upnI6oPs8BeaRaQYDamXqH/Ksk+L8YDnTA8Uz7oTC0A14iZz+b8xy3E2CZ4+LUfNl1Q8YQeUWTOdEtrB4YsVot1psJOsZIusifyjdFujAnnA1spn3gRjDl1RxR24uGH6QNLaZ61/HvGg/K3Hgy5yK3Kfph3X9Qv+00aDGy7BXjo8hiHLKbtIsQmVPSYh2kJim2cU1yG961I9Jetnzn+6IZcGvOhowx1wMdr2mP7eGNHQ72M7HjljtmO7aLl3iD1YnOhewsjiUk2WQGjI0yiYHze3K7NmmMne4zxrNjeuJUR6AyX9JjlD1MA64qkJNHkYClWo1GyVQz7oVlXeVoOjldV3NL1JM3IBcuwAzLrl7sUxTaMsjNsMi0IfZgEVmE7hjrkSkG38dlFSmC4Z8ZVdgiYauGvGUxvIcqWn+JptezYyMsdIUTYyHUb9IOX+ZfFYyALCbY5BLJZPgfMTuUBbwMQD4cYRDxqaTTgZwkvnNR3rryIYXmb3n4O9z4FagMQjmgx6pBU6mmzgtSAbDahf5K1fGx/Gr8t53VrwcH1h1qKtNGK+KVWu5f8ryMGFKHCu7tEH0SQxOTDU6AsPDoqpIWWo85Os2N16hKzdX4Iq+3w0UD2t6Lg1NjW/KXkxGQpYl7yGJS26KLzNqyUweGgDfEflwP4HBDGU+ZcB1a3Kc8m96T9XwyjVWsGUlqis7MurpmMrRiW+cts412h2aEcX6Nz7SgxNf0yiqEWxCrw52HDxFY9F9rs2q1AslQOVh3+J257W8HQG4paW+Ew4Sgj1rpx7pTjhBpHqYWFmY+NgwDzFQNOIWXPoNzdevhTdf4pPypI2RMKj5oIgaIFJrDBTOjAwCnO5noEwBFOBAEqMS7xwtV6fZ1pw65MRmdys0sH4tbH1NVN9Nw4/P6/zQ7AuVf24EKk+FRUqReznRkvo="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17509,
+   "candidatesTokenCount": 746,
+   "totalTokenCount": 18467,
+   "cachedContentTokenCount": 14181,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17509
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14181
+    }
+   ],
+   "thoughtsTokenCount": 212,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "OEAUa4C3CJqensEPuIXtyAg"
+ }
+}

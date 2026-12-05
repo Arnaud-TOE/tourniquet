@@ -1,0 +1,85 @@
+{
+ "request_sha256": "348c03f15b591b9f8d2836a1c52fff7194fba8a4c9717a30a14ac764b53366f0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "Authorization header supplied to LLM API routes (e.g. /chat/completions) containing SQL injection payloads.",
+          "vuln_class": "sql_injection",
+          "surface_scope": "one_route",
+          "legitimate_traffic": "Normal users sending valid API keys in the Authorization header (e.g., Bearer sk-...).",
+          "capability": "Execute arbitrary SQL queries against the proxy's database via the API key check error-handling path.",
+          "input_locations": [
+           "header"
+          ],
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "invariant": "The Authorization header value must not contain SQL injection payloads, quotes, comments, or query keywords."
+         },
+         "rules": [
+          {
+           "path": "/chat/completions",
+           "rationale": "LiteLLM proxy API key checks are vulnerable to SQL injection when caller-supplied key values from the Authorization header are mixed directly into database queries (CVE-2026-42208). This rule inspects the Authorization header on LLM API routes and blocks requests containing SQL injection syntax, comment markers, quote breaks, or query control keywords.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "(?i)(?:['\";#]|--|/\\*|\\*/|\\b(?:union|select|insert|update|delete|drop|alter|exec|execute|or\\s+\\d+=\\d+|and\\s+\\d+=\\d+)\\b)",
+             "target": "REQUEST_HEADERS:Authorization"
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ]
+        },
+        "id": "call_10932859365463646535"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13525,
+   "candidatesTokenCount": 391,
+   "totalTokenCount": 14579,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13525
+    }
+   ],
+   "thoughtsTokenCount": 663,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "AUIUa-iuFP2I28oPzLet-Q8"
+ }
+}

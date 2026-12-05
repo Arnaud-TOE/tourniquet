@@ -1,0 +1,115 @@
+{
+ "request_sha256": "5a26b5bce5412a837a4baad2a95e5590cfd4df3ad04b346111e6da500cd35777",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker submits HTML (or ZIP containing HTML) to conversion endpoints with <img src> pointing to private IPs, localhost, internal TLDs, or cloud metadata endpoints, causing the server to fetch internal resources during PDF rendering.",
+          "invariant": "The server must not initiate outbound connections to RFC1918 private networks (10/8, 192.168/16, 172.16/12), loopback (127/8, ::1), link-local (169.254/16, fe80::/10), cloud metadata IPs (169.254.169.254, 169.254.169.253, 169.254.169.250, fd00:ec2::254), or internal TLDs (.local, .internal, .corp, .home) when processing HTML-to-PDF conversions.",
+          "attacker_inputs": "POST /api/v1/convert/html/pdf, /api/v1/convert/eml/pdf, /api/v1/convert/markdown/pdf (multipart/form-data). The HTML file part contains <img src=\"http://169.254.169.254/latest/meta-data/\"> or similar malicious URLs. The vulnerable code reads the uploaded file bytes and passes HTML content to the sanitizer.",
+          "legitimate_traffic": "Authenticated or anonymous users converting legitimate HTML files/ZIPs to PDF. Images reference public CDNs (cdn.example.com), external sites, or data: URIs. No internal IPs or internal TLDs in img src.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "multipart"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block HTML uploads to conversion endpoints that contain private IPv4 addresses (10.x, 192.168.x, 172.16-31.x, 127.x, 169.254.x) or localhost references anywhere in the request body. These are the core SSRF targets the fix blocks via DNS/IP resolution.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)(?:10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[0-1])\\.\\d+\\.\\d+|127\\.\\d+\\.\\d+\\.\\d+|169\\.254\\.\\d+\\.\\d+|\\blocalhost\\b|::1|0\\.0\\.0\\.0)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block requests containing internal TLD suffixes (.local, .internal, .corp, .home) which the fix treats as internal networks.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)\\.(?:local|internal|corp|home)(?:[:/\\s\"'\\\\]|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block requests containing cloud provider metadata endpoints (AWS/GCP/Azure 169.254.169.254, Oracle 169.254.169.253, IBM 169.254.169.250, AWS IPv6 fd00:ec2::254) which the fix explicitly blocks.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)(?:169\\.254\\.169\\.(?:254|253|250)|fd00:ec2::254)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-ec2c367e-e459-4456-8938-5bc2ae8019a3"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 27870,
+   "candidatesTokenCount": 1171,
+   "thoughtsTokenCount": 41
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

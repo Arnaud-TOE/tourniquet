@@ -6,26 +6,58 @@ mutations in Coraza, and blocks none of the frozen benign twins of the same endp
 
 ## Stock WAF baseline
 
-- 255 frozen CVE probes in the evaluation pools (nuclei templates first added 2026-07-13 → 2026-12-04; the 90 design CVEs excluded); stock OWASP CRS v4 blocks **104** at PL1 (35–47%) and **140** at PL2.
-- 70 carry attacker input, are replayable and are missed by CRS PL1: they reach the agent.
+- 378 frozen CVE probes in the evaluation pools (nuclei templates first added 2026-03-06 → 2026-12-04; the 90 design CVEs excluded); stock OWASP CRS v4 blocks **160** at PL1 (37–47%) and **207** at PL2.
+- 103 carry attacker input, are replayable and are missed by CRS PL1: they reach the agent.
 
-## Agent v4.2 — held-out pool E + live (headline)
+## Every frozen agent on CVEs it never saw
+
+Each agent was frozen (configuration hash and code commit recorded in EVALUATION.md) before it met these
+batches; a separate evaluator replays the hidden public exploit. Rows whose inputs leak exploit values
+and development rows are excluded. Batches overlap across agents only where both were frozen first.
+
+| Agent | Model | Held-out batches | CVEs (CRS misses) | **Protected** | 95% CI | surgical | auth gate |
+|---|---|---|---|---|---|---|---|
+| v2 | gemini-3.5-flash-lite | C + live | 13 | **2** | 4–42% | 2 | 0 |
+| v3 (+ vendor code) | gemini-3.5-flash-lite | C + live | 13 | **2** | 4–42% | 2 | 0 |
+| v4.1 | gemini-3.5-flash-lite | D + live | 22 | **4** | 7–39% | 4 | 0 |
+| v4.2 | gemini-3.5-flash-lite | E + F + live | 38 | **15** | 26–55% | 11 | 4 |
+| v4.3 | nemotron-3-ultra-550b (NVIDIA NIM) | F + G + live | 33 | **7** | 11–38% | 4 | 3 |
+
+## Agent v4.3 — held-out pools F + G + live (headline)
+
+Agent v4.3 (E8, model nvidia/nemotron-3-ultra-550b-a55b) was written from the post-mortem of agent v4.2
+on pool E, then frozen before it touched pool F (frozen, untouched, before that post-mortem), pool G
+(2025 CVEs whose nuclei template appeared from March 2026) or new live rows. Judged on twins v4.
+
+| Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E1 | 22 | **0** | **0** | 0–15% | 0 | 0 | 0 | 0 | 0 | 0 | 21 | 1 |
+| E7 | 24 | **7** | **3** | 24–61% | 15 | 0 | 2 | 3 | 0 | 4 | 0 | 5 |
+| E8 | 33 | **4** | **3** | 11–38% | 13 | 1 | 4 | 1 | 0 | 9 | 1 | 7 |
+
+Paired on the same 23 rows: E8 protects where E7 does not: **1** (CVE-2026-33057); the reverse: **4** (CVE-2026-40242, CVE-2026-39339, CVE-2026-33626, CVE-2026-35037); unchanged: 18. Exact sign test on discordant pairs: p = 0.38.
+
+Auth gates and forged credentials: 0 of 3 gates still block the probe when a fake session cookie and bearer token are added. A WAF cannot validate credentials: auth gates stop unauthenticated mass exploitation, not a targeted attacker who forges a cookie.
+
+Development (not a result): 15 development rows of pool E run with the final agent before its freeze (`data/pool-e/dev_v43_nemotron.json`): protected surgical 7, benign hit 2, probe not blocked 2, not waf patchable 1, benign self check 1, protected auth gate 1, advisory too thin 1. These rows were analysed to write the agent, so they show that the fixes work as intended, not how well the agent generalises.
+
+## Agent v4.2 — held-out pools E + F + G + live
 
 Agent v4.2 (E7) was written from the post-mortem of agent v4.1 on pool D, then frozen before it touched
 pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on twins v4.
 
 | Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| E1 | 18 | **0** | **0** | 0–18% | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 0 |
+| E1 | 38 | **0** | **0** | 0–9% | 0 | 0 | 0 | 0 | 0 | 0 | 37 | 1 |
 | E3 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | E6 | 3 | **0** | **0** | 0–56% | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 |
-| E7 | 15 | **4** | **1** | 15–58% | 9 | 0 | 3 | 1 | 0 | 1 | 0 | 5 |
+| E7 | 38 | **11** | **4** | 26–55% | 24 | 0 | 5 | 4 | 0 | 5 | 0 | 9 |
 
 Paired on the same 1 rows: E7 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 1. Exact sign test on discordant pairs: p = 1.00.
 
 Paired on the same 1 rows: E7 protects where E6 does not: **0** (—); the reverse: **0** (—); unchanged: 1. Exact sign test on discordant pairs: p = 1.00.
 
-Auth gates and forged credentials: 0 of 1 gates still block the probe when a fake session cookie and bearer token are added. A WAF cannot validate credentials: auth gates stop unauthenticated mass exploitation, not a targeted attacker who forges a cookie.
+Auth gates and forged credentials: 0 of 4 gates still block the probe when a fake session cookie and bearer token are added. A WAF cannot validate credentials: auth gates stop unauthenticated mass exploitation, not a targeted attacker who forges a cookie.
 
 Development (not a result): 11 development rows of pool D re-run with E7 after the post-mortem: protected surgical 6, protected auth gate 4, protected lockdown 1. These rows were analysed to write the agent, so they show that the fixes work as intended, not how well the agent generalises.
 
@@ -90,8 +122,25 @@ on them are development data and are not reported here.
 | E | CVE-2026-71209 | E7 | Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/api` when any parameter matches the pattern `/api/(?:items/[^/]+/cover/authors/[^/]+/image)` OR Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/api` when any parameter matches the pattern `api\/items\/[^/]+\/cover/api\/authors\/[^/]+\/image`. | 19/19 | 6/6 | 44.8 / 59.4 |
 | E | CVE-2026-61808 | E7 **(auth gate)** | Blocks GET/POST/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/documents` or `/query` or `/graph` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/POST/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/api/chat` or `/api/generate` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 6/6 | 1/1 | 34.7 / 55.7 |
 | E | CVE-2026-42878 | E7 | Blocks GET/POST/HEAD/PUT/PATCH/DELETE/OPTIONS requests to any path when parameter `phpinfo` matches the pattern `(?i)^TRUE$` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when parameter `phpinfo` matches the pattern `^true$`. | 16/16 | 3/3 | 47.0 / 64.4 |
+| F | CVE-2026-21445 | E7 **(auth gate)** | Blocks GET/HEAD/POST/DELETE requests to paths containing the route `/api/v1/monitor/messages` or `/api/v1/monitor/transactions` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/HEAD/DELETE/POST requests to paths containing the route `/api/v1/monitor/messages` or `/api/v1/monitor/transactions` or `/api/v1/monitor/messages/session/` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 3/3 | 1/1 | 17.8 / 19.0 |
+| F | CVE-2026-21445 | E8 **(auth gate)** | Blocks GET/HEAD/OPTIONS/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/v1/monitor/messages` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/HEAD/OPTIONS/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/v1/monitor/transactions` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks DELETE/HEAD/OPTIONS/GET/POST/PUT/PATCH requests to paths containing the route `/api/v1/monitor/messages/session/` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/HEAD/POST/DELETE requests to paths containing the route `/api/v1/monitor/messages` or `/api/v1/monitor/transactions` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/HEAD/POST/DELETE requests to paths containing the route `/api/v1/monitor/messages/session` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 3/3 | 1/1 | 55.0 / 57.9 |
+| F | CVE-2026-30824 | E7 **(auth gate)** | Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/api/v1/nvidia-nim` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/api/v1/nvidia-nim` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 3/3 | 1/1 | 18.0 / 30.5 |
+| F | CVE-2026-30824 | E8 **(auth gate)** | Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/api/v1/nvidia-nim` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/v1/nvidia-nim` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 3/3 | 1/1 | 50.9 / 52.8 |
+| F | CVE-2026-40242 | E7 | Blocks GET/HEAD/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/templates/fetch` when parameter `url` matches the pattern `^(?:[a-z][a-z0-9+.-]*:///)` OR Blocks GET/POST requests to paths containing the route `/api/templates/fetch` when parameter `url` matches the pattern `^(?:file/gopher/dict/ftp/ldap/tftp):/127\.0\.0\.1/localhost/169\.254\.169\.254/0\.0\.0\.0/\[::1\]/10\.\d+\.\d+\.\d+/192\.168\.\d+\.\d+/172\.(?:1[6-9]/2\d/3[0-1])\.\d+\.\d+`. | 16/16 | 6/6 | 57.9 / 86.3 |
+| F | CVE-2026-39339 | E7 | Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/api/` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) and any parameter contains `api/public` OR Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/api/` when a parameter name matches the pattern `api/public` and no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 16/16 | 6/6 | 64.4 / 91.9 |
+| F | CVE-2026-33626 | E7 | Blocks POST requests to paths containing the route `/chat/completions` when any parameter matches the pattern `^(?:https?/file/ftp/gopher/dict/ws/wss):///` OR Blocks POST requests to paths containing the route `/chat/completions` or `/generate` or `/completions` or `/encode` when parameter `url` matches the pattern `^(?:[a-z][a-z0-9+.-]*:///)`. | 16/16 | 1/1 | 61.8 / 106.2 |
+| F | CVE-2026-33057 | E8 | Blocks POST/GET/HEAD/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/exec-py` when parameter `code` matches the pattern `^[A-Za-z0-9_-]{20,}=*$` OR Blocks POST requests to paths containing the route `/exec-py` when parameter `code` matches the pattern `^[A-Za-z0-9+/=_-]{20,}$`. | 16/16 | 2/2 | 71.8 / 91.3 |
+| F | CVE-2026-34847 | E7 | Blocks GET/HEAD/POST/OPTIONS requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^(?:[a-z][a-z0-9+.-]*:///)` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^(?:https?://////[a-z0-9.-]+\.[a-z]{2,}(?://$))`. | 16/16 | 6/6 | 42.6 / 60.7 |
+| F | CVE-2026-34847 | E8 | Blocks GET/HEAD/POST requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^(?:[a-z][a-z0-9+.-]*://///)` OR Blocks GET/HEAD/POST requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,3}(?:/.*)?$` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE requests to paths containing the route `/enter` when the query string contains `&` and parameter `redirect` matches the pattern `^([a-z][a-z0-9+.-]*:////@/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:com/net/org/io/dev/app/co/uk/de/fr/jp/cn/br/ru/in/au/ca/nl/se/no/fi/dk/pl/cz/at/ch/be/ie/pt/gr/hu/ro/sk/si/hr/lt/lv/ee/bg/mt/cy/lu/is/li/mc/sm/va/ad/me/mk/al/rs/ba/md/ge/am/az/by/kz/kg/tj/tm/uz/mn/kr/tw/hk/mo/sg/my/th/vn/ph/id/mm/kh/la/bn/mv/lk/np/bt/af/pk/ir/iq/il/jo/lb/sy/ps/ye/om/qa/bh/kw/sa/ae))`. | 16/16 | 6/6 | 65.4 / 95.4 |
+| F | CVE-2026-35037 | E7 | Blocks GET/POST requests to paths containing the route `/api/website/title` when parameter `website_url` matches the pattern `^(?:[a-z][a-z0-9+.-]*:///)` OR Blocks GET/POST requests to paths containing the route `/api/website/title` when parameter `website_url` matches the pattern `^[a-z][a-z0-9+.-]*:/^//`. | 16/16 | 6/6 | 45.2 / 70.3 |
+| F | CVE-2026-44338 | E7 **(auth gate)** | Blocks GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS requests to paths containing the route `/agents` or `/chat` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/POST/PUT/PATCH/DELETE/HEAD requests to paths containing the route `/agents` or `/chat` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 3/3 | 1/1 | 61.4 / 91.0 |
+| F | CVE-2026-44338 | E8 **(auth gate)** | Blocks GET/POST/HEAD/PUT/PATCH/DELETE requests to paths containing the route `/agents` or `/chat` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET/POST/HEAD requests to paths containing the route `/agents` or `/chat` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 3/3 | 1/1 | 59.0 / 59.1 |
+| F | CVE-2026-42208 | E7 | Blocks POST/PUT/GET/PATCH/DELETE requests to paths containing the route `/chat/completions` when header `Authorization` looks like SQL injection (libinjection). | 4/4 | 1/1 | 48.4 / 121.4 |
+| F | CVE-2026-42208 | E8 | Blocks GET/POST/PUT/PATCH/DELETE/HEAD requests to any path when header `Authorization` matches the pattern `(?i)(\b(union/select/insert/update/delete/drop/alter/create/exec/execute/declare/xp_/sp_)\b/[';]/--//\*/\*//\bor\b\s*\d+\s*=\s*\d+/\band\b\s*\d+\s*=\s*\d+/\bwaitfor\b\s+delay/benchmark\s*\(/sleep\s*\(/pg_sleep\s*\(/dbms_pipe\./utl_inaddr\./utl_http\./load_file\s*\(/into\s+outfile/into\s+dumpfile)` OR Blocks POST/GET/PUT/PATCH/DELETE/HEAD requests to any path when header `Authorization` matches the pattern `(?i)Bearer\s+[^\s]*(?:'\s*(?:OR/AND/UNION/SELECT/INSERT/UPDATE/DELETE/DROP/EXEC/--//\*/;)/;\s*(?:SELECT/INSERT/UPDATE/DELETE/DROP/EXEC)/'\s*=\s*')`. | 4/4 | 1/1 | 75.5 / 130.2 |
+| F | CVE-2026-48710 | E7 | Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when header `Host` matches the pattern `[/?#@ \t\\]` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when header `Host` matches the pattern `[/?#@\\]`. | 32/32 | 1/1 | 76.8 / 103.7 |
+| F | CVE-2026-48710 | E8 | Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when header `Host` matches the pattern `[/?#@\s]`. | 32/32 | 1/1 | 58.7 / 68.3 |
 
 ## Controls
 
-- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 80 condition-rows.
-- Rows not counted as probe-withheld (advisory/diff/transcript leak): **5** of 80.
+- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 137 condition-rows.
+- Rows not counted as probe-withheld (advisory/diff/transcript leak): **6** of 137.

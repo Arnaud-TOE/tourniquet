@@ -1,0 +1,120 @@
+{
+ "request_sha256": "8e527bc28aff7cdad13e5f9acdd5bac1aa5547f5e1fd16c6915b174920f806b0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "other",
+          "attacker_inputs": "POST /api/notifications/test-webhook JSON body parameter url with internal IP addresses, hex IPs, decimal IPs, or internal hostnames",
+          "input_locations": [
+           "json_body"
+          ],
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "invariant": "Webhook test URL must not point to private, loopback, link-local, internal IP addresses, or internal hostnames",
+          "capability": "Perform Server-Side Request Forgery (SSRF) against internal network services, cloud metadata endpoints, and localhost via webhook test feature",
+          "legitimate_traffic": "Authorized administrators testing valid external webhook endpoints such as Discord or Slack webhook URLs"
+         },
+         "benign_examples": [
+          {
+           "target": "/api/notifications/test-webhook",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"url\":\"https://discord.com/api/webhooks/123/abc\"}"
+          },
+          {
+           "target": "/api/notifications/test-webhook",
+           "method": "POST",
+           "body": "{\"url\":\"https://hooks.slack.com/services/T00/B00/XXX\"}",
+           "content_type": "application/json"
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "body": "{\"url\":\"http://127.0.0.1:8080/secret\"}"
+          },
+          {
+           "body": "{\"url\":\"http://169.254.169.254/latest/meta-data/\"}",
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/api/notifications/test-webhook",
+           "method": "POST",
+           "body": "{\"url\":\"http://0x7f000001/secret\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "content_type": "application/json",
+           "body": "{\"url\":\"http://metadata.google.internal/\"}"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(?i)^https?://(?:(?:127|10|0)\\.|192\\.168\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|169\\.254\\.|(?:0x[0-9a-f]+\\.)+|[0-9]{8,}|localhost|metadata|internal|local|\\[::1\\]|\\[0::1\\])"
+            }
+           ],
+           "rationale": "Block SSRF to internal/private IP addresses, loopback, metadata, and local hosts in webhook test URL parameter.",
+           "methods": [
+            "POST"
+           ],
+           "path": "/api/notifications/test-webhook"
+          }
+         ]
+        },
+        "id": "call_11932568008347186934"
+       },
+       "thoughtSignature": "ErQKCrEKAVjVB3uotIKFM8UafVlFcYUF7wDh6DdMme88WP5cYo1bF1yoQIwXCRPxQZZ3CzIVknhMP0OqTFQLc8UUUofxlDGh8QlpSkHYyLRD+fzTC7m9ZKWSG3kA+KNo1WDWuAMqNBdPXCL11DGlJc0W4o/9twrFkgeJX9dWNVbefUgKEkvNSCGwyh7pEkeIlAkcoKrsmmcrq9MREM+zmFCKsdBmKCnzfQoPeNr+6ZUTAAz7/UohvRHHwsjt3yGmavDKHIQz60/I8i2AmZHSzEILPScpylvLPQqchIYU59agR2eWMkwGsl/84G9j3QyYWhLjB8Z3W2F4MemfiOpImEpAOMerzc3xrOyk/VhSteITr7oms80FKNVjp5csicGXQDsjLvK158s7/IyhwMU0c0usLTER9yqBqDZE0lF/9s+n6oyPqmr7kY1YLEuk/NueB8nbL8f62mqlZCZE/sDBJmOVjYAZdFYX5cJBS6Uvp8Pwqqe6Wgx3EsHHIjs6/JjNksrVn6f1BgoSkivLbuuoQhsO7fAsG9KCZctPZH7rPaJnc88rEOOXXmd67Jbanic53pBtWmMgM8ZsigKUho1r8CjFTmhvVI4JcoLXM9/ZdRKUJZiSr7UBI6sdqzLRl612EVubLZiYc3uCZwGwMzDFe4kC39uYvkuw749d75bMVzxHqn8f8JdLKStzU0YJm7EEAM7ddGVmPf/E6yCsv3GPVnOOVEObAHwGeWe0XUjZDTrxvG8rEj+u+M7GdJSZ09e+kWE6hnXFNEnhtkzUWbR61UMqFasyAUl6HllRf2DPLx0mmJljdUinX2SDODkd7lbVSPrPJtBhsZdQhFSSld+6kPdqTewvoTyqBY0OH9bXAVXvg1rAQRZnROkiAJWRkZILAJEOWr5YLH+YAxzVWzfgJRaKIZZa6lKjGtbGYFtrYui84igwLfva4D1SCeMCiu2FO0oB0Sm+2VPmdqcbl8e5LCVonIQCKELzIO3XQJcsEPpbkwWwa9cYj9JDz+HO9Uo6a2XQutPQNdiV3zO7QXewyJkMmhgksp/qsnDlCV9Oz+yf405ZKM0oJ01kWsm+wPqPjho0sAncAQwGig15JFgpnyyqDXDLbdldwztvhRx9Gq9nuKdLW+uWCKMkexJj3zFvmjgggOAsDTHhi2l5sd2zh8/QSPnpQ3Y13hFJ/U/XCJB+M/qYdagD0ByrlYyYrASroJg08G+IWMSt8vllxv1nJPREy4hatt0cZaQYzpyxDJqQg9LHvGS358kAYNOIhK6a+R5ykdy83eYAdI98GWgrsBBfApaJOOGPmlfqmb6jds1pAEQAIqZS+PH+/ymsVI1D09bNIXau9B3HAb+qlHaE7kZz4ukFk+rWTCl2k75xvLTSuOgpsTq8WdO7783KIm/jSCbgmR5C7vBFARH2urpuBbBT4SWJkobbxZaNc3k4ysUDwNblK5+SzcU0CRY+mWm2oCSFleGKdfKvXPLCh0V5uPEMQxf20hKCa9UxGrEnomJ2k5hVpnhtuCAt325TV0PPLynDXiigK1zn3pQ+AvTH3TEO8vW57WTGtJkkUohiNbuJAOq0NhI8zrWbiG7+DvOVGvnGZmlPx4HDiXyMsrF2pbt8ipIZJz2jWDRVM2QFYkeM9CodAKvLVHyg/O9u39eaUU6dRRKxgQkeZ2wAqRJ7RJWGaSE8CZbz0TXic2GFQJC1LUwfbrtlCReqDcrAGkiooepx5oAmAWWHr++mUolNWoJu9HnJt4Si5NEAU3XMl9OrUXpNqWPe"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10007,
+   "candidatesTokenCount": 686,
+   "totalTokenCount": 11178,
+   "cachedContentTokenCount": 6101,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10007
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6101
+    }
+   ],
+   "thoughtsTokenCount": 485,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "sUMUa4f0EeiykdUPvdO58Ac"
+ }
+}

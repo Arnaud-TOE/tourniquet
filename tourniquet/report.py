@@ -19,7 +19,7 @@ DATA = ROOT / "data"
 KILL = ["pool", "pool-b"]
 HELD = ["pool-c", "live"]
 HELD_V4 = ["pool-d", "live"]  # agent v4.1 (E6) held-out set, frozen before any v4 code
-HELD_V42 = ["pool-e", "live"]  # agent v4.2 (E7) held-out set: pool E frozen before the pool-D post-mortem
+HELD_V42 = ["pool-e", "pool-f", "pool-g", "live"]  # agent v4.2 (E7): frozen before pools E (pre-post-mortem), F, G
 LATER = ["pool-d", "pool-e", "pool-f", "pool-g"]  # pools frozen for agents v4.1 and later
 HELD_V43 = ["pool-f", "pool-g", "live"]  # agent v4.3 (E8): pool F frozen before the pool-E post-mortem, pool G
 # (CVE-2025 templates added from March 2026) frozen before the pool-F post-mortem
@@ -52,6 +52,31 @@ def _clean(pool: str, row: dict[str, Any], cond: str) -> bool:
         if (DATA / pool / "dev_exposed.json").exists() else {}
     return bool(c and c.get("probe_withheld") and not row.get("dev_exposed")
                 and cond not in (exposed.get("conditions") or {}))
+
+
+AGENTS = [  # condition, agent, model, held-out pools (frozen before the agent was written, or created after it froze)
+    ("E3", "v2", "gemini-3.5-flash-lite", ["pool-c", "live"]),
+    ("E5", "v3 (+ vendor code)", "gemini-3.5-flash-lite", ["pool-c", "live"]),
+    ("E6", "v4.1", "gemini-3.5-flash-lite", ["pool-d", "live"]),
+    ("E7", "v4.2", "gemini-3.5-flash-lite", ["pool-e", "pool-f", "pool-g", "live"]),
+    ("E8", "v4.3", "nemotron-3-ultra-550b (NVIDIA NIM)", ["pool-f", "pool-g", "live"]),
+]
+
+
+def headline() -> list[str]:
+    """Every frozen agent on the CVEs it never saw (probe withheld, leak-free, not development rows)."""
+    lines = ["| Agent | Model | Held-out batches | CVEs (CRS misses) | **Protected** | 95% CI | surgical | auth gate |",
+             "|---|---|---|---|---|---|---|---|"]
+    for cond, name, model, pools in AGENTS:
+        rows = [(p, r) for p, r in _rows(pools) if _clean(p, r, cond)]
+        if not rows:
+            continue
+        o = Counter(r["conditions"][cond]["outcome"] for _, r in rows)
+        s, ag = o["PROTECTED_SURGICAL"], o["PROTECTED_AUTH_GATE"]
+        used = sorted({LABEL[p] for p, _ in rows}, key=lambda x: (x == "live", x))
+        lines.append(f"| {name} | {model} | {' + '.join(used)} | {len(rows)} | **{s + ag}** | "
+                     f"{wilson(s + ag, len(rows))} | {s} | {ag} |")
+    return lines
 
 
 def condition_table(pools: list[str], conds: list[str]) -> list[str]:
@@ -206,6 +231,11 @@ def render() -> str:
            "[`EVALUATION.md`](EVALUATION.md). *Surgical* = the frozen rule blocks the hidden probe and all applicable",
            "mutations in Coraza, and blocks none of the frozen benign twins of the same endpoint.", "",
            "## Stock WAF baseline", "", *baseline(KILL + HELD + ["pool-d", "pool-e", "pool-f", "pool-g"]), "",
+           "## Every frozen agent on CVEs it never saw", "",
+           "Each agent was frozen (configuration hash and code commit recorded in EVALUATION.md) before it met these",
+           "batches; a separate evaluator replays the hidden public exploit. Rows whose inputs leak exploit values",
+           "and development rows are excluded. Batches overlap across agents only where both were frozen first.", "",
+           *headline(), "",
            "## Agent v4.3 — held-out pools F + G + live (headline)", "",
            "Agent v4.3 (E8, model nvidia/nemotron-3-ultra-550b-a55b) was written from the post-mortem of agent v4.2",
            "on pool E, then frozen before it touched pool F (frozen, untouched, before that post-mortem), pool G",
@@ -213,7 +243,7 @@ def render() -> str:
            *condition_table(HELD_V43, ["E1", "E7", "E8"]), "", *paired(HELD_V43, "E7", "E8"), "",
            *forged(HELD_V43, "E8"), "",
            "Development (not a result): " + dev_summary("pool-e", "dev_v43_nemotron.json"), "",
-           "## Agent v4.2 — held-out pool E + live", "",
+           "## Agent v4.2 — held-out pools E + F + G + live", "",
            "Agent v4.2 (E7) was written from the post-mortem of agent v4.1 on pool D, then frozen before it touched",
            "pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on twins v4.", "",
            *condition_table(HELD_V42, ["E1", "E3", "E6", "E7"]), "", *paired(HELD_V42, "E3", "E7"), "",

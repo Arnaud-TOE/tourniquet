@@ -1,0 +1,115 @@
+{
+ "request_sha256": "c0f49f146c9d6fd982ff5a369792260497b678bdd47fcf88baf226560e5db4ac",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker submits HTML (or ZIP containing HTML) to conversion endpoints with <img src> pointing to private IPs, localhost, internal TLDs, or cloud metadata endpoints, causing the server to fetch internal resources during PDF rendering.",
+          "invariant": "The server must not initiate outbound connections to RFC1918 private networks (10/8, 192.168/16, 172.16/12), loopback (127/8, ::1), link-local (169.254/16, fe80::/10), cloud metadata IPs (169.254.169.254, 169.254.169.253, 169.254.169.250, fd00:ec2::254), or internal TLDs (.local, .internal, .corp, .home) when processing HTML-to-PDF conversions.",
+          "attacker_inputs": "POST /api/v1/convert/html/pdf, /api/v1/convert/eml/pdf, /api/v1/convert/markdown/pdf (multipart/form-data). The HTML file part contains <img src=\"http://169.254.169.254/latest/meta-data/\"> or similar malicious URLs. The vulnerable code reads the uploaded file bytes and passes HTML content to the sanitizer.",
+          "legitimate_traffic": "Authenticated or anonymous users converting legitimate HTML files/ZIPs to PDF. Images reference public CDNs via HTTPS (cdn.example.com), external sites, or data: URIs. No HTTP URLs, no internal IPs or internal TLDs in img src.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "multipart"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block any <img src> using HTTP:// scheme (insecure and used by all SSRF exploits in the advisory). Legitimate traffic uses HTTPS:// or data: URIs. This catches all attack examples and satisfies the requirement to block arbitrary external HTTP hosts.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?is)<img\\s+[^>]*src\\s*=\\s*[\"']http://[^\"']*[\"']",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block <img src> using HTTPS:// or protocol-relative // that point to private IPv4 ranges (10.x, 192.168.x, 172.16-31.x, 127.x, 169.254.x), localhost, IPv6 loopback, or internal TLDs (.local, .internal, .corp, .home). These are the internal destinations the fix blocks via DNS resolution.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?is)<img\\s+[^>]*src\\s*=\\s*[\"'](?:https?://|//)(?:[^\"'>]*@)?(?:10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2\\d|3[0-1])\\.\\d+\\.\\d+|127\\.\\d+\\.\\d+\\.\\d+|169\\.254\\.\\d+\\.\\d+|localhost|::1|0\\.0\\.0\\.0|[^\"'>]*\\.(?:local|internal|corp|home))(?::\\d+)?[^\"']*[\"']",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block <img src> using HTTPS:// or // pointing to cloud provider metadata endpoints (AWS/GCP/Azure 169.254.169.254, Oracle 169.254.169.253, IBM 169.254.169.250, AWS IPv6 fd00:ec2::254) which the fix explicitly blocks.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/convert/html/pdf",
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?is)<img\\s+[^>]*src\\s*=\\s*[\"'](?:https?://|//)(?:[^\"'>]*@)?(?:169\\.254\\.169\\.(?:254|253|250)|fd00:ec2::254)(?::\\d+)?[^\"']*[\"']",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-03f7da45-bbd8-4dcc-a618-a16e719f40b9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 29321,
+   "candidatesTokenCount": 10375,
+   "thoughtsTokenCount": 9066
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

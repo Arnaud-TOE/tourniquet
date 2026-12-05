@@ -1,0 +1,197 @@
+{
+ "request_sha256": "13a8cddafa143bfc6bdff4025926e274dfe46d54572d539b802df93feffbf984",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Unauthenticated network attackers can send a POST request to /open-url with a crafted 'url' parameter that causes the 'open' package to execute arbitrary OS commands (executables on all platforms, shell commands with controlled arguments on Windows).",
+          "invariant": "The 'url' parameter must be a valid HTTP or HTTPS URL (protocol http: or https:) before being passed to the 'open' package. Any other protocol or malformed URL is rejected with 400.",
+          "attacker_inputs": "Route: /open-url (mounted at /open-url in connect middleware). Method: POST only (middleware checks req.method === 'POST'). Input: JSON body field 'url' (read via req.body.url after body-parser JSON parsing). The value is passed directly to await open(url).",
+          "legitimate_traffic": "React Native development tools (Metro bundler, CLI) send POST /open-url with a JSON body like {\"url\": \"http://localhost:8081/...\"} or {\"url\": \"https://example.com\"} to open the app in a browser. These are unauthenticated local development requests.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix validates that the 'url' parameter is a well-formed URL with http: or https: protocol. This rule blocks any POST to /open-url where the 'url' field in the JSON body does not start with http:// or https:// (case-insensitive), covering both invalid protocols (file:, javascript:, data:, etc.) and raw command strings (calc.exe, cmd.exe /c ...) that the 'open' package would execute on Windows.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/open-url",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^https?://",
+             "negate": true,
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"calc.exe\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"cmd.exe /c whoami\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"file:///etc/passwd\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"javascript:alert(1)\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"data:text/html,<script>alert(1)</script>\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"HTTP://example.com\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"http://localhost:8081\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"https://example.com/path?query=value\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"HTTP://EXAMPLE.COM\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"url\": \"https://sub.domain.com:8443/app\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/open-url",
+           "headers": [],
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{}"
+          }
+         ]
+        },
+        "id": "call-0d1826c2-b084-47e4-872c-5599aa6890d9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15162,
+   "candidatesTokenCount": 2776,
+   "thoughtsTokenCount": 1717
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

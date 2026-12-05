@@ -1,0 +1,124 @@
+{
+ "request_sha256": "b34f53bc889301fdcf18f1780496fab9621ff3bf39d7c909c9914e79d0f5bbd0",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "invariant": "Requests to private, loopback, link-local, cloud metadata IP addresses, or non-HTTP(S) schemes are blocked.",
+          "attacker_inputs": "GET/POST /api/website/title with website_url pointing to internal/private IPs, metadata, localhost, or non-http schemes.",
+          "vuln_class": "ssrf",
+          "legitimate_traffic": "Users requesting page titles for public external websites via http/https.",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "capability": "Make server-side HTTP requests to internal network services, cloud metadata endpoints, and localhost via website_url.",
+          "surface_scope": "one_route"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "method": "POST",
+           "target": "/api/website/title?website_url=http://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "target": "/api/website/title?website_url=http://127.0.0.1:8080/",
+           "method": "GET"
+          },
+          {
+           "target": "/api/website/title?website_url=http://localhost/admin",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=file:///etc/passwd"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:website_url",
+             "value": "(?i)(?:localhost|127\\.\\d+\\.\\d+\\.\\d+|169\\.254\\.\\d+\\.\\d+|10\\.\\d+\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d+\\.\\d+|\\[?::1\\]?|0\\.0\\.0\\.0|[0-9]{8,}|file:|gopher:|dict:|ftp:)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "rationale": "Block SSRF attempts in GetWebsiteTitle by restricting website_url from targeting private/loopback/metadata IP ranges, localhost, or non-http/https schemes."
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/api/website/title?website_url=https://example.com",
+           "method": "GET"
+          },
+          {
+           "target": "/api/website/title?website_url=https://example.com",
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://github.com/trending"
+          }
+         ]
+        },
+        "id": "call_12451101690042205928"
+       },
+       "thoughtSignature": "EpgGCpUGAVjVB3tzdqRX5dMNH0wxaItXClvk7xElbiid+x94ZkEpmPWo97iO+QPVtCdwmElhCUcqCX/sj6HrbtI0TL8rvaT6Lufo0SjccX8VP3shZuQMn+GcHWSKbEu10sUyWsqvRlzoH3AE2LB3+QXxUT+Mmjm2YZ+TiJ9sNBYv+9rd/VY6wtLifDt1ujHT7bpASmxm1AjNNWkuvWlj5x+YMRLKUkooY2A2luc9CuRI8+OcniENJxYt/IyKGCgWxuDdSWUTtFTa5u1/xBxBIXbw8b39PwDZdtXyhA7J6qHS0k47MFP20veouwemYKdHW+8KSSBSh6NNDArpj5zSkGvC8TSBBw/6jtxeaEluT+R5tbLLpNbpRcc+ve9airGgYcK5OLlvyj6nDeKjTAEcH0lU0RzWZQ5s11l3YZRJnp7fzHIzKfWpdSbaQH2EBPfip6fNULNZI4YJUvl3deL3zacpF2Ie/POUiporQCK+CQNLN5gJ+cEaxakqD0PcKEd0lhenpcp2/JzLLMhIfzvU4/Rr6YLwRZIwtG7bk8BAtEw23dy6gU5B3vhp8cgKb8dkQKJ1pssa9caGVt8Q52QtJkCE6BmOfoJUREHpo2xmcHNdu2c+JAQdH4ECj/A8Sm2AOnztSE244fUqEOgFokQ2avPqUSQfZBB84pftVbIkBfoLEquUz9uR6Pg9/dYRu1FwdjchT+Qih/7VWvMkSW/dYavU+YDydMOhq0g5y1e7W9mzJEG24OSuBoMCyPP9GBVqJMg1FcgtSJRJpJheU+5gPEEmz0YVc0e9qnFWVqS4Mlu/hPUy7jMeriIunKL2eyGdkw2V/4HwIfr9aWv695oiCupXmKy6BmZ+rd2Q33+GmuOGbcNGCzQ01RwHnpMwUQJew7vNQq3Gzb4vO9GZ82e439arJzJtFq7X8qiKgylbTr697AodTn+OI+72PiXwiNh2Pt3Oov88i84CGqeZKD3C5eNVlMQxdd9cUHGQzZ74pyNG/ygLsfDossCU1PiZeE8UIoIASCCVmvj/SdeTsNpxofA+cYcS/INljGtw"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12596,
+   "candidatesTokenCount": 687,
+   "totalTokenCount": 13453,
+   "cachedContentTokenCount": 10184,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12596
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10184
+    }
+   ],
+   "thoughtsTokenCount": 170,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "KD8Ua7CJJdqFkdUPm-vUeA"
+ }
+}

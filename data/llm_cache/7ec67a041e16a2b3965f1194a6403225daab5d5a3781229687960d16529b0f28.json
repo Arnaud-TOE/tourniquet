@@ -1,0 +1,177 @@
+{
+ "request_sha256": "7ec67a041e16a2b3965f1194a6403225daab5d5a3781229687960d16529b0f28",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET",
+           "HEAD"
+          ],
+          "attacker_inputs": "POST requests to /api/files/extract-text, /api/files/export-markdown, and /api/files/export-content without credentials.",
+          "legitimate_traffic": "Authenticated users sending POST requests with Authorization headers or cookies.",
+          "capability": "Unauthenticated users can upload and process files or export content without authentication.",
+          "vuln_class": "missing_authentication",
+          "input_locations": [
+           "header",
+           "json_body",
+           "form_body"
+          ],
+          "invariant": "Requests to /api/files/extract-text, /api/files/export-markdown, and /api/files/export-content must include user credentials."
+         },
+         "rules": [
+          {
+           "path_match": "route",
+           "rationale": "Prevent unauthenticated access to file extraction and export endpoints by requiring credentials (Authorization, Cookie, etc.) as enforced by the vendor fix adding Depends(get_current_active_user).",
+           "methods": [
+            "POST",
+            "GET",
+            "HEAD"
+           ],
+           "more_paths": [
+            "/api/files/export-markdown",
+            "/api/files/export-content"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path": "/api/files/extract-text"
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "{\"file\":\"document.pdf\"}",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid_token_abc"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "target": "/api/files/extract-text",
+           "method": "POST"
+          },
+          {
+           "headers": [
+            {
+             "value": "session_id=12345",
+             "name": "Cookie"
+            },
+            {
+             "value": "application/x-www-form-urlencoded",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/api/files/export-markdown",
+           "body": "content=markdown_content",
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "target": "/api/files/export-content",
+           "method": "POST",
+           "body": "{\"format\":\"md\",\"content\":\"test\"}",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "ApiKey user_key_987",
+             "name": "Authorization"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/api/files/extract-text",
+           "body": "{\"file\":\"test.pdf\"}",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "body": "content=hello",
+           "method": "POST",
+           "content_type": "application/x-www-form-urlencoded",
+           "target": "/api/files/export-markdown",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ]
+          },
+          {
+           "target": "/api/files/export-content",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "body": "{\"format\":\"md\",\"content\":\"hello\"}",
+           "content_type": "application/json"
+          }
+         ]
+        },
+        "id": "call_18119212473319088577"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20016,
+   "candidatesTokenCount": 758,
+   "totalTokenCount": 21300,
+   "cachedContentTokenCount": 16213,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20016
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16213
+    }
+   ],
+   "thoughtsTokenCount": 526,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "REAUa42ZCKKtnsEP7NbGsAU"
+ }
+}

@@ -1,0 +1,155 @@
+{
+ "request_sha256": "3a6c9c7d8dfb329356889ed098ede30949eeb1722a2bb291b4475e5e7649dfdc",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            }
+           ],
+           "method": "GET",
+           "target": "/api/v1/collections"
+          },
+          {
+           "headers": [
+            {
+             "value": "milvus.internal:9091",
+             "name": "Host"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/collections"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "127.0.0.1:9091"
+            }
+           ],
+           "target": "/api/v1/collections/test",
+           "method": "DELETE"
+          }
+         ],
+         "rules": [
+          {
+           "path": "/api/v1",
+           "rationale": "Enforces authentication on the Milvus REST API (/api/v1/*) exposed specifically on the metrics/management port (9091) by blocking unauthenticated requests targeting port 9091, while allowing authenticated requests and requests on other ports.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "conditions": [
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            },
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "value": ":9091$",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "route"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "Bearer secret-token-123",
+             "name": "Authorization"
+            },
+            {
+             "value": "localhost:9091",
+             "name": "Host"
+            }
+           ],
+           "target": "/api/v1/collections",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/collections",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:19530"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "input_locations": [
+           "header",
+           "cookie"
+          ],
+          "attacker_inputs": "HTTP requests to /api/v1/* routes targeting port 9091 without any authentication headers or cookies.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "invariant": "Requests to the REST API (/api/v1/*) on port 9091 must include credentials (Authorization header, Cookie, etc.), enforcing authorization policies consistently.",
+          "capability": "Unauthenticated access to Milvus REST API endpoints on the metrics port (9091), allowing arbitrary data manipulation, queries, and management operations without credentials.",
+          "vuln_class": "missing_authentication",
+          "legitimate_traffic": "Authenticated users sending requests to /api/v1/* on port 9091 with valid credentials, or requests on other ports (e.g., port 19530)."
+         }
+        },
+        "id": "call_1170168095839233462"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7794,
+   "candidatesTokenCount": 620,
+   "totalTokenCount": 9674,
+   "cachedContentTokenCount": 4065,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 7794
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4065
+    }
+   ],
+   "thoughtsTokenCount": 1260,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "nUIUa8D4Gd6CkdUPvNbC6QE"
+ }
+}

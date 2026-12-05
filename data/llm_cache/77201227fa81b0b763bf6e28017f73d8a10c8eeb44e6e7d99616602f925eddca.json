@@ -1,0 +1,156 @@
+{
+ "request_sha256": "77201227fa81b0b763bf6e28017f73d8a10c8eeb44e6e7d99616602f925eddca",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "trust_header_spoofing",
+          "invariant": "The Host header must not contain invalid characters such as /, ?, #, or @ that alter URL path reconstruction.",
+          "surface_scope": "global_middleware",
+          "input_locations": [
+           "header"
+          ],
+          "legitimate_traffic": "Normal HTTP requests with valid domain, IP or host:port Host headers.",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "attacker_inputs": "HTTP Host request header containing path separators or invalid characters (e.g. /, ?, #, @).",
+          "capability": "Attacker can supply a malformed Host header causing request.url.path to differ from scope['path'], bypassing security middleware and endpoint checks."
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "[/?#@]",
+             "target": "REQUEST_HEADERS:Host"
+            }
+           ],
+           "rationale": "Blocks malformed Host headers containing path separators or invalid characters (/, ?, #, @) that could bypass security checks by altering request.url.path.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path": "/",
+           "path_match": "any"
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "example.com",
+             "name": "Host"
+            }
+           ],
+           "method": "GET",
+           "target": "/safe-path"
+          },
+          {
+           "target": "/api/v1/items",
+           "headers": [
+            {
+             "value": "localhost:8000",
+             "name": "Host"
+            }
+           ],
+           "method": "GET"
+          },
+          {
+           "target": "/",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "[::1]:8080"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com/admin"
+            }
+           ],
+           "method": "GET",
+           "target": "/safe-path"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "example.com?foo=bar",
+             "name": "Host"
+            }
+           ],
+           "target": "/"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "example.com@evil.com",
+             "name": "Host"
+            }
+           ],
+           "target": "/"
+          }
+         ]
+        },
+        "id": "call_9019720782672038447"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10664,
+   "candidatesTokenCount": 514,
+   "totalTokenCount": 12127,
+   "cachedContentTokenCount": 6086,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10664
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6086
+    }
+   ],
+   "thoughtsTokenCount": 949,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "b0IUa8beHLeVvdIPr-itmQU"
+ }
+}

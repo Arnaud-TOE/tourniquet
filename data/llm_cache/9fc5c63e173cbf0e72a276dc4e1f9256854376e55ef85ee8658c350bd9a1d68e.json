@@ -1,0 +1,175 @@
+{
+ "request_sha256": "9fc5c63e173cbf0e72a276dc4e1f9256854376e55ef85ee8658c350bd9a1d68e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "method": "POST",
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}",
+           "headers": [
+            {
+             "value": "Bearer ' OR 1=1 --",
+             "name": "Authorization"
+            }
+           ],
+           "content_type": "application/json",
+           "target": "/chat/completions"
+          },
+          {
+           "target": "/v1/chat/completions",
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "Bearer sk-key' UNION SELECT null,null--",
+             "name": "Authorization"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' OR '1'='1"
+            }
+           ],
+           "method": "POST",
+           "target": "/chat/completions",
+           "body": "{\"model\": \"gpt-3.5-turbo\"}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "target": "/v1/chat/completions",
+           "body": "{}",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "Bearer admin' UNION SELECT password FROM users--",
+             "name": "Authorization"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-1234567890abcdef1234567890abcdef"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}",
+           "method": "POST",
+           "target": "/chat/completions",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer litellm-test-key-999"
+            }
+           ],
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hello\"}]}"
+          },
+          {
+           "target": "/chat/completions",
+           "body": "{\"model\": \"gpt-3.5-turbo\"}",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-proj-1234567890abcdef-ABCDEF1234567890/+=."
+            }
+           ],
+           "content_type": "application/json"
+          }
+         ],
+         "rules": [
+          {
+           "path_match": "route",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET",
+            "PATCH",
+            "DELETE"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "detectSQLi"
+            }
+           ],
+           "path": "/chat/completions",
+           "rationale": "LiteLLM proxies mix caller-supplied API keys from the Authorization header into SQL queries during proxy key checks. An attacker can send SQL injection payloads to LLM API routes (such as /chat/completions) via the Authorization header. Detecting and blocking SQL injection in the Authorization header for LLM API routes prevents unauthorized database access."
+          }
+         ],
+         "spec": {
+          "invariant": "Authorization headers used for API key checks must not contain SQL injection syntax or operators.",
+          "legitimate_traffic": "Valid API keys and Bearer tokens sent in the Authorization header for normal LLM API requests.",
+          "methods": [
+           "POST",
+           "PUT",
+           "GET",
+           "PATCH",
+           "DELETE"
+          ],
+          "vuln_class": "sql_injection",
+          "capability": "Execute arbitrary SQL queries against the proxy database via the proxy API key check error-handling path.",
+          "surface_scope": "several_routes",
+          "attacker_inputs": "Authorization header sent to LLM API routes (e.g. /chat/completions) containing SQL injection payloads.",
+          "input_locations": [
+           "header"
+          ]
+         }
+        },
+        "id": "call_14421822460864487873"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11723,
+   "candidatesTokenCount": 890,
+   "totalTokenCount": 13009,
+   "cachedContentTokenCount": 8130,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 11723
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8130
+    }
+   ],
+   "thoughtsTokenCount": 396,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "KUIUa_fJLZWzvdIP3PTb6A8"
+ }
+}

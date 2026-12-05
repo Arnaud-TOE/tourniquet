@@ -1,0 +1,65 @@
+{
+ "request_sha256": "eb7aa9b609d8700ce4a5758a749d0dfc366c523011aea7d5a4914ca499141dc8",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated remote attackers can write arbitrary data to the database via the AI Scanner worker API endpoints (/api/ai-scanner/status-webhook and /api/ai-scanner/callback), causing denial of service through storage exhaustion, corrupting scan history records, and polluting database fields with malicious data.",
+          "invariant": "Every request to /api/ai-scanner/status-webhook and /api/ai-scanner/callback must present a valid X-API-Key header that matches the API key configured for the scan's administrator in AIScannerSettings. Requests without this header must be rejected.",
+          "attacker_inputs": "Two POST endpoints: /api/ai-scanner/status-webhook (and alias /api/ai-scanner/callback/status-webhook) handled by receive_status_update in aiScanner/status_api.py, and /api/ai-scanner/callback handled by scan_callback in aiScanner/api.py. Both read JSON body (scan_id, status, findings, etc.) and the X-API-Key header from request.META.get('HTTP_X_API_KEY'). Before the fix, neither endpoint validated the X-API-Key header.",
+          "legitimate_traffic": "AI Scanner platform workers sending scan status updates and completion callbacks. They must include a valid X-API-Key header matching the admin's API key in AIScannerSettings. These are authenticated machine-to-machine requests, not user-facing.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "header",
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds mandatory X-API-Key header validation to both /api/ai-scanner/status-webhook and /api/ai-scanner/callback endpoints. Before the fix, these endpoints accepted unauthenticated POST requests and wrote attacker-controlled data to the database. The virtual patch blocks any POST to these routes that lacks the X-API-Key header, which is exactly what the fix now requires (returns 401). These are worker API endpoints (machine-to-machine) decorated with @require_http_methods(['POST']), not user-facing login pages.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/ai-scanner/status-webhook",
+           "more_paths": [
+            "/api/ai-scanner/callback/status-webhook",
+            "/api/ai-scanner/callback"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-807f04e2-1e20-42a0-b76c-69aedb850951"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 25765,
+   "candidatesTokenCount": 848,
+   "thoughtsTokenCount": 280
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

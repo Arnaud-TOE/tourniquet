@@ -1,0 +1,196 @@
+{
+ "request_sha256": "3593796cce2cb0058403a2fb196280312a833ba5baf039f199d88df22aa48f43",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "headers": [
+            {
+             "value": "example.com",
+             "name": "Host"
+            }
+           ],
+           "method": "GET",
+           "target": "/safe-path"
+          },
+          {
+           "headers": [
+            {
+             "value": "localhost:8000",
+             "name": "Host"
+            }
+           ],
+           "target": "/api/v1/items",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "[::1]:8080",
+             "name": "Host"
+            }
+           ],
+           "target": "/"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "Example.COM:443"
+            }
+           ],
+           "target": "/"
+          },
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "sub-domain.example.co.uk:8080"
+            }
+           ],
+           "target": "/"
+          }
+         ],
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "value": "example.com/admin",
+             "name": "Host"
+            }
+           ],
+           "target": "/safe-path",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com?foo=bar"
+            }
+           ],
+           "target": "/",
+           "method": "GET"
+          },
+          {
+           "headers": [
+            {
+             "value": "example.com@evil.com",
+             "name": "Host"
+            }
+           ],
+           "method": "GET",
+           "target": "/"
+          },
+          {
+           "target": "/",
+           "method": "GET",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com\\admin"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "value": "example.com#frag",
+             "name": "Host"
+            }
+           ]
+          }
+         ],
+         "spec": {
+          "capability": "Attacker can supply a malformed Host header causing request.url.path to differ from scope['path'], bypassing security middleware and endpoint checks.",
+          "input_locations": [
+           "header"
+          ],
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "vuln_class": "trust_header_spoofing",
+          "surface_scope": "global_middleware",
+          "legitimate_traffic": "Normal HTTP requests with valid domain, IP or host:port Host headers.",
+          "attacker_inputs": "HTTP Host request header containing path separators or invalid characters (e.g. /, ?, #, @, \\\\).",
+          "invariant": "The Host header must not contain invalid characters such as /, ?, #, @, or \\\\ that alter URL path reconstruction."
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "value": "[/?#@\\\\]",
+             "operator": "rx"
+            }
+           ],
+           "path": "/",
+           "path_match": "any",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "rationale": "Blocks malformed Host headers containing path separators or invalid characters (/, ?, #, @, \\\\) that could bypass security checks by altering request.url.path."
+          }
+         ]
+        },
+        "id": "call_5585492742610973933"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12241,
+   "candidatesTokenCount": 657,
+   "totalTokenCount": 13923,
+   "cachedContentTokenCount": 10147,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12241
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10147
+    }
+   ],
+   "thoughtsTokenCount": 1025,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "dkIUa5H7MaGCkdUPqoLzwAg"
+ }
+}

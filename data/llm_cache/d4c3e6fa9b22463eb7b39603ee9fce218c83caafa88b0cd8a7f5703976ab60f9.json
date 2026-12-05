@@ -1,0 +1,65 @@
+{
+ "request_sha256": "d4c3e6fa9b22463eb7b39603ee9fce218c83caafa88b0cd8a7f5703976ab60f9",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Unauthenticated network attackers can send a POST request to /open-url with a crafted 'url' parameter that causes the 'open' package to execute arbitrary OS commands (executables on all platforms, shell commands with controlled arguments on Windows).",
+          "invariant": "The 'url' parameter must be a valid HTTP or HTTPS URL (protocol http: or https:) before being passed to the 'open' package. Any other protocol or malformed URL is rejected with 400.",
+          "attacker_inputs": "Route: /open-url (mounted at /open-url in connect middleware). Method: POST only (middleware checks req.method === 'POST'). Input: JSON body field 'url' (read via req.body.url after body-parser JSON parsing). The value is passed directly to await open(url).",
+          "legitimate_traffic": "React Native development tools (Metro bundler, CLI) send POST /open-url with a JSON body like {\"url\": \"http://localhost:8081/...\"} or {\"url\": \"https://example.com\"} to open the app in a browser. These are unauthenticated local development requests.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix validates that the 'url' parameter is a well-formed URL with http: or https: protocol. This rule blocks the specific command-injection vectors that the 'open' package executes on Windows: executable names ending in .exe (optionally followed by arguments), and dangerous non-http protocols (file:, javascript:, data:, vbscript:, mailto:, tel:). It does not block shell metacharacters generally (allowing legitimate strings like 'Café & T'), nor does it enforce the http/https allow-list (allowing ordinary strings that the application will reject with 400).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/open-url",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "\\.exe(\\s|$)|^(file|javascript|data|vbscript|mailto|tel):",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-9fbcb6dc-22f7-489c-b7e3-1b4af6f9a534"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15701,
+   "candidatesTokenCount": 6043,
+   "thoughtsTokenCount": 5512
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}
