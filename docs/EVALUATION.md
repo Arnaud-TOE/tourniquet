@@ -383,3 +383,11 @@ pools.
   temperature 0.2, twins v4. Held-out test, in this order: **E8 on pool F** (untouched since its freeze on
   2026-12-04 13:25 UTC), then `refresh-live` and E8 on the live rows. For the paired comparison, the frozen agent
   v4.2 (E7, Gemini) runs on the same pool-F rows after the Gemini quota reset (2026-12-05 08:10 UTC).
+- 2026-12-05 02:16 UTC — **pool G frozen** as the held-out test of a possible next agent, **before any analysis of
+  the pool-F failures** (only outcome lines were seen while v4.3 ran): nuclei templates of **2025 CVEs**
+  (`http/cves/2025`) first added 2026-03-01 → 2026-12-05 — fresh public exploits for slightly older
+  vulnerabilities, because templates for 2026 CVEs before March are too few (8). 45 CVEs, eligible 45; manifest
+  sha256 `c22b5323eed11463d7a4922f5f0230f8bbb42d784e8448ef0b7cc9f42eb2f5bf`, nuclei-templates @ `0802bf6`.
+  Disjoint from every other pool (different CVE year) and from the 90 design CVEs. Older advisories raise the
+  memorization risk; the per-row memorization control is reported. `freeze-pool` gained `--subdir`. Pool F
+  remains the held-out record of v4.3 (7 of 23 protected); it becomes development data only for a later agent.

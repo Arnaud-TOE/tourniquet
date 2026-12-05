@@ -102,8 +102,8 @@ def build_entries(repo: Path, dates: dict[str, str]) -> list[PoolEntry]:
 
 
 def freeze(repo: Path, dev_ids: set[str], since: str, until: str, cap: int, name: str,
-           offset: int = 0) -> Manifest:
-    entries = build_entries(repo, added_dates(repo))
+           offset: int = 0, subdir: str = TEMPLATE_DIR) -> Manifest:
+    entries = build_entries(repo, added_dates(repo, subdir))
     eligible = sorted(
         (e for e in entries
          if since <= e.added_at < until and e.cve not in dev_ids and (e.ghsa or e.fix_refs)),
@@ -114,7 +114,7 @@ def freeze(repo: Path, dev_ids: set[str], since: str, until: str, cap: int, name
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         nuclei_commit=git(repo, "rev-parse", "HEAD").strip(),
         criteria={
-            "source": f"{TEMPLATE_DIR} at nuclei_commit",
+            "source": f"{subdir} at nuclei_commit",
             "added_window": f"first added in [{since}, {until})",
             "excluded": "the 90 development CVEs listed in data/dev_ids.txt",
             "required": "references include a GitHub security advisory (GHSA) or a GitHub commit/PR",

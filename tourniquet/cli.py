@@ -21,7 +21,7 @@ def cmd_freeze_pool(a: argparse.Namespace) -> None:
     if a.dev:
         m = dataset.freeze_dev(NUCLEI, dev_ids, a.name)
     else:
-        m = dataset.freeze(NUCLEI, dev_ids, a.since, a.until, a.cap, a.name, a.offset)
+        m = dataset.freeze(NUCLEI, dev_ids, a.since, a.until, a.cap, a.name, a.offset, a.subdir)
     out = DATA / a.name
     dataset.write_pool(m, NUCLEI, out)
     print(f"{m.name}: {len(m.entries)} entries (eligible {m.eligible_count}), sha256 {m.manifest_sha256}")
@@ -231,6 +231,7 @@ def main(argv: list[str] | None = None) -> None:
     f.add_argument("--cap", type=int, default=40)
     f.add_argument("--offset", type=int, default=0, help="skip the first N eligible entries (next batch)")
     f.add_argument("--dev", action="store_true", help="freeze the development pool from data/dev_ids.txt")
+    f.add_argument("--subdir", default=dataset.TEMPLATE_DIR, help="template folder (default http/cves/2026)")
     f.set_defaults(func=cmd_freeze_pool)
 
     b = sub.add_parser("baseline", help="replay pool probes against stock OWASP CRS (PL1, PL2)")
