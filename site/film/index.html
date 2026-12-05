@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tourniquet — the film</title>
+<meta name="description" content="A 3-minute animated film about Tourniquet: the AI proposes, the WAF decides. Every number is computed from the committed data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2334d399'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M7 10h18v4H18v11h-4V14H7z' fill='%2305070b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap">
+<style>
+@property --ang { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+:root {
+  --bg: #05070b; --ink: #f1f5f9; --ink2: #c5cfdb; --muted: #7d8a9a; --line: rgba(255,255,255,.09);
+  --green: #34d399; --cyan: #22d3ee; --violet: #a78bfa; --red: #fb7185; --amber: #fbbf24;
+  --sans: "Geist", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "Geist Mono", "Cascadia Code", Consolas, monospace; --ease: cubic-bezier(.2,.8,.2,1);
+  --c1: #10b981; --c2: #0891b2; --c3: #7c3aed;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: center; overflow: hidden; background: var(--bg); }
+
+/* background */
+.bg { position: absolute; inset: 0; pointer-events: none; }
+.aur { position: absolute; inset: -20%; filter: blur(120px) saturate(1.3); opacity: .5; }
+.aur i { position: absolute; border-radius: 50%; mix-blend-mode: screen; transition: background 2.4s ease; animation: drift 24s ease-in-out infinite alternate; }
+.aur i:nth-child(1) { width: 900px; height: 900px; left: 8%; top: 4%; background: var(--c1); }
+.aur i:nth-child(2) { width: 820px; height: 820px; left: 45%; top: -6%; background: var(--c2); animation-delay: -8s; animation-duration: 30s; }
+.aur i:nth-child(3) { width: 760px; height: 760px; left: 70%; top: 30%; background: var(--c3); animation-delay: -14s; }
+@keyframes drift { 50% { transform: translate(120px, 90px) scale(1.15); } 100% { transform: translate(-90px, 40px) scale(.92); } }
+.grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+  background-size: 80px 80px; mask-image: radial-gradient(ellipse 75% 65% at 50% 45%, #000 20%, transparent 80%); -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 45%, #000 20%, transparent 80%); }
+.vig { position: absolute; inset: 0; background: radial-gradient(ellipse 85% 75% at 50% 45%, transparent 55%, rgba(0,0,0,.65)); }
+.noise { position: absolute; inset: 0; opacity: .06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* hud */
+.hud { position: absolute; left: 72px; right: 72px; top: 50px; display: flex; align-items: center; gap: 18px; z-index: 5; font: 500 18px var(--mono); letter-spacing: .14em; color: var(--muted); }
+.hud .mk { width: 34px; height: 34px; }
+.hud .brand { color: var(--ink); letter-spacing: .2em; }
+.hud .chap { color: var(--green); margin-left: 18px; transition: opacity .5s; }
+.hud .chap::before { content: ""; display: inline-block; width: 30px; height: 1px; background: currentColor; vertical-align: 6px; margin-right: 14px; box-shadow: 0 0 10px currentColor; }
+.hud .tc { margin-left: auto; font-variant-numeric: tabular-nums; }
+.bar { position: absolute; left: 0; bottom: 0; height: 5px; width: 0; z-index: 6; background: linear-gradient(90deg, var(--green), var(--cyan), var(--violet)); box-shadow: 0 0 18px var(--cyan); }
+.subs { position: absolute; left: 50%; bottom: 62px; translate: -50% 0; z-index: 7; max-width: 1560px; padding: 14px 30px; border-radius: 18px;
+  font: 500 36px/1.38 var(--sans); text-align: center; color: #fff; background: rgba(4,6,10,.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.07);
+  opacity: 0; transition: opacity .35s; text-wrap: balance; }
+.subs.show { opacity: 1; }
+.nosubs .subs { display: none; }
+
+/* scenes */
+.scene { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; opacity: 0; visibility: hidden; filter: blur(18px); transform: scale(1.035);
+  transition: opacity .9s var(--ease), filter .9s var(--ease), transform 1.1s var(--ease), visibility 0s .9s; }
+.scene.on { opacity: 1; visibility: visible; filter: none; transform: none; transition: opacity .9s var(--ease), filter .9s var(--ease), transform 1.1s var(--ease), visibility 0s; }
+.scene.out { opacity: 0; filter: blur(16px); transform: scale(.975); }
+.scene .in { opacity: 0; }
+.scene.on .in { animation: rise 1.1s var(--ease) var(--d, 0s) both; }
+@keyframes rise { from { opacity: 0; translate: 0 50px; filter: blur(12px); } to { opacity: 1; translate: 0 0; filter: none; } }
+.still .scene .in { opacity: 1 !important; animation: none !important; }
+.still .scene, .still .stp, .still .stamp, .still .mode { transition: none !important; }
+.paused * { animation-play-state: paused !important; }
+
+.glass { background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border: 1px solid var(--line); border-radius: 30px;
+  backdrop-filter: blur(18px); box-shadow: 0 1px 0 rgba(255,255,255,.07) inset, 0 50px 120px -40px rgba(0,0,0,.8); }
+.grad { background: linear-gradient(95deg, #ecfeff, #6ee7b7 30%, #22d3ee 60%, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.warm { background: linear-gradient(95deg, #fda4af, #fb7185 45%, #fbbf24); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.kicker { font: 500 20px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--green); }
+.h1 { font-size: 92px; line-height: 1.0; letter-spacing: -.05em; font-weight: 750; margin: 0; }
+.red { color: var(--red); } .amber { color: var(--amber); } .green { color: var(--green); } .muted { color: var(--muted); }
+
+/* s1 cold open */
+.alert { width: 1180px; padding: 46px 64px; margin-top: -110px; border-color: rgba(251,113,133,.25); box-shadow: 0 0 0 1px rgba(251,113,133,.08) inset, 0 60px 160px -40px rgba(251,113,133,.35); }
+.al-top { display: flex; align-items: center; gap: 18px; font: 600 22px var(--mono); letter-spacing: .2em; color: var(--red); }
+.rdot { width: 16px; height: 16px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(251,113,133,.7); animation: pulse 1.4s infinite; }
+@keyframes pulse { 70% { box-shadow: 0 0 0 22px rgba(251,113,133,0); } 100% { box-shadow: 0 0 0 0 rgba(251,113,133,0); } }
+.al-top .t { margin-left: auto; color: var(--muted); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+.al-cve { font: 700 128px/1 var(--sans); letter-spacing: -.05em; margin: 30px 0 10px; }
+.al-what { font-size: 34px; color: var(--ink2); }
+.al-rows { margin-top: 36px; display: grid; gap: 12px; }
+.al-row { display: flex; justify-content: space-between; align-items: center; padding: 20px 26px; border-radius: 18px; background: rgba(0,0,0,.35); border: 1px solid var(--line); font-size: 30px; color: var(--ink2); }
+.al-row b { font: 700 26px var(--mono); letter-spacing: .08em; }
+.blink { animation: blink 1s steps(1) infinite; color: var(--ink); }
+@keyframes blink { 50% { opacity: .15; } }
+
+/* s2 gap */
+.gap { display: grid; grid-template-columns: 640px 1fr; gap: 110px; align-items: center; width: 1640px; }
+.ringw { position: relative; width: 640px; height: 640px; display: grid; place-items: center; }
+.ringw svg { position: absolute; inset: 0; rotate: -90deg; }
+.ringw circle { fill: none; stroke-width: 30; }
+.ringw .bgc { stroke: rgba(255,255,255,.06); }
+.ringw .fgc { stroke-linecap: round; filter: drop-shadow(0 0 24px rgba(251,113,133,.6)); }
+.ringw .num { text-align: center; }
+.ringw .num b { display: block; font: 750 190px/1 var(--sans); letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.ringw .num span { font-size: 28px; color: var(--muted); }
+.gap h2 { font-size: 84px; line-height: 1.02; letter-spacing: -.05em; margin: 22px 0 30px; font-weight: 750; }
+.gap .thru { font-size: 54px; font-weight: 650; letter-spacing: -.03em; margin: 0 0 30px; }
+.gap small { font: 22px var(--mono); color: var(--muted); }
+
+/* s3 logo */
+.logo { text-align: center; display: grid; justify-items: center; }
+.logo .bigmk { width: 200px; height: 200px; filter: drop-shadow(0 0 60px rgba(34,211,238,.55)); }
+.logo .word { font: 800 200px/1 var(--sans); letter-spacing: -.065em; margin: 40px 0 26px; }
+.logo .tag { font-size: 60px; font-weight: 650; letter-spacing: -.035em; margin: 0; }
+.logo .sub2 { font-size: 30px; color: var(--ink2); margin-top: 26px; }
+.logo .by { font: 500 24px var(--mono); letter-spacing: .12em; color: var(--muted); margin-top: 34px; text-transform: uppercase; }
+
+/* s4 command */
+.cmdg { display: grid; grid-template-columns: 1120px 560px; gap: 56px; align-items: center; width: 1736px; margin-top: -30px; }
+.term { border-radius: 26px; overflow: hidden; background: rgba(6,9,14,.9); border: 1.5px solid transparent;
+  background: linear-gradient(rgba(6,9,14,.94), rgba(6,9,14,.94)) padding-box,
+    conic-gradient(from var(--ang), rgba(52,211,153,.95), rgba(34,211,238,.15) 25%, rgba(167,139,250,.95) 50%, rgba(34,211,238,.15) 75%, rgba(52,211,153,.95)) border-box;
+  animation: spin 6s linear infinite; box-shadow: 0 60px 160px -40px rgba(34,211,238,.45); }
+@keyframes spin { to { --ang: 360deg; } }
+.tbar { display: flex; align-items: center; gap: 11px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.tbar i { width: 15px; height: 15px; border-radius: 50%; } .tbar i:nth-child(1) { background: #ff5f57; } .tbar i:nth-child(2) { background: #febc2e; } .tbar i:nth-child(3) { background: #28c840; }
+.tbar span { margin-left: 12px; font: 500 18px var(--mono); color: var(--muted); }
+.tbody { margin: 0; padding: 26px 30px; height: 600px; font: 20.5px/1.62 var(--mono); color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
+.tbody .p { color: var(--green); } .tbody .c { color: #fff; } .tbody .s { color: var(--cyan); } .tbody .d { color: #5f6b7c; }
+.tbody .ok { color: var(--green); } .tbody .bad { color: var(--red); } .tbody .v { color: var(--violet); } .tbody .y { color: var(--amber); }
+.caret { display: inline-block; width: 11px; height: 22px; background: var(--green); vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+.tfoot { padding: 14px 26px; border-top: 1px solid var(--line); font-size: 17px; color: var(--muted); }
+.tfoot code { font-family: var(--mono); color: var(--ink2); }
+.steps { display: grid; gap: 18px; }
+.stp { display: flex; gap: 22px; align-items: flex-start; padding: 24px 26px; border-radius: 22px; border: 1px solid var(--line); background: rgba(255,255,255,.025);
+  opacity: .28; transform: translateX(16px); transition: all .7s var(--ease); }
+.stp.lit { opacity: 1; transform: none; border-color: rgba(52,211,153,.35); background: linear-gradient(135deg, rgba(52,211,153,.12), rgba(34,211,238,.04)); box-shadow: 0 20px 60px -30px rgba(52,211,153,.6); }
+.stp i { font: 600 18px var(--mono); font-style: normal; color: var(--green); padding-top: 6px; }
+.stp b { display: block; font-size: 30px; letter-spacing: -.02em; }
+.stp span { display: block; font-size: 21px; color: var(--ink2); margin-top: 4px; }
+.stp code { display: block; margin-top: 12px; font: 15px/1.5 var(--mono); color: #86efac; background: rgba(0,0,0,.4); padding: 10px 12px; border-radius: 10px; white-space: pre-wrap; word-break: break-all; }
+
+/* s5 architecture */
+.arch { width: 1760px; margin-top: -40px; }
+.arch svg { width: 1760px; height: 760px; overflow: visible; }
+.arch .node rect { fill: rgba(11,16,24,.92); stroke: rgba(255,255,255,.14); stroke-width: 1.5; }
+.arch .node.hl rect { fill: rgba(12,38,32,.95); stroke: rgba(52,211,153,.6); }
+.arch .node.judge rect { fill: rgba(10,32,40,.95); stroke: rgba(34,211,238,.6); }
+.arch .node.ship rect { fill: rgba(12,40,32,.95); stroke: rgba(52,211,153,.7); }
+.arch .node.none rect { fill: rgba(24,18,44,.95); stroke: rgba(167,139,250,.55); stroke-dasharray: 8 8; }
+.arch text { fill: var(--ink); font-family: var(--sans); }
+.arch .t1 { font-size: 32px; font-weight: 700; letter-spacing: -.02em; }
+.arch .t2 { font-size: 21px; fill: #9aa7b6; }
+.arch .t3 { font: 600 16px var(--mono); letter-spacing: .14em; fill: var(--green); }
+.arch .edge { fill: none; stroke: url(#eg); stroke-width: 3.5; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.arch .edge.back { stroke: var(--amber); stroke-dasharray: 1; }
+.arch .edge.drop { stroke: var(--violet); }
+.arch .lbl { font: 500 21px var(--mono); }
+.arch .node, .arch .lblg { opacity: 0; }
+.arch .show { opacity: 1; transition: opacity .8s var(--ease); }
+.arch .pk { fill: #fff; filter: drop-shadow(0 0 14px #22d3ee); }
+
+/* s6 count -> block */
+.cb { display: grid; grid-template-columns: 1160px 520px; gap: 56px; width: 1736px; margin-top: -40px; }
+.stream { height: 720px; overflow: hidden; display: flex; flex-direction: column; gap: 9px; padding: 16px; border-radius: 26px; background: rgba(0,0,0,.45); border: 1px solid var(--line);
+  mask-image: linear-gradient(#000 82%, transparent); -webkit-mask-image: linear-gradient(#000 82%, transparent); }
+.rq { display: grid; grid-template-columns: 76px 118px 1fr 120px 96px; gap: 18px; align-items: center; padding: 13px 20px; border-radius: 14px; font: 21px var(--mono);
+  background: rgba(255,255,255,.03); border: 1px solid transparent; animation: pop .45s var(--ease) both; }
+@keyframes pop { from { opacity: 0; transform: translateY(-14px) scale(.98); } }
+.rq .m { color: var(--muted); } .rq .pa { color: var(--ink2); }
+.rq .who { font: 21px var(--sans); color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rq .who em { font-style: normal; color: var(--muted); }
+.rq .tg { font: 700 15px var(--mono); letter-spacing: .06em; padding: 5px 9px; border-radius: 8px; text-align: center; }
+.tg.legit { color: #a7f3d0; background: rgba(52,211,153,.13); } .tg.atk { color: #fecdd3; background: rgba(251,113,133,.16); } .tg.log { color: #fde68a; background: rgba(251,191,36,.16); }
+.rq .st { text-align: center; font-weight: 700; padding: 6px 0; border-radius: 10px; }
+.st.s200 { color: var(--green); background: rgba(52,211,153,.12); }
+.st.s403 { color: #fff; background: linear-gradient(135deg, #e11d48, #fb7185); box-shadow: 0 0 26px rgba(251,113,133,.7); }
+.rq.atk { border-color: rgba(251,113,133,.22); background: rgba(251,113,133,.06); }
+.rq.atk.lg { border-color: rgba(251,191,36,.25); background: rgba(251,191,36,.06); }
+.side { display: grid; gap: 18px; align-content: start; }
+.mode { padding: 30px 32px; border-radius: 26px; border: 1px solid var(--line); background: rgba(0,0,0,.35); transition: all .6s var(--ease); }
+.mode .ml { font: 500 18px var(--mono); letter-spacing: .16em; color: var(--muted); }
+.mode .mv { font: 800 96px/1.05 var(--sans); letter-spacing: -.04em; color: var(--amber); text-shadow: 0 0 50px rgba(251,191,36,.45); transition: color .5s; }
+.mode .ms { font-size: 22px; color: var(--ink2); }
+.mode.block { border-color: rgba(251,113,133,.45); box-shadow: 0 0 80px -20px rgba(251,113,133,.55); }
+.mode.block .mv { color: var(--red); text-shadow: 0 0 60px rgba(251,113,133,.6); }
+.flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, rgba(251,113,133,.35), transparent 60%); opacity: 0; pointer-events: none; z-index: 3; }
+.tal { padding: 20px 26px; border-radius: 20px; border: 1px solid var(--line); background: rgba(0,0,0,.3); display: flex; justify-content: space-between; align-items: baseline; }
+.tal span { font-size: 22px; color: var(--muted); }
+.tal b { font: 750 52px var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* s7 proof */
+.proof { width: 1700px; display: grid; gap: 30px; margin-top: -120px; }
+.stamps { display: flex; gap: 12px; flex-wrap: nowrap; }
+.stamp { padding: 11px 18px; border-radius: 99px; border: 1px solid rgba(34,211,238,.3); background: rgba(34,211,238,.06); font: 500 17px var(--mono); white-space: nowrap; color: #a5f3fc; opacity: 0; transform: translateY(12px); transition: all .7s var(--ease); }
+.stamp.lit { opacity: 1; transform: none; }
+.proofg { display: grid; grid-template-columns: 720px 1fr; gap: 40px; }
+.bigk { padding: 32px 42px; background: linear-gradient(160deg, rgba(52,211,153,.16), rgba(34,211,238,.05) 55%, rgba(255,255,255,.02)); border-color: rgba(52,211,153,.3); }
+.bigk .n { font: 800 170px/1 var(--sans); letter-spacing: -.065em; color: #ecfdf5; text-shadow: 0 0 70px rgba(52,211,153,.5); font-variant-numeric: tabular-nums; }
+.bigk .n .sl { color: #334155; font-weight: 300; margin: 0 10px; }
+.bigk p { font-size: 27px; color: var(--ink2); margin: 16px 0 0; }
+.covk { padding: 32px 42px; display: grid; align-content: center; gap: 20px; }
+.covk .ttl { font-size: 30px; font-weight: 650; letter-spacing: -.02em; }
+.covk .pct { font: 800 104px/1 var(--sans); letter-spacing: -.06em; }
+.covk .pct .ar { color: var(--muted); font-size: .45em; margin: 0 18px; font-weight: 400; vertical-align: .3em; }
+.cbar { display: flex; height: 64px; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.cbar i { display: block; width: 0; }
+.cbar .c1 { background: linear-gradient(90deg, #334155, #64748b); }
+.cbar .c2 { background: linear-gradient(90deg, #10b981, #22d3ee); box-shadow: 0 0 40px rgba(34,211,238,.7); }
+.ckeys { display: flex; gap: 30px; font-size: 21px; color: var(--ink2); }
+.ckeys i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 10px; vertical-align: 0; }
+
+/* s8 model */
+.model { width: 1560px; display: grid; gap: 50px; margin-top: -40px; }
+.mrow { display: grid; grid-template-columns: 430px 1fr 230px; gap: 30px; align-items: center; }
+.mrow .w b { display: block; font-size: 36px; letter-spacing: -.02em; }
+.mrow .w span { font-size: 22px; color: var(--muted); }
+.mtrack { height: 70px; border-radius: 18px; background: rgba(255,255,255,.04); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.mfill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 18px; }
+.mrow.s .mfill { background: linear-gradient(90deg, #10b981, #22d3ee); box-shadow: 0 0 40px rgba(34,211,238,.55); }
+.mrow.b .mfill { background: linear-gradient(90deg, #6d28d9, #a78bfa); }
+.mrow .v { font: 700 46px var(--mono); text-align: right; }
+.mrow .v small { display: block; font: 21px var(--sans); color: var(--muted); }
+.pair { font-size: 30px; color: var(--ink2); padding: 26px 34px; border-radius: 22px; background: rgba(167,139,250,.08); border: 1px solid rgba(167,139,250,.25); }
+.pair b { color: var(--ink); }
+
+/* s9 limits */
+.lims { width: 1640px; display: grid; gap: 34px; margin-top: -40px; }
+.limg { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.lim { padding: 34px 38px; border-radius: 26px; }
+.lim h4 { margin: 0 0 10px; font-size: 36px; letter-spacing: -.025em; }
+.lim h4::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--amber); box-shadow: 0 0 14px var(--amber); margin-right: 16px; vertical-align: 6px; }
+.lim p { margin: 0; font-size: 25px; color: var(--ink2); line-height: 1.45; }
+
+/* s10 close */
+.close { text-align: center; display: grid; justify-items: center; gap: 34px; margin-top: -40px; }
+.mega { font: 800 150px/.95 var(--sans); letter-spacing: -.065em; margin: 0; }
+.links { display: flex; gap: 18px; }
+.lk { display: flex; align-items: center; gap: 14px; padding: 18px 28px; border-radius: 18px; font: 500 26px var(--mono); color: var(--ink); }
+.lk i { font-style: normal; color: var(--green); }
+.small { font-size: 24px; color: var(--muted); }
+
+/* overlay ui (not part of the film) */
+#ui { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(2,4,8,.72); backdrop-filter: blur(10px); font-family: var(--sans); }
+#ui.hide { display: none; }
+.card { width: min(760px, 92vw); padding: 40px 44px; border-radius: 26px; border: 1px solid var(--line); background: rgba(12,16,24,.92); box-shadow: 0 40px 120px rgba(0,0,0,.6); }
+.card h1 { margin: 0 0 6px; font-size: 34px; letter-spacing: -.03em; }
+.card p { color: var(--ink2); margin: 6px 0 18px; font-size: 15.5px; line-height: 1.6; }
+.card .row { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.ub { height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); font: 600 15px var(--sans); cursor: pointer; }
+.ub:hover { background: rgba(255,255,255,.1); }
+.ub.pri { border: 0; color: #03120c; background: linear-gradient(135deg, #6ee7b7, #34d399 40%, #22d3ee); }
+.ub.rec { border-color: rgba(251,113,133,.4); color: #fecdd3; }
+.card label { display: inline-flex; gap: 8px; align-items: center; color: var(--ink2); font-size: 14.5px; margin-right: 18px; cursor: pointer; }
+.keys { font: 13px var(--mono); color: var(--muted); line-height: 1.8; margin-top: 16px; }
+.keys b { color: var(--ink); background: rgba(255,255,255,.08); padding: 1px 7px; border-radius: 5px; font-weight: 500; }
+#ctl { position: fixed; left: 50%; bottom: 14px; translate: -50% 0; z-index: 40; display: flex; gap: 8px; align-items: center; padding: 8px; border-radius: 14px; background: rgba(10,14,20,.82);
+  border: 1px solid var(--line); backdrop-filter: blur(10px); font: 13px var(--mono); color: var(--ink2); opacity: 0; transition: opacity .3s; }
+body:hover #ctl { opacity: 1; }
+body.clean #ctl, body.rec #ctl { display: none; }
+body.clean, body.rec { cursor: none; }
+#ctl button { height: 32px; min-width: 34px; border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); cursor: pointer; font: 13px var(--mono); }
+#ctl .dots { display: flex; gap: 5px; }
+#ctl .dots button { min-width: 26px; padding: 0 6px; }
+#ctl .dots button.cur { background: var(--green); color: #03120c; }
+#count { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; font: 800 220px var(--sans); color: #fff; background: #000; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg"><div class="aur"><i></i><i></i><i></i></div><div class="grid"></div><div class="vig"></div><div class="noise"></div></div>
+  <div class="hud">
+    <svg class="mk" viewBox="0 0 32 32"><defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#mk)"/><path d="M7 10h18v4H18v11h-4V14H7z" fill="#05070b"/></svg>
+    <span class="brand">TOURNIQUET</span><span class="chap" id="chap"></span><span class="tc" id="tc"></span>
+  </div>
+
+  <!-- 1 · cold open -->
+  <section class="scene" id="s1">
+    <div class="alert glass in" style="--d:.15s">
+      <div class="al-top"><span class="rdot"></span>NEW CVE PUBLISHED<span class="t" id="clock">T+00:00:00</span></div>
+      <div class="al-cve">CVE-2026-34847</div>
+      <div class="al-what">Open redirect in the sign-in link of Hoppscotch, an open-source API platform</div>
+      <div class="al-rows">
+        <div class="al-row in" style="--d:1.4s"><span>Public exploit template</span><b class="red">AVAILABLE</b></div>
+        <div class="al-row in" style="--d:3.6s"><span>Vendor fix in production</span><b class="amber">DAYS → WEEKS</b></div>
+        <div class="al-row in" style="--d:6.2s"><span>Your WAF rules</span><b class="blink">?</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · the gap -->
+  <section class="scene" id="s2">
+    <div class="gap">
+      <div class="ringw in" style="--d:.2s">
+        <svg viewBox="0 0 640 640"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+          <circle class="bgc" cx="320" cy="320" r="285"/><circle class="fgc" id="ringfg" cx="320" cy="320" r="285" stroke="url(#rg)"/></svg>
+        <div class="num"><b id="gpct">0%</b><span>blocked by stock OWASP CRS</span></div>
+      </div>
+      <div>
+        <div class="kicker in" style="--d:.3s">The gap</div>
+        <h2 class="in" style="--d:.5s"><span data-k="n">180</span> fresh public exploits.<br>Stock WAF rules blocked <span class="warm" data-k="crs">83</span>.</h2>
+        <p class="thru in" style="--d:8.4s"><span class="red" data-k="thru">97</span> got straight through.</p>
+        <small class="in" style="--d:1.2s">nuclei exploit templates first published Mar → Dec 2026 · OWASP CRS v4.25.0, paranoia level 1</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 · logo -->
+  <section class="scene" id="s3">
+    <div class="logo">
+      <svg class="bigmk in" style="--d:.1s" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#mk)"/><path d="M7 10h18v4H18v11h-4V14H7z" fill="#05070b"/></svg>
+      <div class="word in" style="--d:.45s">Tourniquet</div>
+      <p class="tag in" style="--d:1.3s">The AI proposes. <span class="grad">The WAF decides.</span></p>
+      <div class="sub2 in" style="--d:2.4s">Verified virtual patches for fresh CVEs — shipped only if your users still get through.</div>
+      <div class="by in" style="--d:3.2s" id="byline"></div>
+    </div>
+  </section>
+
+  <!-- 4 · one command -->
+  <section class="scene" id="s4">
+    <div class="cmdg">
+      <div class="term in" style="--d:.1s">
+        <div class="tbar"><i></i><i></i><i></i><span>tourniquet — patch</span></div>
+        <pre class="tbody" id="fterm"></pre>
+        <div class="tfoot">replayed from <code>examples/CVE-2026-34847/report.json</code> · real run, Dec 5 2026</div>
+      </div>
+      <div class="steps">
+        <div class="stp" data-at="1.4"><i>01</i><div><b>Reads what a defender reads</b><span>advisory · fix diff · vendor code</span></div></div>
+        <div class="stp" data-at="6.3"><i>02</i><div><b>Writes a security spec</b><span>what the attacker sends, where, on which methods</span></div></div>
+        <div class="stp" data-at="13.3"><i>03</i><div><b>Never writes WAF syntax</b><span>typed rule IR → deterministic compiler</span><code id="ruleex"></code></div></div>
+        <div class="stp" data-at="20.6"><i>04</i><div><b>Attacks its own patch</b><span>in a real Coraza + OWASP CRS engine</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · architecture -->
+  <section class="scene" id="s5">
+    <div class="arch">
+      <svg viewBox="0 0 1760 760">
+        <defs><linearGradient id="eg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1760" y2="0"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+          <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#22d3ee"/></marker>
+          <marker id="ahy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker>
+          <marker id="ahv" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a78bfa"/></marker></defs>
+        <path class="edge" id="e1" pathLength="1" marker-end="url(#ah)" d="M290 330 H352"/>
+        <path class="edge" id="e2" pathLength="1" marker-end="url(#ah)" d="M642 330 H704"/>
+        <path class="edge" id="e3" pathLength="1" marker-end="url(#ah)" d="M994 330 H1056"/>
+        <path class="edge" id="e4" pathLength="1" marker-end="url(#ah)" d="M1316 330 H1378"/>
+        <path class="edge" id="e5" pathLength="1" marker-end="url(#ah)" d="M1560 440 V560"/>
+        <path class="edge back" id="e6" pathLength="1" marker-end="url(#ahy)" d="M1560 220 V110 H497 V214"/>
+        <path class="edge drop" id="e7" pathLength="1" marker-end="url(#ahv)" d="M1390 410 C1250 520 1150 600 1060 620"/>
+        <path id="main" d="M150 330 H1560 V600" fill="none" stroke="none"/>
+        <circle class="pk" id="pk" r="9" cx="-50" cy="-50"/>
+        <g class="node" id="n1"><rect x="20" y="220" width="270" height="220" rx="22"/><text class="t3" x="48" y="262">INPUTS</text><text class="t1" x="48" y="308">Advisory</text><text class="t1" x="48" y="350">Fix diff</text><text class="t1" x="48" y="392">Vendor code</text></g>
+        <g class="node hl" id="n2"><rect x="352" y="220" width="290" height="220" rx="22"/><text class="t3" x="380" y="262">PROPOSES</text><text class="t1" x="380" y="308">AI agent</text><text class="t2" x="380" y="350">Gemini 3.5 Flash-Lite</text><text class="t2" x="380" y="384">or Nemotron 550B</text></g>
+        <g class="node" id="n3"><rect x="704" y="220" width="290" height="220" rx="22"/><text class="t3" x="732" y="262">STRUCTURES</text><text class="t1" x="732" y="308">Spec → Rule IR</text><text class="t2" x="732" y="350">typed, validated,</text><text class="t2" x="732" y="384">linted</text></g>
+        <g class="node" id="n4"><rect x="1056" y="220" width="260" height="220" rx="22"/><text class="t3" x="1084" y="262">COMPILES</text><text class="t1" x="1084" y="308">Compiler</text><text class="t2" x="1084" y="350">deterministic</text><text class="t2" x="1084" y="384">SecLang</text></g>
+        <g class="node judge" id="n5"><rect x="1378" y="220" width="364" height="220" rx="22"/><text class="t3" x="1406" y="262">DECIDES</text><text class="t1" x="1406" y="308">Coraza + OWASP CRS</text><text class="t2" x="1406" y="350">its attacks · 8 evasions each</text><text class="t2" x="1406" y="384">legitimate traffic must pass</text></g>
+        <g class="node ship" id="n6"><rect x="1378" y="560" width="364" height="120" rx="22"/><text class="t3" x="1406" y="600">SHIPS</text><text class="t1" x="1406" y="648">count → block</text></g>
+        <g class="node none" id="n7"><rect x="760" y="570" width="300" height="110" rx="22"/><text class="t3" x="788" y="610">STILL UNSAFE</text><text class="t1" x="788" y="656">ships nothing</text></g>
+        <g class="lblg" id="l6"><text class="lbl" x="760" y="92" fill="#fbbf24">a check fails → back to the agent, once</text></g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 6 · count -> block -->
+  <section class="scene" id="s6">
+    <div class="flash" id="flash"></div>
+    <div class="cb">
+      <div class="stream in" style="--d:.1s" id="stream"></div>
+      <div class="side">
+        <div class="mode in" style="--d:.3s" id="mode"><div class="ml">GATE · PATCH MODE</div><div class="mv" id="mv">COUNT</div><div class="ms" id="ms">log only — nothing blocked yet</div></div>
+        <div class="tal in" style="--d:.5s"><span>Legitimate users · 200</span><b class="green" id="tb">0/16</b></div>
+        <div class="tal in" style="--d:.6s"><span id="tas">Exploit + evasions · logged</span><b id="ta">0/7</b></div>
+        <div class="tal in" style="--d:.7s"><span>Patch hits logged</span><b id="th">—</b></div>
+        <div class="tal in" style="--d:.8s"><span>CVE · held-out pool F</span><b style="font-size:30px" class="muted">34847</b></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 · proof -->
+  <section class="scene" id="s7">
+    <div class="proof">
+      <div><div class="kicker in">The proof · CVEs it never saw</div>
+        <h2 class="h1 in" style="--d:.25s;margin-top:14px;font-size:80px">Frozen first. <span class="grad">Judged on a hidden exploit.</span></h2></div>
+      <div class="stamps">
+        <span class="stamp" data-at="4.8">① develop on old CVEs only</span>
+        <span class="stamp" data-at="7.0">② freeze · config f9a863d3 · Dec 4, 11:12 UTC</span>
+        <span class="stamp" data-at="9.6">③ replay the public exploit it never saw</span>
+        <span class="stamp" data-at="12.0">④ only Coraza decides</span>
+      </div>
+      <div class="proofg">
+        <div class="bigk glass in" style="--d:.5s"><div class="kicker" style="color:#6ee7b7">Agent v4.2 · free Gemini Flash-Lite</div>
+          <div class="n"><span id="p16">0</span><span class="sl">/</span><span id="p50">0</span></div>
+          <p>fresh CVEs that stock CRS misses — <b>protected</b>, never seen before · 95% CI <span id="pci">—</span></p></div>
+        <div class="covk glass in" style="--d:.7s">
+          <div class="ttl"><span data-k="n">180</span> fresh public exploits · pools E + F + G</div>
+          <div class="pct"><span id="pa">—</span><span class="ar">→</span><span class="grad" id="pb">—</span></div>
+          <div class="cbar"><i class="c1" id="cb1"></i><i class="c2" id="cb2"></i></div>
+          <div class="ckeys"><span><i style="background:#64748b"></i>stock OWASP CRS <b data-k="crs">83</b></span><span><i style="background:linear-gradient(135deg,#10b981,#22d3ee)"></i>+ Tourniquet patches <b data-k="tq">16</b></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 · bigger model -->
+  <section class="scene" id="s8">
+    <div class="model">
+      <div><div class="kicker in">A surprise</div><h2 class="h1 in" style="--d:.2s;margin-top:18px">A <span class="warm">550-billion-parameter</span> model<br>did not beat our small free one.</h2></div>
+      <div class="mrow s in" style="--d:.6s"><div class="w"><b>Agent v4.2</b><span>Gemini 3.5 Flash-Lite · free tier</span></div><div class="mtrack"><div class="mfill" id="mf1"></div></div><div class="v"><span id="mv1">—</span><small id="mr1"></small></div></div>
+      <div class="mrow b in" style="--d:.8s"><div class="w"><b>Agent v4.3</b><span>Nemotron 3 Ultra 550B · NVIDIA NIM</span></div><div class="mtrack"><div class="mfill" id="mf2"></div></div><div class="v"><span id="mv2">—</span><small id="mr2"></small></div></div>
+      <div class="pair in" style="--d:4.6s">On the same <b data-k="pn">35</b> unseen CVEs: small model alone <b data-k="pa">4</b> · big model alone <b data-k="pb">3</b> · sign test p = 1.0.<br><span class="grad" style="font-weight:650">The system is what works: spec · typed IR · self-attack · real judge.</span></div>
+    </div>
+  </section>
+
+  <!-- 9 · limits -->
+  <section class="scene" id="s9">
+    <div class="lims">
+      <div><div class="kicker in">What it is not</div><h2 class="h1 in" style="--d:.2s;margin-top:18px">We publish the limits too.</h2></div>
+      <div class="limg">
+        <div class="lim glass in" style="--d:1.3s"><h4>A stopgap, not a fix</h4><p>A WAF patch filters requests until the vendor fix lands. It does not repair the code.</p></div>
+        <div class="lim glass in" style="--d:3.0s"><h4>Generated test traffic</h4><p>Legitimate requests come from code, not production — so every patch ships in count mode first.</p></div>
+        <div class="lim glass in" style="--d:4.6s"><h4>SSRF artifact</h4><p>Three of v4.2's 16 patches deny every URL in a parameter that legitimately carries URLs.</p></div>
+        <div class="lim glass in" style="--d:6.2s"><h4>Small samples</h4><p>16 of 50 is a 95% interval of 21–46%. Every rate shows its denominator.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 · close -->
+  <section class="scene" id="s10">
+    <div class="close">
+      <svg class="in" style="--d:.1s;width:120px;height:120px;filter:drop-shadow(0 0 40px rgba(34,211,238,.5))" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="url(#mk)"/><path d="M7 10h18v4H18v11h-4V14H7z" fill="#05070b"/></svg>
+      <h2 class="mega in" style="--d:.3s">The AI proposes.<br><span class="grad">The WAF decides.</span></h2>
+      <div class="links in" style="--d:1.8s" id="links"></div>
+      <div class="small in" style="--d:2.6s">Every number in this film is computed from the committed data · free models only</div>
+    </div>
+  </section>
+
+  <div class="subs" id="subs"></div>
+  <div class="bar" id="bar"></div>
+</div>
+
+<div id="ctl"><button id="b-play" title="space">❚❚</button><div class="dots" id="dots"></div><span id="ctl-t"></span><button id="b-subs" title="S">CC</button><button id="b-snd" title="M">♪</button><button id="b-fs" title="F">⛶</button></div>
+<div id="count"></div>
+<div id="ui">
+  <div class="card">
+    <h1>Tourniquet — the film</h1>
+    <p>A 2:53 animated film, 1920×1080, with burned-in subtitles and a generated soundtrack. Every number comes from the committed data in <code>site/data/</code>. Read the subtitles aloud as your narration.</p>
+    <div class="row">
+      <button class="ub pri" id="go">▶ Play</button>
+      <button class="ub rec" id="rec-mic">● Record WebM with my microphone</button>
+      <button class="ub rec" id="rec-nomic">● Record WebM (music only)</button>
+    </div>
+    <div class="row"><label><input type="checkbox" id="o-subs" checked> subtitles</label><label><input type="checkbox" id="o-snd" checked> music &amp; sound</label><label><input type="checkbox" id="o-tts"> robot voice (rehearsal)</label></div>
+    <div class="keys"><b>space</b> pause · <b>←</b> <b>→</b> scene · <b>F</b> fullscreen · <b>S</b> subtitles · <b>M</b> sound · <b>H</b> hide controls · <b>R</b> restart<br>Recording: press <b>F</b> first for a clean 16:9 frame, then choose “this tab” in the share prompt. The file downloads when the film ends.</div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+  const ease = (x) => 1 - Math.pow(1 - clamp(x), 3);
+  const prog = (t, t0, d) => ease((t - t0) / d);
+  const Q = new URLSearchParams(location.search);
+  const stage = $("#stage");
+
+  // ───────── fit the 1920×1080 stage to the window ─────────
+  const fit = () => { const s = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `translate(-50%, -50%) scale(${s})`; };
+  addEventListener("resize", fit); fit();
+
+  // ───────── data (same files and formulas as the site) ─────────
+  const json = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const text = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+  const POOLS = ["pool-c", "pool-d", "pool-e", "pool-f", "pool-g", "live"];
+  const FILE = { live: "ledger-live.json" };
+  function protectedOf(leds, names, cond) {
+    const have = leds.filter((l) => names.includes(l.pool) && (l.summary.by_condition || {})[cond] && !l.summary.by_condition[cond].development_only);
+    return { s: have.reduce((a, l) => a + l.summary.by_condition[cond].surgical_probe_withheld + (l.summary.by_condition[cond].auth_gate_probe_withheld || 0), 0),
+             n: have.reduce((a, l) => a + l.summary.by_condition[cond].headline_rows, 0) };
+  }
+  function wilson(k, n, z = 1.96) {
+    const p = k / n, d = 1 + (z * z) / n, c = (p + (z * z) / (2 * n)) / d, h = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d;
+    return [Math.max(0, c - h), Math.min(1, c + h)];
+  }
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const D = {};
+
+  async function load() {
+    const [rep, conf, demo, ...leds] = await Promise.all([json("../data/example/report.json"), text("../data/example/block.conf"), json("../data/example/gate-demo.json"),
+      ...POOLS.map((p) => json(`../data/${FILE[p] || `ledger-${p}.json`}`))]);
+    D.rep = rep; D.conf = conf; D.demo = demo;
+    const L = leds.filter(Boolean);
+    const cov = L.filter((l) => ["pool-e", "pool-f", "pool-g"].includes(l.pool));
+    D.n = cov.reduce((a, l) => a + (l.summary.baseline_measured || 0), 0);
+    D.crs = cov.reduce((a, l) => a + (l.summary.crs_pl1_blocked || 0), 0);
+    D.tq = protectedOf(L, ["pool-e", "pool-f", "pool-g"], "E7").s;
+    D.v42 = protectedOf(L, ["pool-e", "pool-f", "pool-g", "live"], "E7");
+    D.v43 = protectedOf(L, ["pool-f", "pool-g", "live"], "E8");
+    const isP = (c) => c && c.probe_withheld !== false && /^PROTECTED_(SURGICAL|AUTH_GATE)$/.test(c.outcome);
+    let pn = 0, pa = 0, pb = 0;
+    L.filter((l) => ["pool-f", "pool-g", "live"].includes(l.pool)).forEach((l) => {
+      const dev = l.summary.development_conditions || {};
+      if (dev.E7 || dev.E8) return;
+      l.rows.forEach((r) => { const a = (r.conditions || {}).E7, b = (r.conditions || {}).E8;
+        if (!a || !b || a.probe_withheld === false || b.probe_withheld === false || r.dev_exposed) return;
+        pn++; if (isP(a) && !isP(b)) pa++; if (isP(b) && !isP(a)) pb++; });
+    });
+    Object.assign(D, { pn, pa, pb });
+    const set = (k, v) => $$(`[data-k="${k}"]`).forEach((e) => { e.textContent = v; });
+    set("n", D.n); set("crs", D.crs); set("thru", D.n - D.crs); set("tq", `+${D.tq}`); set("pn", pn); set("pa", pa); set("pb", pb);
+    const [lo, hi] = wilson(D.v42.s, D.v42.n); $("#pci").textContent = `${pct(lo)}–${pct(hi)}`;
+    $("#ruleex").textContent = conf.split("\n")[0].slice(0, 150) + "…";
+    const by = [Q.get("by"), Q.get("org")].filter(Boolean).join(" · ");
+    $("#byline").textContent = by;
+    const site = Q.get("site") || (location.hostname.endsWith(".github.io") ? location.href.replace(/film\/.*$/, "") : "");
+    const repo = Q.get("repo") || (location.hostname.endsWith(".github.io") ? `https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/").filter(Boolean)[0] || ""}` : "");
+    const clean = (u) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    $("#links").innerHTML = [site && `<div class="lk glass"><i>site</i>${esc(clean(site))}</div>`, repo && `<div class="lk glass"><i>code</i>${esc(clean(repo))}</div>`]
+      .filter(Boolean).join("") || '<div class="lk glass"><i>$</i>python -m tourniquet.cli patch CVE-…</div>';
+  }
+
+  // ───────── scenes: duration, chapter, narration (= subtitles), aurora colours ─────────
+  const S = [
+    { id: "s1", dur: 12, chap: "", col: ["#7f1d1d", "#1e293b", "#4c1d95"],
+      say: ["A CVE is published. The exploit is already public.", "The vendor fix is still days — often weeks — from production."] },
+    { id: "s2", dur: 14, chap: "01 · THE GAP", col: ["#9f1239", "#0f172a", "#b45309"],
+      say: ["We replayed 180 fresh public exploits through the standard open-source WAF rules, OWASP CRS.", "They blocked 46 percent. The rest got straight through."] },
+    { id: "s3", dur: 10, chap: "", col: ["#10b981", "#0891b2", "#7c3aed"],
+      say: ["This is Tourniquet.", "An AI agent writes the virtual patch now — and a real WAF engine decides if it ships."] },
+    { id: "s4", dur: 34, chap: "02 · ONE COMMAND", col: ["#047857", "#0e7490", "#312e81"],
+      say: ["One command.", "The agent reads the advisory, the fix and the vendor code.", "It writes a security spec first: what the attacker sends, where, and on which methods.",
+            "It never writes WAF syntax. It fills a typed rule format; our compiler writes the rule.", "Then it attacks its own patch in Coraza: 48 attacks and 316 evasions — all blocked.",
+            "406 legitimate requests — apostrophes, accents, e-mails — all pass."] },
+    { id: "s5", dur: 18, chap: "03 · ARCHITECTURE", col: ["#065f46", "#155e75", "#5b21b6"],
+      say: ["The model only proposes.", "Deterministic code compiles. A real WAF judges.", "A failed check goes back to the agent once. If it still isn't safe, nothing ships."] },
+    { id: "s6", dur: 24, chap: "04 · LIVE REPLAY", col: ["#92400e", "#0f172a", "#9f1239"],
+      say: ["It ships like a real patch.", "Count mode first: nothing is blocked, every hit is logged.", "Then flip to block mode. Hot reload, no restart.",
+            "The exploit and its evasions get 403. Every legitimate user still gets 200."] },
+    { id: "s7", dur: 28, chap: "05 · THE PROOF", col: ["#047857", "#0e7490", "#1e3a8a"],
+      say: ["But does it work on CVEs it has never seen?", "We froze the agent before each batch. A separate process replayed the public exploit — which the agent never saw.",
+            "On 50 fresh CVEs that stock rules miss, it protected 16.", "Together with CRS, coverage of fresh exploits went from 46 to 55 percent."] },
+    { id: "s8", dur: 12, chap: "06 · A SURPRISE", col: ["#5b21b6", "#0f172a", "#0e7490"],
+      say: ["And a surprise: a 550-billion-parameter model did not beat our small free one.", "The system around the model is what works."] },
+    { id: "s9", dur: 12, chap: "07 · LIMITS", col: ["#78350f", "#0f172a", "#334155"],
+      say: ["We publish the limits too.", "A stopgap, not a fix. Generated test traffic. Small samples, wide intervals."] },
+    { id: "s10", dur: 9, chap: "", col: ["#10b981", "#0891b2", "#7c3aed"],
+      say: ["Tourniquet.", "The AI proposes. The WAF decides."] },
+  ];
+  let acc = 0;
+  S.forEach((s) => { s.t0 = acc; acc += s.dur; s.el = document.getElementById(s.id);
+    // subtitles: each sentence gets screen time in proportion to its length
+    const total = s.say.reduce((a, x) => a + x.length, 0), span = s.dur - 1.0; let c = s.t0 + 0.4;
+    s.subs = s.say.map((x) => { const d = (x.length / total) * span; const o = { a: c, b: c + d - 0.15, x }; c += d; return o; });
+  });
+  const TOTAL = acc;
+  const SUBS = S.flatMap((s) => s.subs);
+
+  // ───────── sound: a generated pad + effects (WebAudio), also routed to the recorder ─────────
+  const CH = [[110, 164.81, 220, 261.63], [87.31, 130.81, 220, 329.63], [130.81, 196, 329.63, 493.88], [110, 164.81, 246.94, 261.63], [87.31, 130.81, 220, 392],
+              [98, 146.83, 246.94, 293.66], [110, 164.81, 261.63, 329.63], [87.31, 130.81, 220, 349.23], [73.42, 146.83, 220, 349.23], [130.81, 196, 329.63, 493.88]];
+  const A = {
+    ctx: null, on: true,
+    init() {
+      if (this.ctx) return;
+      const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(ctx.destination);
+      this.rec = ctx.createMediaStreamDestination(); this.master.connect(this.rec);
+      const conv = ctx.createConvolver(); conv.buffer = this.ir(3.4);
+      const wet = ctx.createGain(); wet.gain.value = .5; conv.connect(wet); wet.connect(this.master);
+      const dry = ctx.createGain(); dry.gain.value = .55; dry.connect(this.master);
+      this.bus = ctx.createGain(); this.bus.connect(dry); this.bus.connect(conv);
+      const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 760; f.Q.value = .5;
+      this.padG = ctx.createGain(); this.padG.gain.value = .55; f.connect(this.padG); this.padG.connect(this.bus);
+      const lfo = ctx.createOscillator(); lfo.frequency.value = .06; const lg = ctx.createGain(); lg.gain.value = 320; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+      this.osc = [];
+      for (let v = 0; v < 4; v++) for (const det of [-7, 7]) {
+        const o = ctx.createOscillator(); o.type = v === 0 ? "triangle" : "sawtooth"; o.detune.value = det; o.frequency.value = CH[0][v];
+        const g = ctx.createGain(); g.gain.value = v === 0 ? .09 : .03; o.connect(g); g.connect(f); o.start(); this.osc.push(o);
+      }
+    },
+    ir(sec) { const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); } return b; },
+    level(v) { if (!this.ctx) return; const t = this.ctx.currentTime; this.master.gain.cancelScheduledValues(t); this.master.gain.setTargetAtTime(this.on ? v : 0, t, .5); },
+    chord(i) { if (!this.ctx) return; const t = this.ctx.currentTime, c = CH[i % CH.length]; this.osc.forEach((o, k) => o.frequency.setTargetAtTime(c[Math.floor(k / 2)], t, .7)); },
+    noise(d) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * d, c.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; },
+    whoosh() { if (!this.ctx || !this.on) return; const c = this.ctx, t = c.currentTime, s = this.noise(1.6), bp = c.createBiquadFilter(), g = c.createGain();
+      bp.type = "bandpass"; bp.Q.value = 1.2; bp.frequency.setValueAtTime(260, t); bp.frequency.exponentialRampToValueAtTime(2600, t + 1.1);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .55); g.gain.linearRampToValueAtTime(0, t + 1.5);
+      s.connect(bp); bp.connect(g); g.connect(this.bus); s.start(t); },
+    deny() { if (!this.ctx || !this.on) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+      o.type = "square"; o.frequency.setValueAtTime(740, t); o.frequency.exponentialRampToValueAtTime(330, t + .16);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.07, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .2);
+      o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + .22); },
+    chime() { if (!this.ctx || !this.on) return; const c = this.ctx, t = c.currentTime;
+      [523.25, 783.99, 1046.5, 1567.98].forEach((fq, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = "sine"; o.frequency.value = fq;
+        g.gain.setValueAtTime(.0001, t + i * .07); g.gain.exponentialRampToValueAtTime(.07 / (i + 1), t + i * .07 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .07 + 3.2);
+        o.connect(g); g.connect(this.bus); o.start(t + i * .07); o.stop(t + 3.5); }); },
+  };
+
+  // ───────── optional rehearsal voice (system speech; not captured by the WebM recorder) ─────────
+  let tts = false;
+  const voice = () => { const vs = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
+    return vs.find((v) => /natural|online/i.test(v.name) && /aria|jenny|guy|ava|andrew|emma/i.test(v.name)) || vs.find((v) => /google us/i.test(v.name)) || vs[0]; };
+  const speak = (x) => { if (!tts || !("speechSynthesis" in window)) return; const u = new SpeechSynthesisUtterance(x); const v = voice(); if (v) u.voice = v; u.rate = 1.02; speechSynthesis.speak(u); };
+
+  // ───────── scene renderers: everything that moves is a function of the scene's local time ─────────
+  const ringC = 2 * Math.PI * 285;
+  const R = {};
+  R.s1 = (t) => { const s = Math.floor(t * 37); $("#clock").textContent = `T+00:${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+  R.s2 = (t) => { const p = prog(t, 3.2, 4.2) * (D.crs / D.n); $("#ringfg").style.strokeDasharray = `${ringC}`; $("#ringfg").style.strokeDashoffset = `${ringC * (1 - p)}`;
+    $("#gpct").textContent = `${Math.round(p * 100)}%`; };
+  // terminal replay of the real report
+  let termKey = "";
+  R.s4 = (t) => {
+    const r = D.rep, v = r.verification, a = r.agent, sp = (r.spec || [])[0] || {};
+    const legit = v.benign + v.tricky_benign + v.generic_benign, legitOk = legit - v.benign_blocked - v.tricky_benign_blocked - v.generic_benign_blocked;
+    const cmd = `python -m tourniquet.cli patch ${r.cve} --agent ${a.version}`;
+    const nC = Math.min(cmd.length, Math.max(0, Math.floor((t - 0.3) / 0.042)));
+    const cnt = (k, t0, d) => Math.round(k * prog(t, t0, d));
+    const L = [
+      [0, `<span class="p">❯ </span><span class="c">${esc(cmd.slice(0, nC))}</span>`],
+      [3.0, `<span class="d">[1/4]</span> fetching the advisory and the fix for <span class="s">${r.cve}</span>`],
+      [4.3, `<span class="d">      ↳</span> ${(r.inputs.advisory_sources || []).length} advisory sources · ${r.inputs.advisory_chars.toLocaleString("en")} chars<span class="d">${r.inputs.diff_chars ? "" : " · no fix diff published"}</span>`],
+      [6.6, `<span class="d">[2/4]</span> agent <span class="v">${a.version}</span> is writing the patch <span class="d">(advisory + fix diff + vendor code)</span>`],
+      [8.8, `<span class="d">      ↳ spec</span>  <span class="y">${esc(sp.vuln_class)}</span> · ${esc(sp.surface_scope)} · ${esc((sp.methods || []).join("/"))} · ${esc((sp.input_locations || []).join(","))}`],
+      [11.6, `<span class="d">      ↳</span> ${a.turns} turns · ${a.tests_used} self-tests · ${(r.rules || []).length} rules <span class="d">· ${esc(a.model.split("/").pop())}</span>`],
+      [20.4, `<span class="d">[3/4]</span> verifying the patch in <span class="s">Coraza</span> <span class="d">(no exploit needed)</span>`],
+      [21.2, `        attacks blocked      <span class="bad">${String(cnt(v.attacks_blocked, 21.2, 1.8)).padStart(3)} / ${v.attacks}</span>${t > 23 ? '  <span class="ok">✓</span>' : ""}`],
+      [23.4, `        evasion variants     <span class="bad">${String(cnt(v.mutations_blocked, 23.4, 2.6)).padStart(3)} / ${v.mutations}</span>${t > 26 ? '  <span class="ok">✓</span>' : ""}`],
+      [27.6, `        legitimate passed    <span class="ok">${String(cnt(legitOk, 27.6, 2.4)).padStart(3)} / ${legit}</span>${t > 30 ? '  <span class="ok">✓</span>' : ""}`],
+      [30.6, `<span class="d">[4/4]</span> writing the patch`],
+      [31.3, `<span class="ok">      ✓</span> ${r.cve}.count.conf  <span class="d">sha256 ${r.count_sha256.slice(0, 8)}…</span>`],
+      [31.9, `<span class="ok">      ✓</span> ${r.cve}.block.conf  <span class="d">sha256 ${r.block_sha256.slice(0, 8)}…</span>`],
+      [32.6, `<span class="d">      decision</span> <span class="ok">${r.decision}</span> <span class="d">· ship count mode first, then block</span>`],
+    ].filter(([at]) => t >= at).map(([, h]) => h);
+    const html = L.join("\n") + '<span class="caret"></span>';
+    if (html !== termKey) { termKey = html; $("#fterm").innerHTML = html; }
+    $$("#s4 .stp").forEach((e) => e.classList.toggle("lit", t >= Number(e.dataset.at)));
+  };
+  // architecture: nodes, edges and a packet travelling the main path
+  const ARCH = [["n1", .3], ["e1", .9], ["n2", 1.1], ["e2", 3.4], ["n3", 3.6], ["e3", 4.6], ["n4", 4.8], ["e4", 6.2], ["n5", 6.4], ["e5", 8.2], ["n6", 8.6], ["e6", 10.2], ["l6", 10.6], ["e7", 13.0], ["n7", 13.4]];
+  R.s5 = (t) => {
+    ARCH.forEach(([id, at]) => { const e = document.getElementById(id); if (id[0] === "e") { e.style.strokeDashoffset = `${1 - prog(t, at, .9)}`; e.style.opacity = t >= at ? 1 : 0; } else e.classList.toggle("show", t >= at); });
+    const p = $("#main"), L = p.getTotalLength(), k = ((t - 6.8) % 4.2) / 4.2;
+    if (t > 6.8) { const pt = p.getPointAtLength(L * ease(k)); $("#pk").setAttribute("cx", pt.x); $("#pk").setAttribute("cy", pt.y); }
+    else { $("#pk").setAttribute("cx", -50); }
+    $("#n2").classList.toggle("hl", t < 3.6);
+  };
+  // count -> block replay of the recorded gate traffic
+  const MUT = { M1: "URL-encode", M2: "double URL-encode", M3: "case swap", M4: "parameter reorder", M5: "parameter pollution", M6: "whitespace", M7: "GET → POST", M8: "path normalisation" };
+  const order = (reqs) => { const b = reqs.filter((r) => r.kind.startsWith("benign")), a = reqs.filter((r) => !r.kind.startsWith("benign")), o = [];
+    while (b.length || a.length) { o.push(...b.splice(0, 2)); if (a.length) o.push(a.shift()); } return o; };
+  const who = (r) => r.kind.startsWith("benign") ? `legitimate user <em>· ${r.kind.includes("auth") ? "signed in" : "anonymous"} · ${esc(r.id.split(".").pop().replace("+auth", ""))}</em>`
+    : r.kind === "probe" ? "hidden public exploit <em>· nuclei template</em>" : `evasion ${esc(r.id.split("~")[1])} <em>· ${esc(MUT[r.id.split("~")[1]] || "")}</em>`;
+  let streamKey = "", lastDeny = -1, prevTop = "";
+  R.s6 = (t, live) => {
+    const C0 = 1.0, CS = .36, SW = 10.0, B0 = 11.6, BS = .4;
+    const block = t >= SW + .6;
+    const ph = D.demo.phases[block ? "block" : "count"], reqs = order(ph.requests), t0 = block ? B0 : C0, st = block ? BS : CS;
+    const shown = reqs.map((r, i) => ({ r, a: t0 + i * st })).filter((x) => t >= x.a);
+    const rows = shown.slice(-11).reverse();
+    let ben = 0, atk = 0, denies = 0;
+    shown.forEach(({ r, a }) => { if (t >= a + .25) { if (r.kind.startsWith("benign")) { if (r.status === 200) ben++; } else { atk++; if (r.status === 403) denies++; } } });
+    const top = rows.length ? `${block}${rows[0].r.id}` : "", fresh = top !== prevTop;
+    const html = rows.map(({ r, a }, i) => { const atkR = !r.kind.startsWith("benign"), done = t >= a + .25;
+      return `<div class="rq${atkR ? " atk" : ""}${atkR && !block ? " lg" : ""}" style="${i || !fresh ? "animation:none" : ""}"><span class="m">${r.method}</span><span class="pa">${esc(r.path)}</span><span class="who">${who(r)}</span>` +
+        `<span class="tg ${atkR ? (block ? "atk" : "log") : "legit"}">${atkR ? (block ? "ATTACK" : "LOGGED") : "LEGIT"}</span><span class="st${done ? ` s${r.status}` : ""}">${done ? r.status : "···"}</span></div>`; }).join("");
+    const key = `${block}|${shown.length}|${ben}|${atk}`;
+    if (key !== streamKey) { streamKey = key; prevTop = top; $("#stream").innerHTML = html; }
+    if (live && block && denies > lastDeny) { if (lastDeny >= 0) A.deny(); lastDeny = denies; }
+    if (!block) lastDeny = 0;
+    const nB = reqs.filter((r) => r.kind.startsWith("benign")).length;
+    $("#tb").textContent = `${ben}/${nB}`; $("#ta").textContent = `${atk}/${reqs.length - nB}`;
+    $("#tas").textContent = block ? "Exploit + evasions · 403" : "Exploit + evasions · logged, 200";
+    $("#ta").className = block ? "red" : "amber";
+    $("#th").textContent = shown.length === reqs.length && t >= t0 + reqs.length * st ? ph.patch_hits : "—";
+    $("#mode").classList.toggle("block", block); $("#mv").textContent = block ? "BLOCK" : "COUNT";
+    $("#ms").textContent = block ? "hot-reloaded — no restart" : "log only — nothing blocked yet";
+    $("#flash").style.opacity = String(Math.max(0, 1 - Math.abs(t - (SW + .6)) / .7) * .9);
+  };
+  R.s7 = (t) => {
+    $$("#s7 .stamp").forEach((e) => e.classList.toggle("lit", t >= Number(e.dataset.at)));
+    $("#p16").textContent = Math.round(D.v42.s * prog(t, 15.4, 1.8)); $("#p50").textContent = Math.round(D.v42.n * prog(t, 15.0, 1.2));
+    const a = prog(t, 20.4, 1.6) * (D.crs / D.n), b = prog(t, 22.4, 1.4) * (D.tq / D.n);
+    $("#cb1").style.width = `${a * 100}%`; $("#cb2").style.width = `${b * 100}%`;
+    $("#pa").textContent = t >= 20.4 ? `${Math.round(a * 100)}%` : "—"; $("#pb").textContent = t >= 22.4 ? `${Math.round((D.crs / D.n + b) * 100)}%` : "—";
+  };
+  R.s8 = (t) => {
+    [[D.v42, "1", 1.0], [D.v43, "2", 1.5]].forEach(([p, i, at]) => { const k = prog(t, at, 1.8);
+      $(`#mf${i}`).style.width = `${(p.s / p.n) * 100 * k}%`; $(`#mv${i}`).textContent = `${Math.round(p.s * k)} / ${p.n}`;
+      $(`#mr${i}`).textContent = t >= at + 1.8 ? `${pct(p.s / p.n)} protected` : ""; });
+  };
+
+  // ───────── clock ─────────
+  let T = 0, playing = false, cur = -1, last = 0, subOn = -1, ended = false;
+  const sceneAt = (t) => { for (let i = S.length - 1; i >= 0; i--) if (t >= S[i].t0) return i; return 0; };
+  function activate(i, live) {
+    S.forEach((s, k) => { if (k !== i && s.el.classList.contains("on")) { s.el.classList.add("out"); setTimeout(() => s.el.classList.remove("on", "out"), live ? 900 : 0); } });
+    const s = S[i]; s.el.classList.remove("on", "out"); void s.el.offsetWidth; s.el.classList.add("on");
+    $("#chap").textContent = s.chap; $("#chap").style.opacity = s.chap ? 1 : 0;
+    const au = $$(".aur i"); s.col.forEach((c, k) => { au[k].style.background = c; });
+    termKey = ""; streamKey = ""; lastDeny = -1; prevTop = "";
+    $$("#dots button").forEach((b, k) => b.classList.toggle("cur", k === i));
+    if (live) { A.chord(i); A.whoosh(); if (i === 2 || i === S.length - 1) setTimeout(() => A.chime(), 250); }
+  }
+  const fmt = (x) => `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(Math.floor(x % 60)).padStart(2, "0")}`;
+  function frame(t, live) {
+    const i = sceneAt(t);
+    if (i !== cur) { cur = i; activate(i, live); }
+    const s = S[i], lt = t - s.t0;
+    if (R[s.id] && D.rep) R[s.id](lt, live);
+    const k = SUBS.findIndex((x) => t >= x.a && t < x.b);
+    if (k !== subOn) { subOn = k; const el = $("#subs"); if (k >= 0) { el.textContent = SUBS[k].x; el.classList.add("show"); if (live) speak(SUBS[k].x); } else el.classList.remove("show"); }
+    $("#bar").style.width = `${(t / TOTAL) * 100}%`;
+    $("#tc").textContent = `${fmt(t)} / ${fmt(TOTAL)}`; $("#ctl-t").textContent = `${fmt(t)} / ${fmt(TOTAL)}`;
+  }
+  function loop(now) {
+    if (playing) { T += Math.min(.5, (now - last) / 1000); if (T >= TOTAL) { T = TOTAL - .001; playing = false; ended = true; A.level(0); onEnd(); } frame(T, true); }
+    last = now; requestAnimationFrame(loop);
+  }
+  function play() { A.init(); if (A.ctx.state === "suspended") A.ctx.resume(); if (ended) seek(0); playing = true; ended = false; document.body.classList.remove("paused"); stage.classList.remove("paused"); A.level(.55);
+    if (tts) speechSynthesis.resume(); $("#b-play").textContent = "❚❚"; }
+  function pause() { playing = false; stage.classList.add("paused"); A.level(0); if (tts) speechSynthesis.pause(); $("#b-play").textContent = "▶"; }
+  function seek(t) { T = clamp(t, 0, TOTAL - .01); cur = -1; subOn = -1; if (tts) speechSynthesis.cancel(); frame(T, playing); }
+  let onEnd = () => {};
+
+  // ───────── recording to WebM (tab capture + generated sound + optional microphone) ─────────
+  async function record(withMic) {
+    A.init(); await A.ctx.resume();
+    let disp, mic;
+    try {
+      disp = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 60, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include" });
+      if (withMic) mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (e) { alert(`Recording was not started: ${e.message}`); return; }
+    if (mic) { const src = A.ctx.createMediaStreamSource(mic), g = A.ctx.createGain(); g.gain.value = 1.0; src.connect(g); g.connect(A.rec); }
+    const stream = new MediaStream([...disp.getVideoTracks(), ...A.rec.stream.getAudioTracks()]);
+    const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m));
+    const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 16000000, audioBitsPerSecond: 192000 });
+    const chunks = []; rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(chunks, { type: "video/webm" })); a.download = "tourniquet-film.webm"; a.click();
+      disp.getTracks().forEach((x) => x.stop()); if (mic) mic.getTracks().forEach((x) => x.stop()); document.body.classList.remove("rec"); };
+    document.body.classList.add("rec"); $("#ui").classList.add("hide"); seek(0); pause();
+    const cd = $("#count"); cd.style.display = "grid";
+    for (const n of ["3", "2", "1"]) { cd.textContent = n; await new Promise((r) => setTimeout(r, 900)); }
+    cd.style.display = "none"; await new Promise((r) => setTimeout(r, 300));
+    rec.start(1000); play();
+    onEnd = () => setTimeout(() => { rec.stop(); onEnd = () => {}; }, 1500);
+  }
+
+  // ───────── controls ─────────
+  const opt = () => { document.body.classList.toggle("nosubs", !$("#o-subs").checked); stage.classList.toggle("nosubs", !$("#o-subs").checked); A.on = $("#o-snd").checked; tts = $("#o-tts").checked; };
+  $("#dots").innerHTML = S.map((s, i) => `<button title="${esc(s.chap || s.id)}">${i + 1}</button>`).join("");
+  $$("#dots button").forEach((b, i) => b.addEventListener("click", () => seek(S[i].t0 + .01)));
+  $("#go").addEventListener("click", () => { opt(); $("#ui").classList.add("hide"); seek(0); play(); });
+  $("#rec-mic").addEventListener("click", () => { opt(); record(true); });
+  $("#rec-nomic").addEventListener("click", () => { opt(); record(false); });
+  $("#b-play").addEventListener("click", () => (playing ? pause() : play()));
+  $("#b-subs").addEventListener("click", () => { $("#o-subs").checked = !$("#o-subs").checked; opt(); });
+  $("#b-snd").addEventListener("click", () => { $("#o-snd").checked = !$("#o-snd").checked; opt(); A.level(playing ? .55 : 0); });
+  const fs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+  $("#b-fs").addEventListener("click", fs);
+  addEventListener("keydown", (e) => {
+    if (document.body.classList.contains("rec")) return;
+    const k = e.key.toLowerCase();
+    if (k === " ") { e.preventDefault(); if ($("#ui").classList.contains("hide")) playing ? pause() : play(); }
+    else if (k === "arrowright") seek(S[Math.min(S.length - 1, sceneAt(T) + 1)].t0 + .01);
+    else if (k === "arrowleft") seek(S[Math.max(0, sceneAt(T) - (T - S[sceneAt(T)].t0 < 1.5 ? 1 : 0))].t0 + .01);
+    else if (k === "f") fs();
+    else if (k === "s") $("#b-subs").click();
+    else if (k === "m") $("#b-snd").click();
+    else if (k === "h") document.body.classList.toggle("clean");
+    else if (k === "r") { seek(0); if (!playing) play(); }
+  });
+
+  load().then(() => {
+    requestAnimationFrame((n) => { last = n; requestAnimationFrame(loop); });
+    // ?at=SECONDS renders one still frame (posters, thumbnails, checks); ?clean hides the controls
+    if (Q.has("at")) { $("#ui").classList.add("hide"); stage.classList.add("still"); document.body.classList.add("clean"); seek(Number(Q.get("at")) || 0); }
+    else seek(0);
+    if (Q.has("nosubs")) { $("#o-subs").checked = false; opt(); }
+  });
+})();
+</script>
+</body>
+</html>
