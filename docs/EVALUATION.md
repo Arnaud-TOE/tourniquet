@@ -367,3 +367,19 @@ pools.
   `z-ai/glm-5.3-flash`, `minimaxai/minimax-m3.1-flash`, `stepfun-ai/step-5-preview`. Model selection is done on
   development data only: v4.3 with the three fastest (Kimi K3.1 Pro, Nemotron 3 Ultra, Step-5) on the 15 pool-E
   rows, judged in-process with twins v4 (development, never a result). The chosen model is part of the v4.3 freeze.
+- 2026-12-05 00:45–01:35 UTC — **v4.3 development check on pool E** with `nvidia/nemotron-3-ultra-550b-a55b`
+  (final code; development data, never a result; `data/pool-e/dev_v43_nemotron.json`): **8 of 15 rows protected**
+  (7 surgical: 26217, 32255, 42796, 42878, 53755, 53976, 71209; 1 auth gate: 61808), 2 benign hits (8237, 46339:
+  the model judged that the fix adds authentication and gated routes the template metadata does not class as
+  authentication flaws), 2 probes not blocked (50160, 63030), 3 abstentions (55229 not patchable, 65442 advisory too
+  thin, 56270 no rule left after the checks). Agent v4.2 protected 5 of these rows on its held-out run. Kimi K3.1
+  Pro (HTTP 503 on most calls) and Step-5 (HTTP 504 on long requests) could not complete rows and were dropped.
+  Fixes found on these development rows: examples and self-twins the bare engine rejects (a multipart body that
+  does not parse) count neither way; a warning, then a merge-time drop, for auth gates on pre-login routes.
+- 2026-12-05 01:40 UTC — **agent v4.3 frozen**: `agent_v43.config_sha256` =
+  `0188b46a385e7e54a9680cc64918d38b26525b165f0ddd98c5495d23c9c2a385` (`python -m tourniquet.cli agent-hash
+  --version v4.3`), code at commit `b7e1288` (compiler with `robust` and `wp_rest`, lint, self-checks, merge
+  filters, NIM client and evaluator included), model `nvidia/nemotron-3-ultra-550b-a55b` on NVIDIA NIM,
+  temperature 0.2, twins v4. Held-out test, in this order: **E8 on pool F** (untouched since its freeze on
+  2026-12-04 13:25 UTC), then `refresh-live` and E8 on the live rows. For the paired comparison, the frozen agent
+  v4.2 (E7, Gemini) runs on the same pool-F rows after the Gemini quota reset (2026-12-05 08:10 UTC).
