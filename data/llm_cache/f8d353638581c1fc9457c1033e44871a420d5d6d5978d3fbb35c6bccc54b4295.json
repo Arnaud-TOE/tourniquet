@@ -1,0 +1,112 @@
+{
+ "request_sha256": "f8d353638581c1fc9457c1033e44871a420d5d6d5978d3fbb35c6bccc54b4295",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "Unauthenticated remote attackers can read arbitrary files on the server by calling /api/fs/read, /api/fs/stat, or /api/fs/raw with allowOutsideWorkspace=true and an absolute path in the path parameter, bypassing the workspace boundary check.",
+          "invariant": "The allowOutsideWorkspace=true query parameter must only be honored when accompanied by a valid, server-issued outsideFileGrant token that matches the requested file. Requests with allowOutsideWorkspace=true but no outsideFileGrant (or an invalid/empty one) must be rejected.",
+          "attacker_inputs": "Routes: GET /api/fs/read, GET /api/fs/stat, GET /api/fs/raw. Attacker supplies query parameters: allowOutsideWorkspace=true and path=<absolute_path> (e.g., /etc/passwd, C:\\Windows\\System32\\config\\SAM). The outsideFileGrant parameter is omitted or set to an empty/invalid value. The vulnerable code is in resolveReadPathFromContext (packages/web/server/lib/fs/routes.js:252-276) which, when allowOutsideWorkspace=true, calls resolveOutsideFileGrant with the token from req.query.outsideFileGrant. If the token is missing/empty, resolveOutsideFileGrant returns an error, but the advisory indicates this check was vacuous or bypassable in 1.11.7.",
+          "legitimate_traffic": "Legitimate traffic comes from the OpenChamber web UI (editor-only mode for files outside workspace) and the Electron desktop app (file dialog grants). Both send allowOutsideWorkspace=true only when they also have a valid outsideFileGrant token (minted via Electron IPC). Normal workspace file reads use allowOutsideWorkspace=false or omit the parameter. All legitimate requests are authenticated (session cookie or API key).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block requests to the three file-serving endpoints that attempt to use allowOutsideWorkspace=true without an outsideFileGrant token (parameter absent). The fix introduces the outsideFileGrant mechanism; any request with allowOutsideWorkspace=true but missing outsideFileGrant is an exploit attempt. Legitimate clients (web UI in editor-only mode, Electron app) always include a non-empty outsideFileGrant when using allowOutsideWorkspace=true.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/fs/read",
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "streq",
+             "value": "true",
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS:outsideFileGrant",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "Block requests to the three file-serving endpoints that attempt to use allowOutsideWorkspace=true with an empty or whitespace-only outsideFileGrant token. Legitimate clients always provide a valid non-empty token.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/fs/read",
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "streq",
+             "value": "true",
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS:outsideFileGrant",
+             "operator": "present"
+            },
+            {
+             "target": "ARGS:outsideFileGrant",
+             "operator": "rx",
+             "value": "^\\s*$",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-3588cee4-a14f-4d03-92c8-fb492b933eda"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 38587,
+   "candidatesTokenCount": 914,
+   "thoughtsTokenCount": 79
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

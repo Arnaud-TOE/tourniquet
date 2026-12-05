@@ -1,0 +1,177 @@
+{
+ "request_sha256": "9dc3f12d251b8ea06216ee3ac0801fd2a8b6411328d45421023658eafd2a4b9c",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "An unauthenticated attacker can read arbitrary files from the server filesystem by supplying file:// URLs to the /execute_js, /screenshot, /pdf, and /html endpoints.",
+          "invariant": "The /execute_js, /screenshot, /pdf, and /html endpoints must only accept http:// or https:// URLs; file:// URLs (and any other non-http(s) schemes) must be rejected.",
+          "attacker_inputs": "The four endpoints (/execute_js, /screenshot, /pdf, /html) accept a URL parameter (exact parameter name not disclosed in advisory; likely 'url', 'target_url', or similar) via JSON body, form body, or query string. The attacker supplies a file:// URL (e.g., file:///etc/passwd, file:///proc/self/environ).",
+          "legitimate_traffic": "Authenticated or unauthenticated users send http:// or https:// URLs to these endpoints for legitimate crawling, screenshot, PDF, or HTML extraction tasks. No legitimate use case involves file:// URLs.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block file:// URLs sent to the four vulnerable endpoints. The advisory confirms these endpoints accept file:// URLs leading to LFI. Since the exact parameter name is unknown, match the file:// scheme in the two most common parameter names (url, target_url) and in the raw request body for these specific routes. Legitimate traffic only uses http:// or https://.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^file:",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:target_url",
+             "operator": "rx",
+             "value": "^file:",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "file\\s*:\\s*//",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/execute_js",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"file:///etc/passwd\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/screenshot",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"target_url\": \"file:///proc/self/environ\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"source\": \"file:///app/config.yaml\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/html?url=file:///etc/shadow",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/execute_js",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://example.com\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/screenshot",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"target_url\": \"http://localhost:3000/page\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"source\": \"https://docs.example.com/guide\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/html?url=https://news.example.com/article",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call-acb15bd5-5ee8-42d4-8f86-da2d97faa148"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7002,
+   "candidatesTokenCount": 1899,
+   "thoughtsTokenCount": 952
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

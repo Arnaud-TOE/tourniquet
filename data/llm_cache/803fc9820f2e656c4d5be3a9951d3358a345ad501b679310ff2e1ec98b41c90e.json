@@ -1,0 +1,203 @@
+{
+ "request_sha256": "803fc9820f2e656c4d5be3a9951d3358a345ad501b679310ff2e1ec98b41c90e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "Attacker injects SQL via the author__not_in parameter (exposed via REST API as author_exclude) on WordPress REST API endpoints, potentially amplified by batch endpoint route confusion to reach vulnerable code paths.",
+          "invariant": "The author_exclude/author__not_in parameter must only contain integer author IDs. No SQL metacharacters, keywords in injection context, or syntax are ever legitimate.",
+          "attacker_inputs": "REST API endpoints under /wp-json/wp/v2/ (posts, pages, custom post types) that accept author_exclude or author__not_in parameter via query string or JSON body. The batch endpoint /wp-json/batch/v1 (POST) may route sub-requests to these endpoints with malicious values. Parameter names: author_exclude, author__not_in (read as ARGS:author_exclude, ARGS:author__not_in from query, form, or JSON at any depth).",
+          "legitimate_traffic": "Authenticated and unauthenticated users querying posts, pages, or custom post types with valid author_exclude/author__not_in values (e.g., ?author_exclude=1,2,3 or JSON {\"author_exclude\": [1, 2, 3]}). Batch requests with legitimate sub-requests. All normal REST API traffic must continue working.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The author_exclude parameter (mapping to WP_Query's author__not_in) is vulnerable to SQL injection. The fix validates integer-only values. Block SQL injection patterns (quotes, semicolons, comments, parentheses, UNION/SELECT/INSERT/UPDATE/DELETE/DROP/OR/AND in injection context) while allowing legitimate comma-separated integers. Covers all REST API routes under /wp-json/wp/v2/ where this parameter is accepted.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/wp-json/wp/v2/",
+           "conditions": [
+            {
+             "target": "ARGS:author_exclude",
+             "operator": "rx",
+             "value": "(?i)(\\b(union|select|insert|update|delete|drop)\\b\\s*\\(|[;'\"\\-()=]|--|/\\*|\\bor\\b\\s*\\d|\\band\\b\\s*\\d)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The author__not_in parameter (direct WP_Query parameter) is also vulnerable when passed via REST API. Same SQL injection patterns as author_exclude.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/wp-json/wp/v2/",
+           "conditions": [
+            {
+             "target": "ARGS:author__not_in",
+             "operator": "rx",
+             "value": "(?i)(\\b(union|select|insert|update|delete|drop)\\b\\s*\\(|[;'\"\\-()=]|--|/\\*|\\bor\\b\\s*\\d|\\band\\b\\s*\\d)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The batch endpoint (/wp-json/batch/v1) accepts POST requests with a JSON array of sub-requests. Each sub-request can target vulnerable REST API endpoints with malicious author_exclude/author__not_in values. Inspect the raw request body for SQL injection patterns in these parameter names within the batch payload.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/wp-json/batch/v1",
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)(author_exclude|author__not_in)\\s*[:=]\\s*[^,\\]}]*(\\b(union|select|insert|update|delete|drop)\\b\\s*\\(|[;'\"\\-()=]|--|/\\*|\\bor\\b\\s*\\d|\\band\\b\\s*\\d)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author_exclude=1 UNION SELECT user_pass FROM wp_users"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/pages?author_exclude=1; DROP TABLE wp_users--"
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/wp/v2/posts",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"author_exclude\": [1, \"2 OR 1=1\"]}"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=1' OR '1'='1"
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/batch/v1",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"requests\": [{\"method\": \"GET\", \"path\": \"/wp-json/wp/v2/posts?author_exclude=1 UNION SELECT 1,2,3\"}]}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author_exclude=1,2,3"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/pages?author_exclude=42"
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/wp/v2/posts",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"author_exclude\": [1, 2, 3]}"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in=5"
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/batch/v1",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"requests\": [{\"method\": \"GET\", \"path\": \"/wp-json/wp/v2/posts?author_exclude=1,2\"}]}"
+          },
+          {
+           "method": "HEAD",
+           "target": "/wp-json/wp/v2/pages?author_exclude=5"
+          }
+         ]
+        },
+        "id": "call-bdee0aaf-d64c-434e-a611-570cc8946bdf"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9839,
+   "candidatesTokenCount": 2220,
+   "thoughtsTokenCount": 705
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

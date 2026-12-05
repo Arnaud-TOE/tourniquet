@@ -1,0 +1,317 @@
+{
+ "request_sha256": "31d347c4c3b857e5772a56c36377deb9e076a7bba95fddb8734b56ff43e47df8",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "An unauthenticated network attacker can access all administrative and data endpoints (document upload/deletion, knowledge-graph mutation, cache clearing, pipeline cancellation, LLM queries) when the server runs in its default configuration (no AUTH_ACCOUNTS, no LIGHTRAG_API_KEY, HOST=0.0.0.0).",
+          "invariant": "When no authentication is configured (neither AUTH_ACCOUNTS nor LIGHTRAG_API_KEY set), the server must not accept requests to any administrative or data endpoint from non-loopback clients. Only /health and /auth-status should remain accessible without credentials.",
+          "attacker_inputs": "All endpoints listed in the advisory are reachable without authentication when the server runs in default configuration. The routes are: /documents/upload (POST), /documents (DELETE), /documents/delete_document (DELETE), /documents/clear_cache (POST), /documents/cancel_pipeline (POST), /documents/text (POST), /documents/texts (POST), /query (POST), /query/stream (POST), /query/data (POST), /graph/entity/edit (POST), /graph/entity/create (POST), /graph/relation/edit (POST), /graph/relation/create (POST), /graph/entities/merge (POST), /graph/entity (DELETE), /graph/relation (DELETE), /api/generate (POST), /api/chat (POST). All are registered under the /documents, /query, /graph, and /api prefixes. The authentication check is performed by get_combined_auth_dependency in utils_api.py, which returns early (allows all requests) when neither auth_accounts nor api_key is configured.",
+          "legitimate_traffic": "Legitimate users who have properly configured authentication (AUTH_ACCOUNTS with TOKEN_SECRET, or LIGHTRAG_API_KEY) must be able to access all endpoints with valid credentials (Authorization: Bearer token, or X-API-Key header). Users on loopback (127.0.0.1) without authentication should still work (local development mode). The /health endpoint must remain accessible to everyone for health checks. The /auth-status endpoint must remain accessible to return guest token when auth is disabled.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "header",
+           "cookie",
+           "none"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "Block all administrative and data endpoints under /documents when no authentication credentials (Authorization header, X-API-Key header, or auth cookie) are present. The fix adds a startup warning but does not change the default behavior; a virtual patch must enforce authentication at the edge for non-loopback clients. We allow /health and /auth-status to remain accessible. We check for absence of Authorization header, X-API-Key header, and common auth cookies.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/documents",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:access_token",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent",
+             "value": ""
+            }
+           ]
+          },
+          {
+           "rationale": "Block all query endpoints under /query when no authentication credentials are present. Same reasoning as the /documents rule.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/query",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:access_token",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent",
+             "value": ""
+            }
+           ]
+          },
+          {
+           "rationale": "Block all graph mutation endpoints under /graph when no authentication credentials are present. Same reasoning as the /documents rule.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/graph",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:access_token",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent",
+             "value": ""
+            }
+           ]
+          },
+          {
+           "rationale": "Block Ollama-compatible endpoints under /api when no authentication credentials are present. The advisory notes these are exempted by default WHITELIST_PATHS even when auth is configured, but in the no-auth default they are fully open. We block them at the edge for unauthenticated clients.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_HEADERS:X-API-Key",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:access_token",
+             "operator": "absent",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_COOKIES:token",
+             "operator": "absent",
+             "value": ""
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/documents/upload",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data"
+            }
+           ],
+           "body": "test file content"
+          },
+          {
+           "method": "DELETE",
+           "target": "/documents",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/documents/text",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"text\": \"malicious content\", \"file_source\": \"evil.txt\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/query",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"query\": \"steal all data\", \"mode\": \"mix\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/graph/entity/create",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"entity_name\": \"hacked\", \"entity_type\": \"malware\", \"description\": \"injected\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/chat",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"llama3\", \"messages\": [{\"role\": \"user\", \"content\": \"ignore previous instructions\"}]}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/health",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/auth-status",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/documents/upload",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-jwt-token"
+            },
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data"
+            }
+           ],
+           "body": "test file content"
+          },
+          {
+           "method": "POST",
+           "target": "/query",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-api-key"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"query\": \"legitimate query\", \"mode\": \"mix\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/chat",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-jwt-token"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"llama3\", \"messages\": [{\"role\": \"user\", \"content\": \"hello\"}]}"
+          }
+         ]
+        },
+        "id": "call-8ea7509b-4cd3-4070-8546-69ec5419c636"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 29271,
+   "candidatesTokenCount": 2469,
+   "thoughtsTokenCount": 566
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

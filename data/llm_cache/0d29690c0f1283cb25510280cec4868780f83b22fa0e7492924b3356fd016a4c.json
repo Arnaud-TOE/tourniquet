@@ -1,0 +1,176 @@
+{
+ "request_sha256": "0d29690c0f1283cb25510280cec4868780f83b22fa0e7492924b3356fd016a4c",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Attacker can bypass authentication on any endpoint by including specific internal API path substrings (/api/items/<id>/cover or /api/authors/<id>/image) in query parameters, leading to information disclosure and server crashes (DoS) when unauthenticated code accesses req.user properties.",
+          "invariant": "Authentication exemption must only apply to exact path matches of /api/items/<id>/cover and /api/authors/<id>/image (using req.path), not to substrings in req.originalUrl (which includes query parameters).",
+          "attacker_inputs": "Query parameters (any name) containing the unanchored regex patterns /api/items/[^/]+/cover or /api/authors/[^/]+/image. The vulnerable code reads req.originalUrl in Auth.js authNotNeeded function. Common parameter names used: r, redirect, url, callback, next, return, target.",
+          "legitimate_traffic": "Legitimate unauthenticated requests to the exact paths /api/items/<id>/cover and /api/authors/<id>/image (for cover art and author images). Authenticated requests to all other API endpoints. Normal query parameters that do not contain these specific internal API paths.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The authentication middleware uses unanchored regex on req.originalUrl. Attackers inject internal API paths via the 'r' parameter (as shown in advisory) to bypass auth. This rule blocks requests where the 'r' parameter contains these patterns after full URL decoding.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:r",
+             "operator": "rx",
+             "value": "(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)items(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)cover|(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)authors(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)image",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Attackers also use 'redirect' parameter to inject the malicious paths. Block when 'redirect' parameter contains the patterns.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:redirect",
+             "operator": "rx",
+             "value": "(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)items(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)cover|(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)authors(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)image",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Attackers use 'url' parameter to inject the malicious paths. Block when 'url' parameter contains the patterns.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)items(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)cover|(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)authors(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)image",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Attackers use 'callback' parameter to inject the malicious paths. Block when 'callback' parameter contains the patterns.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:callback",
+             "operator": "rx",
+             "value": "(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)items(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)cover|(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)authors(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)image",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Defense-in-depth: catch any encoding level in the raw query string for requests to /api/ prefix (where most vulnerable endpoints reside). Uses a regex matching literal '/' or any number of '%25' sequences followed by '2F'.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "QUERY_STRING",
+             "operator": "rx",
+             "value": "(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)items(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)cover|(?:/|%(?:25)*2F)api(?:/|%(?:25)*2F)authors(?:/|%(?:25)*2F)[^/]+(?:/|%(?:25)*2F)image",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-dc6d44e2-e197-4d83-a557-cbd210f3ffe2"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15618,
+   "candidatesTokenCount": 6873,
+   "thoughtsTokenCount": 5420
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

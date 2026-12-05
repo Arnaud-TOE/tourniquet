@@ -1,0 +1,111 @@
+{
+ "request_sha256": "21f7aa06fa57ebff54e79af1e90abe8392e00dea486063610d20646e4464dd80",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "other",
+          "capability": "An unauthenticated attacker can inject arbitrary InfraConfig keys (including JWT_SECRET, SESSION_SECRET, and other security-critical configuration) via mass assignment on the POST /v1/onboarding/config endpoint, because the global ValidationPipe lacks whitelist:true and the service layer iterates all DTO properties without restricting to allowed onboarding keys.",
+          "invariant": "The onboarding endpoint must only accept configuration keys explicitly declared in the SaveOnboardingConfigRequest DTO (OAuth and SMTP settings). Security-critical keys such as JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME, RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES, TOKEN_SALT_COMPLEXITY must never be writable via this endpoint.",
+          "attacker_inputs": "POST /v1/onboarding/config (versioned API route). The attacker sends a JSON body containing legitimate DTO fields (e.g., VITE_ALLOWED_AUTH_PROVIDERS) plus extra properties not in the DTO: JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME, RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES, TOKEN_SALT_COMPLEXITY. The code reads these via Object.entries(dto) in infra-config.service.ts. The endpoint has no authentication guard (only rate-limiting).",
+          "legitimate_traffic": "Unauthenticated users completing initial onboarding on a fresh instance. They send only the legitimate onboarding fields (OAuth provider IDs/secrets, SMTP settings). No authentication headers are present. The endpoint is only reachable before onboarding completes (usersCount === 0).",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block mass-assignment of the most critical security keys (JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME) on the unauthenticated onboarding endpoint. These keys directly enable full server compromise via JWT/session forgery.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "target": "ARGS:JWT_SECRET",
+             "operator": "present",
+             "value": ""
+            },
+            {
+             "target": "ARGS:SESSION_SECRET",
+             "operator": "present",
+             "value": ""
+            },
+            {
+             "target": "ARGS:SESSION_COOKIE_NAME",
+             "operator": "present",
+             "value": ""
+            }
+           ]
+          },
+          {
+           "rationale": "Block mass-assignment of rate-limiting and cookie security keys (RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES) that allow disabling protections and downgrading cookie security.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "target": "ARGS:RATE_LIMIT_TTL",
+             "operator": "present",
+             "value": ""
+            },
+            {
+             "target": "ARGS:RATE_LIMIT_MAX",
+             "operator": "present",
+             "value": ""
+            },
+            {
+             "target": "ARGS:ALLOW_SECURE_COOKIES",
+             "operator": "present",
+             "value": ""
+            }
+           ]
+          },
+          {
+           "rationale": "Block mass-assignment of TOKEN_SALT_COMPLEXITY which weakens password hashing, completing coverage of all security-critical InfraConfigEnum keys injectable via this endpoint.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "target": "ARGS:TOKEN_SALT_COMPLEXITY",
+             "operator": "present",
+             "value": ""
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-f58e8380-6613-4503-9221-7f76a4ba74a7"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 23950,
+   "candidatesTokenCount": 844,
+   "thoughtsTokenCount": 41
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

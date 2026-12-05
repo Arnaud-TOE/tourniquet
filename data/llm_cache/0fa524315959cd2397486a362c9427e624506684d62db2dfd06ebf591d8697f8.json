@@ -1,0 +1,131 @@
+{
+ "request_sha256": "0fa524315959cd2397486a362c9427e624506684d62db2dfd06ebf591d8697f8",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "other",
+          "capability": "An unauthenticated attacker can inject arbitrary InfraConfig keys (including JWT_SECRET, SESSION_SECRET, and other security-critical configuration) via mass assignment on the POST /v1/onboarding/config endpoint, because the global ValidationPipe lacks whitelist:true and the service layer iterates all DTO properties without restricting to allowed onboarding keys.",
+          "invariant": "The onboarding endpoint must only accept configuration keys explicitly declared in the SaveOnboardingConfigRequest DTO (OAuth and SMTP settings). Security-critical keys such as JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME, RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES, TOKEN_SALT_COMPLEXITY must never be writable via this endpoint.",
+          "attacker_inputs": "POST /v1/onboarding/config (versioned API route). The attacker sends a JSON body containing legitimate DTO fields (e.g., VITE_ALLOWED_AUTH_PROVIDERS) plus extra properties not in the DTO: JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME, RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES, TOKEN_SALT_COMPLEXITY. The code reads these via Object.entries(dto) in infra-config.service.ts. The endpoint has no authentication guard (only rate-limiting).",
+          "legitimate_traffic": "Unauthenticated users completing initial onboarding on a fresh instance. They send only the legitimate onboarding fields (OAuth provider IDs/secrets, SMTP settings). No authentication headers are present. The endpoint is only reachable before onboarding completes (usersCount === 0).",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block mass-assignment of security-critical InfraConfig keys on the unauthenticated onboarding endpoint. The fix adds whitelist: true globally and filters keys in the service, but until deployed, we must reject requests containing known dangerous extra keys (JWT_SECRET, SESSION_SECRET, etc.) that are valid InfraConfigEnum values but not declared in SaveOnboardingConfigRequest.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/v1/onboarding/config",
+           "conditions": [
+            {
+             "target": "ARGS_NAMES",
+             "operator": "rx",
+             "value": "(?i)^(JWT_SECRET|SESSION_SECRET|SESSION_COOKIE_NAME|RATE_LIMIT_TTL|RATE_LIMIT_MAX|ALLOW_SECURE_COOKIES|TOKEN_SALT_COMPLEXITY)$"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/v1/onboarding/config",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"google,github\",\"GOOGLE_CLIENT_ID\":\"test\",\"GOOGLE_CLIENT_SECRET\":\"test\",\"JWT_SECRET\":\"ATTACKER_CONTROLLED_JWT_SECRET\",\"SESSION_SECRET\":\"ATTACKER_CONTROLLED_SESSION\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/onboarding/config",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"github\",\"GITHUB_CLIENT_ID\":\"test\",\"GITHUB_CLIENT_SECRET\":\"test\",\"SESSION_COOKIE_NAME\":\"attacker_cookie\",\"RATE_LIMIT_TTL\":\"0\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/onboarding/config",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"google\",\"GOOGLE_CLIENT_ID\":\"test\",\"GOOGLE_CLIENT_SECRET\":\"test\",\"ALLOW_SECURE_COOKIES\":\"false\",\"TOKEN_SALT_COMPLEXITY\":\"weak\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/v1/onboarding/config",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"google,github\",\"GOOGLE_CLIENT_ID\":\"myapp\",\"GOOGLE_CLIENT_SECRET\":\"secret123\",\"GITHUB_CLIENT_ID\":\"myapp\",\"GITHUB_CLIENT_SECRET\":\"secret456\",\"MAILER_SMTP_ENABLE\":\"true\",\"MAILER_SMTP_URL\":\"smtp://localhost:587\",\"MAILER_ADDRESS_FROM\":\"noreply@example.com\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/onboarding/config",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"github\",\"GITHUB_CLIENT_ID\":\"test\",\"GITHUB_CLIENT_SECRET\":\"test\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/onboarding/config",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"VITE_ALLOWED_AUTH_PROVIDERS\":\"google,microsoft\",\"GOOGLE_CLIENT_ID\":\"id\",\"GOOGLE_CLIENT_SECRET\":\"sec\",\"MICROSOFT_CLIENT_ID\":\"id\",\"MICROSOFT_CLIENT_SECRET\":\"sec\",\"MAILER_SMTP_ENABLE\":\"false\"}"
+          }
+         ]
+        },
+        "id": "call-c36807d5-c716-4e0d-9826-aa9a2616b458"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20333,
+   "candidatesTokenCount": 2590,
+   "thoughtsTokenCount": 1407
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

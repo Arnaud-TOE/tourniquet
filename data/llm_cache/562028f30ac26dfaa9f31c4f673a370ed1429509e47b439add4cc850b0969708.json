@@ -1,0 +1,70 @@
+{
+ "request_sha256": "562028f30ac26dfaa9f31c4f673a370ed1429509e47b439add4cc850b0969708",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can retrieve OAuth client secrets (Google, Microsoft, GitHub, Auth0) in cleartext by calling /api/v1/loginmethod with an organizationId parameter",
+          "invariant": "The /api/v1/loginmethod endpoint must require authentication; no anonymous access should be allowed to retrieve SSO configuration containing secrets",
+          "attacker_inputs": "GET /api/v1/loginmethod with organizationId query parameter (e.g., ?organizationId=org_123)",
+          "legitimate_traffic": "Authenticated users (with valid session cookie, Authorization header, or API token) accessing their organization's login methods",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory confirms /api/v1/loginmethod lacks authentication, allowing any unauthenticated caller to harvest OAuth client secrets via the organizationId parameter. The fix adds authentication so the route rejects every anonymous request. Blocking requests that carry no credential of any kind (no Authorization header, no session cookie, no API-key/token header or parameter) on this route enforces the invariant while allowing authenticated users through.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/loginmethod",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-8002982a-fac8-4528-a590-7fb13d93b84e"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8271,
+   "candidatesTokenCount": 396,
+   "thoughtsTokenCount": 30
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

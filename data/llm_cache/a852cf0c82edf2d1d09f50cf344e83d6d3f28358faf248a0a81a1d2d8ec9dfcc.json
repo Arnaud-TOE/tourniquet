@@ -1,0 +1,76 @@
+{
+ "request_sha256": "a852cf0c82edf2d1d09f50cf344e83d6d3f28358faf248a0a81a1d2d8ec9dfcc",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Unauthenticated attacker can trigger phpinfo() on a fresh FacturaScripts deployment by requesting /?phpinfo=TRUE, exposing full PHP configuration, environment variables (database credentials, API keys, secrets), filesystem paths, and loaded extensions.",
+          "invariant": "The installer endpoint must never expose phpinfo() or any debug information to unauthenticated users; the phpinfo feature has been removed entirely in the fix.",
+          "attacker_inputs": "Route: / (root path handled by Installer controller when app is uninstalled). Method: GET (primarily). Parameter: query parameter 'phpinfo' with value 'TRUE' (case-sensitive in vulnerable code: 'TRUE' === $this->request->query('phpinfo', '')).",
+          "legitimate_traffic": "Normal installation flow: GET / (shows installer UI), POST / (submits installation steps). Legitimate users never send phpinfo=TRUE parameter.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST",
+           "HEAD",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The vulnerable code in Core/Controller/Installer.php triggers phpinfo() when query parameter phpinfo equals 'TRUE'. The fix removes this feature entirely. Using path_match='route' with path='/' targets the root endpoint where the installer runs, blocking the attack without affecting other routes.",
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:phpinfo",
+             "operator": "rx",
+             "value": "(?i)^true$",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-e2af3b61-a416-4f6d-bd96-e7e1eeecf897"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8900,
+   "candidatesTokenCount": 813,
+   "thoughtsTokenCount": 380
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

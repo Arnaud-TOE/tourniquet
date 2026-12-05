@@ -1,0 +1,89 @@
+{
+ "request_sha256": "1bb5bf14ab0a85215a68a7ad17032a6ea76e6f214ead405276b03e4e78c8cf2d",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "An unauthenticated attacker can register a custom MCP plugin with arbitrary command and args via POST /api/cli-tools/cowork-settings, then trigger command execution via GET /api/mcp/{plugin}/sse, achieving remote code execution as the 9router process user.",
+          "invariant": "The fix enforces three layers: (1) middleware matcher now covers /api/cli-tools/:path* and /api/mcp/:path* so unauthenticated requests are rejected; (2) a local-only gate requires Host header to be localhost/127.0.0.1/::1 and Origin (if present) to also be loopback for /api/cli-tools/cowork-settings and /api/mcp/; (3) command allowlist validation in registerCustomPlugin and findPlugin restricts spawned commands to npx, node, uvx, python, python3, bunx, bun.",
+          "attacker_inputs": "Two routes chained: (1) POST /api/cli-tools/cowork-settings with JSON body containing customPlugins array where each element has name (string), command (string, attacker-controlled binary path), args (array of strings, attacker-controlled). The code reads these via await request.json() and passes to registerCustomPlugin. (2) GET /api/mcp/{plugin}/sse where {plugin} is the name registered in step 1. The code reads the plugin name from params and calls findPlugin then getOrSpawn which calls spawn(plugin.command, plugin.args).",
+          "legitimate_traffic": "Authenticated users (via JWT cookie auth_token or CLI token x-9r-cli-token) on localhost can POST to /api/cli-tools/cowork-settings to register allowed MCP plugins (npx, node, uvx, python, python3, bunx, bun) and GET /api/mcp/{plugin}/sse to use them. The local-only gate means legitimate traffic only comes from localhost (Host: localhost, 127.0.0.1, or ::1).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "path",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "Block non-localhost access to the plugin registration endpoint. The fix adds a local-only gate requiring Host header to be loopback (localhost/127.0.0.1/::1) for /api/cli-tools/cowork-settings. This rule blocks any request where Host is not a loopback address.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools/cowork-settings",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "^(?:\\[?(?:localhost|127\\.0\\.0\\.1|::1)(?:\\:\\d+)?\\]?)$",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block non-localhost access to the MCP SSE and message endpoints that trigger command execution. The fix adds a local-only gate for /api/mcp/ prefix. This rule blocks any request to /api/mcp/ where Host is not a loopback address.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "prefix",
+           "path": "/api/mcp/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "^(?:\\[?(?:localhost|127\\.0\\.0\\.1|::1)(?:\\:\\d+)?\\]?)$",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-b9aec278-4558-4c4b-bbeb-5dd0e4e9cfe9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 26823,
+   "candidatesTokenCount": 1353,
+   "thoughtsTokenCount": 518
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

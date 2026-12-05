@@ -1,0 +1,76 @@
+{
+ "request_sha256": "2d227ccc05535688b38756b1892b96c6a4679266f37306e914593a9654bdafec",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Unauthenticated attacker can trigger phpinfo() on a fresh FacturaScripts deployment by requesting /?phpinfo=TRUE, exposing full PHP configuration, environment variables (database credentials, API keys, secrets), filesystem paths, and loaded extensions.",
+          "invariant": "The installer endpoint must never expose phpinfo() or any debug information to unauthenticated users; the phpinfo feature has been removed entirely in the fix.",
+          "attacker_inputs": "Route: / (root path handled by Installer controller when app is uninstalled). Method: GET (primarily). Parameter: query parameter 'phpinfo' with value 'TRUE' (case-sensitive in vulnerable code: 'TRUE' === $this->request->query('phpinfo', '')).",
+          "legitimate_traffic": "Normal installation flow: GET / (shows installer UI), POST / (submits installation steps). Legitimate users never send phpinfo=TRUE parameter.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST",
+           "HEAD",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The vulnerable code in Core/Controller/Installer.php triggers phpinfo() when query parameter phpinfo equals 'TRUE'. The fix removes this feature entirely. Using path_match='route' with path='/index.php' targets the PHP front controller that handles the root request and routes to the Installer controller, blocking the attack.",
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/index.php",
+           "conditions": [
+            {
+             "target": "ARGS:phpinfo",
+             "operator": "rx",
+             "value": "(?i)^true$",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-3a7e120c-7519-4485-83c7-be2d83180e40"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9914,
+   "candidatesTokenCount": 1068,
+   "thoughtsTokenCount": 626
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

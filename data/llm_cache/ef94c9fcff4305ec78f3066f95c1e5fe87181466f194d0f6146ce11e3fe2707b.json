@@ -1,0 +1,256 @@
+{
+ "request_sha256": "ef94c9fcff4305ec78f3066f95c1e5fe87181466f194d0f6146ce11e3fe2707b",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make the server fetch arbitrary URLs via the url query parameter, reaching internal services, cloud metadata endpoints (169.254.169.254), private network resources, and localhost.",
+          "invariant": "The url parameter must point to the configured S3 storage endpoint (hostname must match env.S3_ENDPOINT or a subdomain thereof).",
+          "attacker_inputs": "GET /api/download/attatchment?url=<attacker-controlled-url>&filename=<optional> — the url parameter is read from req.query.url and passed directly to fetch().",
+          "legitimate_traffic": "Unauthenticated users downloading attachments from the legitimate S3-compatible storage endpoint (e.g. https://bucket.s3.amazonaws.com/key, https://minio.internal.company.com/bucket/key). The endpoint remains public after the fix.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF payloads targeting internal IP ranges (RFC1918, loopback, link-local, cloud metadata), localhost, IPv6 loopback, and common private hostnames/TLDs. The fix restricts the url parameter to the configured S3 endpoint; since the WAF cannot know that endpoint, we deny known dangerous destinations that legitimate S3 URLs never use. Covers all HTTP methods for defense in depth.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/download/attatchment",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(^|[^a-z0-9.-])(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)|192\\.168\\.|127\\.|169\\.254\\.|\\[::1\\]|\\[::ffff:127\\.|^localhost($|:)|//localhost($|:)|\\.internal($|:|/)|\\.local($|:|/)|\\.lan($|:|/)|\\.corp($|:|/)|\\.home($|:|/)|\\.private($|:|/)|metadata\\.google\\.internal|169\\.254\\.169\\.254",
+             "negate": false,
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block non-HTTP/HTTPS schemes (file://, ftp://, gopher://, dict://, ldap://, etc.) that fetch() would reject but could indicate malicious intent or cause errors. Legitimate S3 URLs always use https:// (or http:// for local MinIO).",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/download/attatchment",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(file|ftp|gopher|dict|ldap|ldaps|tftp|ssh|telnet|jar|netdoc|mailto|news|nntp|tel|sip|sips|urn|data|javascript|vbscript|ws|wss):",
+             "negate": false,
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block absolute URLs to arbitrary external hosts not matching common S3/storage hostname patterns. The fix validates the hostname against the configured S3 endpoint; since the WAF cannot know that endpoint, we allow-list common S3/storage hostname patterns (AWS S3, Google Cloud Storage, MinIO, generic 's3'/'storage'/'minio' in hostname) and deny other absolute URLs. Legitimate S3 URLs typically contain these patterns.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/download/attatchment",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^https?://",
+             "negate": false,
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "s3\\.|\\.s3\\.|\\.amazonaws\\.com|\\.googleapis\\.com|storage\\.googleapis\\.com|minio|\\.minio\\.|s3-|dualstack|\\.storage\\.|\\.blob\\.|\\.s3\\.",
+             "negate": true,
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://10.0.0.1/admin",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://172.16.0.1:8080",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://192.168.1.1/config",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://localhost:8080/secret",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://internal.service.corp/private",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/download/attatchment",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "url=http://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://[::1]/secret",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=file:///etc/passwd",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=gopher://internal.server/_GET%20/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://attacker.example.com/steal",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://evil.com/ssrf",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://my-bucket.s3.amazonaws.com/path/to/file.pdf",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://minio.example.com/bucket/object.txt",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://storage.googleapis.com/bucket/file.png",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://s3.us-west-2.amazonaws.com/bucket/key&filename=report.pdf",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://custom-s3.endpoint.com/bucket/file.zip",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://bucket.s3.dualstack.us-east-1.amazonaws.com/key",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://minio.local:9000/bucket/file.pdf",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/download/attatchment",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "url=https://bucket.s3.amazonaws.com/key&filename=test.pdf"
+          }
+         ]
+        },
+        "id": "call-e6dd143b-a0c1-43ca-841a-c7df66920c73"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 13592,
+   "candidatesTokenCount": 4966,
+   "thoughtsTokenCount": 3021
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

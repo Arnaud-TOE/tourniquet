@@ -1,0 +1,68 @@
+{
+ "request_sha256": "ccf7ed69214ed003ddbf54ea42ea1d8b8c66f0ed0ba1327a1deb0bafd6cd1f29",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can retrieve OAuth client secrets (Google, Microsoft, GitHub, Auth0) in cleartext by providing an organizationId parameter to /api/v1/loginmethod",
+          "invariant": "The /api/v1/loginmethod endpoint must require authentication; no anonymous access should be allowed to retrieve SSO configuration with secrets",
+          "attacker_inputs": "GET/POST /api/v1/loginmethod with organizationId query parameter (e.g., ?organizationId=org_123) or JSON/form body",
+          "legitimate_traffic": "Authenticated users (with valid session cookie, Authorization header, or API key) accessing their own organization's login methods",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The /api/v1/loginmethod endpoint exposes OAuth client secrets in cleartext. The fix adds authentication so anonymous requests are rejected. Block any request to this route that carries no credential of any kind (no Authorization header, no session cookie, no API key header/param). Covers GET, HEAD, POST, OPTIONS.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/loginmethod",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-080640f4-a9c8-4a2b-afbf-609f710c7b9d"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10233,
+   "candidatesTokenCount": 984,
+   "thoughtsTokenCount": 630
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

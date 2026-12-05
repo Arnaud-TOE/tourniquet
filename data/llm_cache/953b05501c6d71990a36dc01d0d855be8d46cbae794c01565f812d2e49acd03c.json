@@ -1,0 +1,61 @@
+{
+ "request_sha256": "953b05501c6d71990a36dc01d0d855be8d46cbae794c01565f812d2e49acd03c",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "other",
+          "capability": "An unauthenticated attacker can inject arbitrary InfraConfig keys (including JWT_SECRET, SESSION_SECRET, and other security-critical configuration) via mass assignment on the POST /v1/onboarding/config endpoint, because the global ValidationPipe lacks whitelist:true and the service layer iterates all DTO properties without restricting to allowed onboarding keys.",
+          "invariant": "The onboarding endpoint must only accept configuration keys explicitly declared in the SaveOnboardingConfigRequest DTO (OAuth and SMTP settings). Security-critical keys such as JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME, RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES, TOKEN_SALT_COMPLEXITY must never be writable via this endpoint.",
+          "attacker_inputs": "POST /v1/onboarding/config (versioned API route). The attacker sends a JSON body containing legitimate DTO fields (e.g., VITE_ALLOWED_AUTH_PROVIDERS) plus extra properties not in the DTO: JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME, RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES, TOKEN_SALT_COMPLEXITY. The code reads these via Object.entries(dto) in infra-config.service.ts. The endpoint has no authentication guard (only rate-limiting).",
+          "legitimate_traffic": "Unauthenticated users completing initial onboarding on a fresh instance. They send only the legitimate onboarding fields (OAuth provider IDs/secrets, SMTP settings). No authentication headers are present. The endpoint is only reachable before onboarding completes (usersCount === 0).",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block mass-assignment of all security-critical InfraConfig keys on the unauthenticated onboarding endpoint by rejecting any request containing parameter names that are valid InfraConfigEnum values but not declared in SaveOnboardingConfigRequest. The fix adds whitelist: true globally and filters keys in the service; this rule mirrors that protection at the edge.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "target": "ARGS_NAMES",
+             "operator": "rx",
+             "value": "(?i)^(JWT_SECRET|SESSION_SECRET|SESSION_COOKIE_NAME|RATE_LIMIT_TTL|RATE_LIMIT_MAX|ALLOW_SECURE_COOKIES|TOKEN_SALT_COMPLEXITY)$"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-8c63a8c4-b22d-4561-b33c-2156ce2e0183"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 25041,
+   "candidatesTokenCount": 10824,
+   "thoughtsTokenCount": 10244
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

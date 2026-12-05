@@ -1,0 +1,66 @@
+{
+ "request_sha256": "dffecb5bf12094620f7a8ed6bc8baa8dffeab34bd77e7c1a9ae4172193d75a23",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attacker can enumerate and read any conversation message (including restricted/member-only/moderation content) via the /ccm/frontend/conversations/message_detail endpoint.",
+          "invariant": "The message_detail endpoint must require a valid authenticated session (or API credential) before returning any conversation message content.",
+          "attacker_inputs": "GET /ccm/frontend/conversations/message_detail with a message ID parameter (likely 'message_id', 'id', or 'cID') in the query string. No authentication headers/cookies sent.",
+          "legitimate_traffic": "Authenticated Concrete CMS users (editors, admins, members) accessing their own conversation messages via the same endpoint with a valid session cookie or API token.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "query",
+           "cookie",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory confirms the /ccm/frontend/conversations/message_detail endpoint returns full message content without any authentication check. The fix adds authentication: after the fix, every anonymous request to this route must be rejected. An auth gate (CREDENTIALS absent) blocks requests that carry no credential of any kind (no session cookie, no Authorization header, no API key header/param). This covers GET/HEAD (reads) and POST (if the endpoint accepts it).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/ccm/frontend/conversations/message_detail",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-e1037f5a-c0eb-46f9-8762-3205b0841141"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7652,
+   "candidatesTokenCount": 470,
+   "thoughtsTokenCount": 81
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

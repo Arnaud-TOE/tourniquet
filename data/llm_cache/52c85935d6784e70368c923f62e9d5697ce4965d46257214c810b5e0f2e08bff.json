@@ -1,0 +1,101 @@
+{
+ "request_sha256": "52c85935d6784e70368c923f62e9d5697ce4965d46257214c810b5e0f2e08bff",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "Attacker injects arbitrary SQL via the `author__not_in` parameter in WP_Query, which is exposed through REST API endpoints (posts, users, etc.). In WordPress 6.9+, this combines with a batch-route confusion flaw in the REST API batch endpoint to achieve Remote Code Execution.",
+          "invariant": "The `author__not_in` parameter must only accept arrays of integers (author IDs). SQL injection syntax (quotes, comments, semicolons, UNION/SELECT with meta-characters) must be rejected. The batch endpoint must not allow route confusion via path traversal (`../`) or absolute URLs in the request body.",
+          "attacker_inputs": "1) REST API endpoints that accept `author__not_in` (e.g., `/wp-json/wp/v2/posts`, `/wp-json/wp/v2/users`, `/wp-json/wp/v2/pages`, and custom endpoints using WP_Query). Parameter read via `WP_REST_Request::get_param('author__not_in')` from query string, JSON body, or form body. 2) REST API batch endpoint (typically `/wp-json/batch/v1`, POST) which accepts a JSON body; attackers inject path traversal or absolute URLs in the batched request paths.",
+          "legitimate_traffic": "Authenticated and unauthenticated users querying posts/users with legitimate `author__not_in` values (arrays of integers only, e.g., `?author__not_in[]=1&author__not_in[]=5` or JSON `{\"author__not_in\": [2, 3]}`). Legitimate batch requests with valid relative REST API paths (e.g., `/wp/v2/posts`, `/wp/v2/users/me`).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SQL injection syntax in the `author__not_in` parameter across all routes. The parameter must only contain integers; attack payloads contain quotes, semicolons, SQL comments, or SQL keywords combined with meta-characters. Use urlDecodeUni to catch double-encoding. Apply globally (path_match=any) because the parameter may appear on any REST endpoint using WP_Query.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:author__not_in",
+             "operator": "rx",
+             "value": "(?i)([\"'`;]|--|/\\*|\\*/|\\bunion\\b.*\\bselect\\b|\\bselect\\b.*\\bfrom\\b|\\binsert\\b.*\\binto\\b|\\bupdate\\b.*\\bset\\b|\\bdelete\\b.*\\bfrom\\b|\\bdrop\\b|\\balter\\b|\\bcreate\\b|\\bload_file\\b|\\boutfile\\b|\\bdumpfile\\b|\\bbenchmark\\b|\\bsleep\\b|\\bwaitfor\\b|\\bdelay\\b|\\bor\\b\\s*\\d+\\s*=\\s*\\d+|\\band\\b\\s*\\d+\\s*=\\s*\\d+|\\bxor\\b|\\bis\\b\\s*null|\\blike\\b|\\bregexp\\b|\\bbetween\\b|\\bin\\b\\s*\\(|\\bexists\\b|\\(\\s*select)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block batch endpoint route confusion: the batch endpoint (identified by 'batch' in the route per the advisory) accepts a JSON body. Attackers inject path traversal sequences (`../`) or absolute URLs (`http://`, `https://`, `//`) in the batched request paths to reach unintended routes. Match the raw request body for these patterns. Use urlDecodeUni for double-encoding. Apply to all methods on routes containing 'batch'.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/batch",
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)(\\.\\.|[a-z][a-z0-9+.-]*://|//)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-680b5133-a29e-4e88-a351-ac5ca6c710bd"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15057,
+   "candidatesTokenCount": 4493,
+   "thoughtsTokenCount": 3445
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

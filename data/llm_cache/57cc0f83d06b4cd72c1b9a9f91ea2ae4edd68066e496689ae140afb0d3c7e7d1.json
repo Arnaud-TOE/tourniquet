@@ -1,0 +1,236 @@
+{
+ "request_sha256": "57cc0f83d06b4cd72c1b9a9f91ea2ae4edd68066e496689ae140afb0d3c7e7d1",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "An unauthenticated attacker can read arbitrary files from the server filesystem by passing file:// URLs to the Docker API endpoints (/execute_js, /screenshot, /pdf, /html).",
+          "invariant": "The Docker API endpoints must only accept http:// or https:// URLs; file:// URLs (and any other non-HTTP schemes) must be rejected.",
+          "attacker_inputs": "The four endpoints (/execute_js, /screenshot, /pdf, /html) accept a URL parameter (likely named 'url', 'target_url', or similar) in the JSON request body or query string. The attacker supplies a file:// URL such as file:///etc/passwd or file:///proc/self/environ.",
+          "legitimate_traffic": "Legitimate clients send HTTP/HTTPS URLs to these endpoints for JavaScript execution, screenshots, PDF generation, or HTML retrieval. Requests are unauthenticated (the Docker API is typically exposed without auth).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "query",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block file:// scheme URLs in the raw request body (JSON or form) for the four vulnerable endpoints. Catches POST requests with file:// in the body before or after parsing.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)file\\s*:\\s*//",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block file:// scheme URLs in any parsed argument (query string, form field, or JSON-parsed field) for the four vulnerable endpoints. Catches GET requests and POST requests where the URL is in a parsed parameter.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "(?i)^file\\s*:\\s*//",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/execute_js",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"file:///etc/passwd\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/screenshot",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"file:///proc/self/environ\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/pdf?url=file:///etc/shadow",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/html",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "url=file%3A%2F%2Fetc%2Fpasswd"
+          },
+          {
+           "method": "POST",
+           "target": "/execute_js",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"target_url\": \"FILE:///etc/passwd\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/screenshot",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"source\": \"file:///app/config.yaml\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/execute_js",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://example.com\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/screenshot",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://localhost:3000/page\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/pdf?url=https://example.com/doc.pdf",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/html",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://api.example.com/data\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/execute_js",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"target_url\": \"https://example.com/script.js\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/screenshot",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"source\": \"http://internal.service/page\"}"
+          }
+         ]
+        },
+        "id": "call-38682c70-8006-4eeb-a09f-b6eb387a307e"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8531,
+   "candidatesTokenCount": 2683,
+   "thoughtsTokenCount": 1463
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

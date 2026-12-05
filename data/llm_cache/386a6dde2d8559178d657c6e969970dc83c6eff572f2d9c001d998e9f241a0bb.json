@@ -1,0 +1,115 @@
+{
+ "request_sha256": "386a6dde2d8559178d657c6e969970dc83c6eff572f2d9c001d998e9f241a0bb",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker supplies a proxy configuration (proxy_config.server, deprecated proxy field, or proxy-related Chromium flags in extra_args) pointing at an internal IP or localhost, causing the headless browser to route crawl traffic through that proxy and reach internal services or cloud-metadata endpoints (e.g. 169.254.169.254), while the crawl target URL itself passes validation.",
+          "invariant": "Every proxy destination must be globally routable (not a private, link-local, loopback, or ULA address). Proxy/DNS-redirecting flags (--proxy-server, --proxy-pac-url, --proxy-bypass-list, --host-resolver-rules) must not be passed to Chromium. The CRAWL4AI_ALLOW_INTERNAL_URLS env var can relax this in deployment; the virtual patch enforces the default secure behavior.",
+          "attacker_inputs": "POST /crawl, /crawl/stream, /crawl/job with JSON body. Vulnerable fields read from the parsed JSON at any depth: browser_config.proxy_config.server, browser_config.proxy (deprecated), crawler_config.proxy_config.server, and browser_config.extra_args[] containing --proxy-server, --proxy-pac-url, --proxy-bypass-list, --host-resolver-rules.",
+          "legitimate_traffic": "Unauthenticated or authenticated clients crawling public URLs. They may omit proxy config entirely, or supply a public proxy hostname/IP (e.g. proxy.example.com, 203.0.113.10). They do not send private IPs (10.x, 172.16-31.x, 192.168.x, 169.254.x, 127.x, ::1, fc00::/7, fe80::/10, localhost) in proxy fields, and do not use the stripped proxy flags in extra_args.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block the 'server' field (under browser_config.proxy_config or crawler_config.proxy_config) when its value contains a literal private IPv4/IPv6 address or 'localhost'. ARGS:server matches the field at any JSON depth. Regex uses [0-9] for digits to avoid JSON escaping issues. Covers RFC1918, loopback, link-local, AWS/GCP metadata (169.254), IPv6 ULA (fc00::/7), link-local (fe80::/10), ::1, and localhost. t:urlDecodeUni handles double-encoding; t:lowercase makes hostname match case-insensitive.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/crawl",
+           "more_paths": [
+            "/crawl/stream",
+            "/crawl/job"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:server",
+             "operator": "rx",
+             "value": "(^|[^0-9.])(10\\.[0-9]+\\.[0-9]+\\.[0-9]+|172\\.(1[6-9]|2[0-9]|3[0-1])\\.[0-9]+\\.[0-9]+|192\\.168\\.[0-9]+\\.[0-9]+|169\\.254\\.[0-9]+\\.[0-9]+|127\\.[0-9]+\\.[0-9]+\\.[0-9]+)([^0-9.]|$)|(^|[^0-9a-f])(::1|fc00:|fe80:)([^0-9a-f]|$)|localhost",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block the deprecated browser_config.proxy field when it contains a literal private IP or localhost. Same IP patterns as rule 1. ARGS:proxy matches at any depth.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/crawl",
+           "more_paths": [
+            "/crawl/stream",
+            "/crawl/job"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:proxy",
+             "operator": "rx",
+             "value": "(^|[^0-9.])(10\\.[0-9]+\\.[0-9]+\\.[0-9]+|172\\.(1[6-9]|2[0-9]|3[0-1])\\.[0-9]+\\.[0-9]+|192\\.168\\.[0-9]+\\.[0-9]+|169\\.254\\.[0-9]+\\.[0-9]+|127\\.[0-9]+\\.[0-9]+\\.[0-9]+)([^0-9.]|$)|(^|[^0-9a-f])(::1|fc00:|fe80:)([^0-9a-f]|$)|localhost",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block browser_config.extra_args (at any depth) containing the proxy/DNS-redirecting flags that the fix strips entirely: --proxy-server, --proxy-pac-url, --proxy-bypass-list, --host-resolver-rules. These flags are never legitimate in the default secure configuration; a public proxy is configured via proxy_config.server instead. ARGS:extra_args matches the array elements at any depth.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/crawl",
+           "more_paths": [
+            "/crawl/stream",
+            "/crawl/job"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:extra_args",
+             "operator": "rx",
+             "value": "--(proxy-server|proxy-pac-url|proxy-bypass-list|host-resolver-rules)=",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-0a5640ba-1bbd-4b77-88d6-f88abe56cc06"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18847,
+   "candidatesTokenCount": 3259,
+   "thoughtsTokenCount": 1892
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

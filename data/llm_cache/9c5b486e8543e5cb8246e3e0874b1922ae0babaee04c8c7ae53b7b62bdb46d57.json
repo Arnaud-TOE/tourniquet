@@ -1,0 +1,129 @@
+{
+ "request_sha256": "9c5b486e8543e5cb8246e3e0874b1922ae0babaee04c8c7ae53b7b62bdb46d57",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An unauthenticated attacker can supply any URL to the /api/download/attatchment endpoint's 'url' query parameter, causing the server to make arbitrary HTTP requests to internal services, cloud metadata endpoints (e.g., 169.254.169.254), private network resources, or localhost, and return the full response body.",
+          "invariant": "The fixed code validates that the URL's hostname matches the configured S3_ENDPOINT hostname (or a subdomain thereof). Requests to any other host are rejected with 403.",
+          "attacker_inputs": "GET /api/download/attatchment?url=<attacker-controlled-url>&filename=<optional>. The 'url' parameter is read from req.query (Next.js query string parsing). No authentication is required.",
+          "legitimate_traffic": "Users (authenticated or not) downloading attachments from the configured S3 storage endpoint. The 'url' parameter points to the S3_ENDPOINT hostname (e.g., https://s3.example.com/bucket/file.pdf). The 'filename' parameter is optional.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF attempts targeting private IP ranges (RFC 1918), loopback, link-local/cloud metadata (169.254.x.x), and localhost references in the 'url' query parameter on the vulnerable /api/download/attatchment endpoint. The fix restricts fetches to the configured S3_ENDPOINT hostname; since the WAF doesn't know that hostname, we deny the most dangerous destination patterns that legitimate S3 URLs never use.",
+           "methods": [
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/api/download/attatchment",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(^|[^a-zA-Z0-9.-])(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)|192\\.168\\.|127\\.|169\\.254\\.|localhost|\\.internal\\b",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://127.0.0.1:8080/admin",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://10.0.0.1/internal-api",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://172.16.0.1/secret",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://192.168.1.1/config",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=http://localhost:3000/internal",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://s3.amazonaws.com/bucket/file.pdf",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://my-bucket.s3.us-east-1.amazonaws.com/path/to/file.pdf",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://storage.example.com/attachments/doc.pdf&filename=document.pdf",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://cdn.company.com/files/report.pdf",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://s3.internal.company.com/bucket/file.pdf",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/download/attatchment?url=https://example.com/file.pdf",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call-f9486b98-d7af-43a9-bb05-79c3e7af19cd"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11395,
+   "candidatesTokenCount": 2070,
+   "thoughtsTokenCount": 1060
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,99 @@
+{
+ "request_sha256": "1a47beec67ab3d3850e149f32701f68467efb862377499c5b7272bccc1c621ec",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "An unauthenticated attacker can read arbitrary files from the server filesystem by supplying file:// URLs to the /execute_js, /screenshot, /pdf, and /html endpoints.",
+          "invariant": "The /execute_js, /screenshot, /pdf, and /html endpoints must only accept http:// or https:// URLs; file:// URLs (and any other non-http(s) schemes) must be rejected.",
+          "attacker_inputs": "The four endpoints (/execute_js, /screenshot, /pdf, /html) accept a URL parameter (exact parameter name not disclosed in advisory; likely 'url', 'target_url', or similar) via JSON body, form body, or query string. The attacker supplies a file:// URL (e.g., file:///etc/passwd, file:///proc/self/environ).",
+          "legitimate_traffic": "Authenticated or unauthenticated users send http:// or https:// URLs to these endpoints for legitimate crawling, screenshot, PDF, or HTML extraction tasks. No legitimate use case involves file:// URLs.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block requests to the four vulnerable endpoints when any parsed parameter value contains a file:// URL scheme. Legitimate traffic only uses http:// or https:// URLs. Using ARGS with urlDecodeUni catches the value regardless of parameter name and defeats double encoding.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "^file:",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block requests to the four vulnerable endpoints when the raw request body contains a file:// URL pattern. This catches cases where the body is not parsed as standard parameters (e.g., non-JSON/form content types).",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "file\\s*:\\s*//",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-6b05afa8-a0bc-4b97-a3e9-f6c395a49277"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8873,
+   "candidatesTokenCount": 728,
+   "thoughtsTokenCount": 157
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

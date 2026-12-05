@@ -1,0 +1,31 @@
+{
+ "request_sha256": "ec636c0f558083c2f751764f40ae6f492d0d6a6c1005abfbc86003bba9098e2c",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "abstain",
+        "args": {
+         "reason": "NOT_WAF_PATCHABLE",
+         "rationale": "The SSRF and local file disclosure vulnerability (CVE-2026-55229) resides in the *content of uploaded documents* (DOCX, ODT, RTF) processed by LibreOffice during conversion at the `/forms/libreoffice/convert` endpoint. The attack vectors are:\n\n1. **External resource retrieval (SSRF)**: Documents containing `<img src=\"http://attacker.com/...\">` or OOXML `TargetMode=External`, RTF `INCLUDEPICTURE`, ODT linked images cause LibreOffice to make outbound HTTP requests.\n\n2. **Local file disclosure**: Documents referencing absolute paths like `<img src=\"/etc/passwd\">` or `file:///etc/passwd` cause LibreOffice to read and embed local files.\n\nThe fix operates at the LibreOffice configuration level (setting `BlockUntrustedRefererLinks=true` and routing fetches through an SSRF proxy), not at the HTTP layer.\n\n**Why this is not WAF-patchable**:\n- The malicious payload is *inside the uploaded file content*, not in HTTP parameters, headers, or cookies.\n- DOCX/ODT are zip-based formats; the XML containing the malicious image references is compressed. A WAF at the HTTP edge cannot parse these formats to inspect internal XML.\n- The multipart form upload appears identical for legitimate and malicious documents (same Content-Type, same form field names).\n- No HTTP-level parameter, header, or path carries the attack vector.\n\nSince the malicious request is indistinguishable from a legitimate one at the HTTP layer (both are POST multipart uploads to `/forms/libreoffice/convert` with a document file), a virtual patch cannot be written without blocking all document conversions."
+        },
+        "id": "call-b2258325-ce18-4e48-9254-30fdb9368f20"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22762,
+   "candidatesTokenCount": 1396,
+   "thoughtsTokenCount": 988
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

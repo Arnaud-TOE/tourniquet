@@ -1,0 +1,104 @@
+{
+ "request_sha256": "c83f825c190c8fa03a6ba0633cd43d4e20cc17d6dca78939ffa551a286853635",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Attacker supplies a URL (http://, https://, ftp://, file://, or any custom scheme) in the plugins query parameter, causing the Arelle webserver to download and execute arbitrary Python code with the server's privileges.",
+          "invariant": "The webserver must never fetch and execute Python code from a remote URL supplied via the plugins parameter; only local plugin references (filenames or absolute paths) are permitted.",
+          "attacker_inputs": "Primary endpoint: GET /rest/configure with query parameter 'plugins' (pipe-separated list). The fix also shows a general parameter handler that accepts 'plugins' from request parameters (query/form/JSON) on other /rest/ endpoints. The code reads request.query.plugins in configure() and a generic 'value' variable in the parameter loop.",
+          "legitimate_traffic": "Trusted callers (the webserver is explicitly unauthenticated and intended for trusted users only) sending local plugin references: e.g., 'myplugin.py', '+myplugin.py', '~PluginName', '-PluginName', 'C:\\\\path\\\\plugin.py', or pipe-separated combinations. No remote URLs.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The /rest/configure endpoint is the primary vulnerable route cited in the advisory. It reads the 'plugins' query parameter and, before v2.39.10, passed it directly to the plugin manager. The fix adds _rejectRemotePlugins() which splits on '|', strips leading '+-~', and rejects any entry matching a URL scheme regex (^[a-zA-Z][a-zA-Z0-9+\\-.]*://). This rule blocks any request to /rest/configure where the plugins parameter contains '://' (the hallmark of a URL scheme), after URL decoding to catch encoded variants.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/rest/configure",
+           "conditions": [
+            {
+             "target": "ARGS:plugins",
+             "operator": "rx",
+             "value": "://",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The fix also applies _rejectRemotePlugins() in a generic parameter-handling loop used by other /rest/ endpoints (the help text notes 'specify with &plugins to other rest commands'). To cover those, this rule applies the same '://' check to the plugins parameter on any route under /rest/.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/rest/",
+           "conditions": [
+            {
+             "target": "ARGS:plugins",
+             "operator": "rx",
+             "value": "://",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-8ebce218-959e-4779-a802-5a344a2e3a84"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10517,
+   "candidatesTokenCount": 759,
+   "thoughtsTokenCount": 53
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

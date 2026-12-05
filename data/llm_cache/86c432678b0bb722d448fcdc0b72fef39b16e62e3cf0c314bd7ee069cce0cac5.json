@@ -1,0 +1,65 @@
+{
+ "request_sha256": "86c432678b0bb722d448fcdc0b72fef39b16e62e3cf0c314bd7ee069cce0cac5",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Attacker can register arbitrary OS commands via unauthenticated POST to /api/cli-tools/cowork-settings (customPlugins.command/args) and trigger execution via unauthenticated GET to /api/mcp/{name}/sse, achieving RCE as the 9router process user.",
+          "invariant": "Only commands from the allowlist (npx, node, uvx, python, python3, bunx, bun) may be registered as custom MCP plugins; the registration endpoint validates the command basename against this allowlist.",
+          "attacker_inputs": "POST /api/cli-tools/cowork-settings with JSON body containing customPlugins[] objects with attacker-controlled 'command' (binary path such as /bin/sh, /bin/bash, cmd.exe) and 'args'. The command field is read from the JSON body at any depth.",
+          "legitimate_traffic": "Authenticated or unauthenticated users registering custom MCP plugins using only allowlisted commands (npx, node, uvx, python, python3, bunx, bun). Legitimate traffic may include other fields (baseUrl, apiKey, models) without customPlugins.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Fix 2/3 validate the command basename against an allowlist (npx, node, uvx, python, python3, bunx, bun) in registerCustomPlugin and at the API boundary. Block any POST to /api/cli-tools/cowork-settings where the JSON body contains a 'command' field (at any depth) whose value is not exactly one of the allowlisted basenames. This stops registration of arbitrary commands like /bin/sh while allowing legitimate allowlisted commands.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools/cowork-settings",
+           "conditions": [
+            {
+             "target": "ARGS:command",
+             "operator": "rx",
+             "value": "^(npx|node|uvx|python|python3|bunx|bun)$",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-f5dbc9f5-55e7-412e-ac21-9dc4fcd71756"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17227,
+   "candidatesTokenCount": 6433,
+   "thoughtsTokenCount": 5932
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

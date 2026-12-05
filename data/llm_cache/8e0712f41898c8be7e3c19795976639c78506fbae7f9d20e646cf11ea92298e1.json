@@ -1,0 +1,74 @@
+{
+ "request_sha256": "8e0712f41898c8be7e3c19795976639c78506fbae7f9d20e646cf11ea92298e1",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can enumerate and read any conversation message by ID via the /ccm/frontend/conversations/message_detail endpoint, exposing restricted content, member-only messages, moderation queue items, and file attachment URLs.",
+          "invariant": "The message_detail endpoint must require valid authentication (session cookie, API key, or Authorization header) before returning any message content.",
+          "attacker_inputs": "GET /ccm/frontend/conversations/message_detail with a message ID parameter (likely 'message_id', 'id', or 'conversation_message_id' in query string) - no authentication headers or cookies.",
+          "legitimate_traffic": "Authenticated editors, administrators, or conversation participants accessing their own messages via session cookie or API credentials. Legitimate requests always carry credentials.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "header",
+           "cookie"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory confirms unauthenticated access to /ccm/frontend/conversations/message_detail leaks all conversation messages. The fix adds authentication requirement. Block any request to this route that carries no credential of any kind (no Cookie, Authorization, or API-key header/parameter). Covers all HTTP methods since method overrides or misconfigured routes might accept them.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/ccm/frontend/conversations/message_detail",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-060aef5a-571a-44f8-9731-1d0a217ba36b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8069,
+   "candidatesTokenCount": 433,
+   "thoughtsTokenCount": 34
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

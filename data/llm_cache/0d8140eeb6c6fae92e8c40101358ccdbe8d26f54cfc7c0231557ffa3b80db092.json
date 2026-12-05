@@ -1,0 +1,64 @@
+{
+ "request_sha256": "0d8140eeb6c6fae92e8c40101358ccdbe8d26f54cfc7c0231557ffa3b80db092",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "other",
+          "capability": "An unauthenticated attacker can inject arbitrary InfraConfig keys (including JWT_SECRET, SESSION_SECRET, and other security-critical secrets) into the database via mass assignment on the POST /v1/onboarding/config endpoint, achieving full server compromise by controlling the JWT signing key.",
+          "invariant": "The onboarding endpoint must only accept the declared onboarding configuration fields (OAuth providers, SMTP settings). Security-critical infrastructure secrets (JWT_SECRET, SESSION_SECRET, etc.) must never be writable via this endpoint.",
+          "attacker_inputs": "POST /v1/onboarding/config (versioned API). The attacker sends a JSON body containing legitimate onboarding fields (e.g., VITE_ALLOWED_AUTH_PROVIDERS) plus extra properties not in the SaveOnboardingConfigRequest DTO: JWT_SECRET, SESSION_SECRET, SESSION_COOKIE_NAME, TOKEN_SALT_COMPLEXITY, RATE_LIMIT_TTL, RATE_LIMIT_MAX, ALLOW_SECURE_COOKIES, etc. The code reads the body via @Body() dto: SaveOnboardingConfigRequest in onboarding.controller.ts line 63, then infra-config.service.ts updateOnboardingConfig iterates Object.entries(dto) without restricting keys (pre-fix).",
+          "legitimate_traffic": "Unauthenticated users completing initial onboarding on a fresh Hoppscotch instance. They send a JSON body with only the declared onboarding fields: VITE_ALLOWED_AUTH_PROVIDERS (required), plus optional OAuth client IDs/secrets, callback URLs, scopes, and SMTP settings. No authentication headers are present (this is the initial setup endpoint).",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block mass assignment of security-critical InfraConfig keys that are NOT declared in the SaveOnboardingConfigRequest DTO. The fix adds whitelist: true globally, but for unpatched instances we explicitly deny the known dangerous keys (JWT_SECRET, SESSION_SECRET, etc.) in the request body to this specific endpoint. These keys are valid InfraConfigEnum values but are never legitimate onboarding inputs.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/onboarding/config",
+           "conditions": [
+            {
+             "target": "ARGS_NAMES",
+             "operator": "rx",
+             "value": "^(jwt_secret|session_secret|session_cookie_name|token_salt_complexity|magic_link_token_validity|refresh_token_validity|access_token_validity|allow_secure_cookies|rate_limit_ttl|rate_limit_max|onboarding_completed|onboarding_recovery_token|allow_analytics_collection|analytics_user_id|is_first_time_infra_setup|user_history_store_enabled|mock_server_wildcard_domain)$",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-92a6b646-38c0-4d6f-a315-f63139631053"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 35949,
+   "candidatesTokenCount": 1328,
+   "thoughtsTokenCount": 683
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

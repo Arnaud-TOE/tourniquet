@@ -1,0 +1,144 @@
+{
+ "request_sha256": "82e2beb2577abe49851f9d3f94f1d43c36022a79f822b0c3aa873db751312f1f",
+ "model_requested": "gemini-3.6-flash",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "invariant": "author__not_in parameter must not contain SQL injection syntax (quotes, SQL keywords, comment delimiters, or operators)",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "surface_scope": "global_middleware",
+          "capability": "Perform SQL injection via author__not_in parameter in WP_Query, combined with REST API batch endpoint route confusion to achieve RCE",
+          "legitimate_traffic": "Legitimate REST API, batch API, and WP_Query requests containing numeric author__not_in values (e.g. author__not_in=1,2 or author__not_in[]=1)",
+          "attacker_inputs": "author__not_in parameter via REST API endpoints, batch REST API requests, query parameters, or form body",
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body"
+          ]
+         },
+         "rules": [
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "target": "ARGS:author__not_in",
+             "value": "(?i)['\"\\)\\;\\#]|--|\\/\\*|\\b(?:union|select|sleep|benchmark|or|and|where|from|concat|char)\\b"
+            }
+           ],
+           "path_match": "any",
+           "rationale": "Block SQL injection syntax in author__not_in parameter parsed into ARGS.",
+           "path": "/",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          },
+          {
+           "rationale": "Block SQL injection syntax in author__not_in parameter within HTTP request body on REST API endpoints (including batch calls).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/wp-json",
+           "conditions": [
+            {
+             "value": "(?i)author__not_in(?:%5b\\d*%5d|\\[\\d*\\])?=[^&\"'\\s\\\\]*?(?:['\"\\)\\;\\#]|--|\\/\\*|\\b(?:union|select|sleep|benchmark|or|and|where|from|concat|char)\\b)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "REQUEST_BODY",
+             "operator": "rx"
+            }
+           ]
+          },
+          {
+           "path": "/wp-json",
+           "conditions": [
+            {
+             "value": "(?i)author__not_in(?:%5b\\d*%5d|\\[\\d*\\])?=[^&\"'\\s\\\\]*?(?:['\"\\)\\;\\#]|--|\\/\\*|\\b(?:union|select|sleep|benchmark|or|and|where|from|concat|char)\\b)",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "QUERY_STRING"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block SQL injection syntax in author__not_in parameter within query string on REST API endpoints.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ]
+          }
+         ]
+        },
+        "id": "call_12539710680900849686"
+       },
+       "thoughtSignature": "EvsFCvgFAVjVB3sphfkYKGpgcWVAnvev5DbtLzHeh4NOH91xa2VUqohYUS68WtsoLqHeh3fUevtlRRt2eCu7w8niFb4M3aKmDwi/oVvoNOng7++LhEO8N8Gr0a+lJgWTFhWI+YCHrtt2Tn+7djHyusqxUXgZDmdRn1Ecg2Rw4uwSEN72jzBGN/lvMw1oSAJfcX5F7TqcOQihFjrsM4yGXYSBZNZBB4q1/Pu6Uzb4HxD6g7Wm5L45uxwhhpLttT5bpJHDDco+j59ru9qQvgxFgadSDcUA7VNed46ueduxGNCaL42nrAIDvB/xIhcYHHg3r0AbXai4+M6awFISdp7Jz0nSiw6Bd/qh2KpiPF83rspINaaKQQW7NyXTRVBHO5EyH/bnW3aLNcQ8JgE84VVdfiNkendDa8YZABD3BhXfa1NxGK3tCaNxXeLaWOaPsxpiO6RKaHTfZXx87CjqPvZdqBHboXd3DDAoc/q9PnOZ8ermqDRzEG+J9kig6IhosMOfmuIbelNpWPONO7clsxCatQjdL9Iw2oY8ZbCnIOugUJElrZTW0+pwI7RDyOWExJW1O4kdIqgw34J7qzHWWpiIqzyz+UD7M1ncR1McFaH9qWbVuPVfIa8r3izJn16Po2ZK6/U/gmt0ZoXLPwn7Zw9q3C1gTwL2iumBIDfAHxHojQUm3fU9qaAdPrXrrrEgbykML/joCSOSThi9k2Rsa9mFEuJ06v38tnBtCzXbeiaSNKqVxWlJBuRzWQGxkntzA2xDQ8lc528hb7VUh0oUrIHIXMs1PsnPtIn4OGFK30D7VKU4JIuTHa7iq9+F6ngqBH2HhQD7gpu852Du0qBlfSvaF9kH0wxqgdUqdB3Tz+CbfBXrT/xrDgcTNsyMbyjhPsTtMUDM5q+bhWDn9PVQzQLWtcrefek90U89LToAb2jRVqNeeH/XAUtErNIRpowkE+arknBv0cN/JJkkgY39TGDKUR58ktUBarxmTk5/cThTVrEzYuguSvm0XL85j6es5w=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 35018,
+   "candidatesTokenCount": 709,
+   "totalTokenCount": 35931,
+   "cachedContentTokenCount": 32860,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 35018
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 32860
+    }
+   ],
+   "thoughtsTokenCount": 204,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.6-flash",
+  "responseId": "-sMSa8-yPOXV7M8PoreZ8AY"
+ }
+}

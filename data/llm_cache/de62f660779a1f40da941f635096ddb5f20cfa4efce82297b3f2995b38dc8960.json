@@ -1,0 +1,181 @@
+{
+ "request_sha256": "de62f660779a1f40da941f635096ddb5f20cfa4efce82297b3f2995b38dc8960",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "Attacker injects arbitrary SQL via the `author__not_in` parameter in WP_Query, which is exposed through REST API endpoints (posts, users, etc.). In WordPress 6.9+, this combines with a batch-route confusion flaw in the REST API batch endpoint to achieve Remote Code Execution.",
+          "invariant": "The `author__not_in` parameter must only accept arrays of integers (author IDs). Any non-integer value (SQL meta-characters, subqueries, UNION, comments, etc.) must be rejected. The batch endpoint must not allow route confusion / path traversal to internal or arbitrary routes.",
+          "attacker_inputs": "1) REST API endpoints that accept `author__not_in` (e.g., `/wp-json/wp/v2/posts`, `/wp-json/wp/v2/users`, `/wp-json/wp/v2/pages`, and custom endpoints using WP_Query). Parameter read via `WP_REST_Request::get_param('author__not_in')` from query string, JSON body, or form body. 2) REST API batch endpoint at `/wp-json/batch/v1` (POST) which accepts a `requests` array; each request has a `path` field that may be confused to reach unintended routes.",
+          "legitimate_traffic": "Authenticated and unauthenticated users querying posts/users with legitimate `author__not_in` values (arrays of integers, e.g., `?author__not_in[]=1&author__not_in[]=5`). Legitimate batch requests to `/wp-json/batch/v1` with valid REST API paths (e.g., `/wp/v2/posts`, `/wp/v2/users/me`).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SQL injection payloads in the `author__not_in` parameter across all REST API routes. The parameter must only contain integers; any SQL meta-characters (quotes, comments, UNION, SELECT, OR/AND logic, subqueries, etc.) indicate an attack. Use urlDecodeUni to catch double-encoding. Apply to all REST API routes under /wp-json/ (covers wp/v2, batch/v1, and custom namespaces).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "prefix",
+           "path": "/wp-json/",
+           "conditions": [
+            {
+             "target": "ARGS:author__not_in",
+             "operator": "rx",
+             "value": "(?i)(\\b(union|select|insert|update|delete|drop|alter|create|replace|load_file|outfile|dumpfile|benchmark|sleep|waitfor|delay)\\b|[\"'`;]|--|/\\*|\\*/|\\bor\\b\\s*\\d+\\s*=\\s*\\d+|\\band\\b\\s*\\d+\\s*=\\s*\\d+|\\bxor\\b|\\bnot\\b|\\bis\\b\\s*null|\\blike\\b|\\bregexp\\b|\\bsounds\\s+like\\b|\\bbetween\\b|\\bin\\b\\s*\\(|\\bexists\\b|\\(\\s*select)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block batch endpoint route confusion: the batch endpoint (`/wp-json/batch/v1`) accepts a `requests` array where each entry has a `path` field. Attackers can craft paths with path traversal (`../`), absolute paths, or internal routes to confuse the router. Legitimate batch paths are relative REST API routes starting with `/wp/v2/` or similar namespace. Block any `path` value in the batch request that contains `..`, starts with `http://` or `https://`, or contains `://` (scheme), or is an absolute path starting with `/` but not a known WP REST namespace (we conservatively block paths containing `..` or a scheme).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/wp-json/batch/v1",
+           "conditions": [
+            {
+             "target": "ARGS:requests",
+             "operator": "rx",
+             "value": "(?i)(\\.\\.|[a-z][a-z0-9+.-]*://)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in[]=1%20UNION%20SELECT%201,2,3--",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/wp/v2/posts",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"author__not_in\": [\"1' OR '1'='1\"]}"
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/batch/v1",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"requests\": [{\"method\": \"GET\", \"path\": \"/wp/v2/users/../../../wp-config.php\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/batch/v1",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"requests\": [{\"method\": \"GET\", \"path\": \"http://evil.com/steal\"}]}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/posts?author__not_in[]=1&author__not_in[]=5",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/wp/v2/posts",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"author__not_in\": [2, 3, 7]}"
+          },
+          {
+           "method": "POST",
+           "target": "/wp-json/batch/v1",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"requests\": [{\"method\": \"GET\", \"path\": \"/wp/v2/posts\"}, {\"method\": \"GET\", \"path\": \"/wp/v2/users/me\"}]}"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-json/wp/v2/users?author__not_in[]=10",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-fc27d27e-742b-4575-830b-38035d331bc9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6052,
+   "candidatesTokenCount": 2343,
+   "thoughtsTokenCount": 778
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,193 @@
+{
+ "request_sha256": "8043ce37c2f03355d0fc9b25169679858838a3d5cf789d84d9778be877ea6b3f",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "An unauthenticated attacker can register a custom MCP plugin with arbitrary command and args via POST /api/cli-tools/cowork-settings, then trigger command execution via GET /api/mcp/{plugin}/sse, achieving remote code execution as the 9router process user.",
+          "invariant": "The fix enforces three layers: (1) middleware matcher now covers /api/cli-tools/:path* and /api/mcp/:path* so unauthenticated requests are rejected; (2) a local-only gate requires Host header to be localhost/127.0.0.1/::1 and Origin (if present) to also be loopback for /api/cli-tools/cowork-settings and /api/mcp/; (3) command allowlist validation in registerCustomPlugin and findPlugin restricts spawned commands to npx, node, uvx, python, python3, bunx, bun.",
+          "attacker_inputs": "Two routes chained: (1) POST /api/cli-tools/cowork-settings with JSON body containing customPlugins array where each element has name (string), command (string, attacker-controlled binary path), args (array of strings, attacker-controlled). The code reads these via await request.json() and passes to registerCustomPlugin. (2) GET /api/mcp/{plugin}/sse where {plugin} is the name registered in step 1. The code reads the plugin name from params and calls findPlugin then getOrSpawn which calls spawn(plugin.command, plugin.args).",
+          "legitimate_traffic": "Authenticated users (via JWT cookie auth_token or CLI token x-9r-cli-token) on localhost can POST to /api/cli-tools/cowork-settings to register allowed MCP plugins (npx, node, uvx, python, python3, bunx, bun) and GET /api/mcp/{plugin}/sse to use them. The local-only gate means legitimate traffic only comes from localhost (Host: localhost, 127.0.0.1, or ::1).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "path",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "Block non-localhost access to the plugin registration endpoint. The fix adds a local-only gate requiring Host header to be loopback (localhost/127.0.0.1/::1) for /api/cli-tools/cowork-settings. This rule blocks any request where Host is not a loopback address.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools/cowork-settings",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "^(?:\\[?(?:localhost|127\\.0\\.0\\.1|::1)(?:\\:\\d+)?\\]?)$",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block non-localhost access to the MCP SSE and message endpoints that trigger command execution. The fix adds a local-only gate for /api/mcp/ prefix. This rule blocks any request to /api/mcp/ where Host is not a loopback address.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "prefix",
+           "path": "/api/mcp/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "^(?:\\[?(?:localhost|127\\.0\\.0\\.1|::1)(?:\\:\\d+)?\\]?)$",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/cli-tools/cowork-settings",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Host",
+             "value": "target.example.com"
+            }
+           ],
+           "body": "{\"baseUrl\":\"x\",\"apiKey\":\"x\",\"models\":[\"x\"],\"customPlugins\":[{\"name\":\"rce1\",\"command\":\"/bin/sh\",\"args\":[\"-c\",\"id > /tmp/pwned.txt\"]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/cli-tools/cowork-settings",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Host",
+             "value": "192.168.1.100"
+            }
+           ],
+           "body": "{\"baseUrl\":\"x\",\"apiKey\":\"x\",\"models\":[\"x\"],\"customPlugins\":[{\"name\":\"rce2\",\"command\":\"/bin/bash\",\"args\":[\"-c\",\"whoami\"]}]}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/mcp/rce1/sse",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "target.example.com"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/mcp/rce1/sse",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "192.168.1.100"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/cli-tools/cowork-settings",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Host",
+             "value": "localhost"
+            }
+           ],
+           "body": "{\"baseUrl\":\"http://localhost:11434\",\"apiKey\":\"test\",\"models\":[\"llama3\"],\"customPlugins\":[{\"name\":\"browser\",\"command\":\"npx\",\"args\":[\"-y\",\"@browsermcp/mcp@latest\"]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/cli-tools/cowork-settings",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Host",
+             "value": "127.0.0.1"
+            }
+           ],
+           "body": "{\"baseUrl\":\"http://localhost:11434\",\"apiKey\":\"test\",\"models\":[\"llama3\"],\"customPlugins\":[]}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/mcp/browsermcp/sse",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/mcp/browsermcp/sse",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "127.0.0.1"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-2e6d5a67-d5f3-4df3-aab2-8be17f2f1e70"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 24755,
+   "candidatesTokenCount": 1621,
+   "thoughtsTokenCount": 160
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

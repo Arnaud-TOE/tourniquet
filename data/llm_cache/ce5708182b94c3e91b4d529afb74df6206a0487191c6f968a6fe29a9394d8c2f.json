@@ -1,0 +1,76 @@
+{
+ "request_sha256": "ce5708182b94c3e91b4d529afb74df6206a0487191c6f968a6fe29a9394d8c2f",
+ "model_requested": "moonshotai/kimi-k3.1-pro",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "An unauthenticated remote client can make the file-serving handlers read, stat, or return arbitrary files outside the workspace by combining an absolute/traversal path with allowOutsideWorkspace=true, exposing secrets and potentially enabling session forgery.",
+          "invariant": "allowOutsideWorkspace=true by itself must never authorize an outside-workspace read on /api/fs/read, /api/fs/stat, or /api/fs/raw; the vendor fix instead requires a trusted outsideFileGrant. Until that fix is deployed, the edge disables the dangerous flag value on these three handlers.",
+          "attacker_inputs": "Requests to /api/fs/read, /api/fs/stat, and /api/fs/raw using GET, HEAD, or a POST method override/mutation; query or form argument allowOutsideWorkspace (the bypass switch) together with path (the file name). The advisory specifically documents allowOutsideWorkspace=true with an absolute path. outsideFileGrant is a post-fix authorization token and is not treated as WAF-verifiable proof.",
+          "legitimate_traffic": "Ordinary workspace file reads, stats, and raw asset downloads with allowOutsideWorkspace absent or false, including absolute paths inside the workspace and optional=true, must continue. Outside-workspace reads are the vulnerable capability being temporarily disabled; normal application/API traffic on other routes is untouched.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "query",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "CVE-2026-53976: resolveReadPathFromContext trusted allowOutsideWorkspace=true, making the workspace guard vacuous for attacker-selected absolute paths. The fix replaces that implicit authority with a trusted outsideFileGrant. A WAF cannot validate that grant on the vulnerable server (an attacker could add an arbitrary ignored value), so deny the dangerous true/1 flag value on exactly the three affected read handlers. Two URL-decoding transforms also cover double-encoded flag values; POST is covered so changing the transport method does not bypass the gate. Requests without the flag, or with false, retain normal in-workspace file access.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/fs/read",
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "rx",
+             "value": "^(?:true|1)$",
+             "transforms": [
+              "urlDecodeUni",
+              "urlDecodeUni",
+              "lowercase",
+              "trim"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-378f372f-dcda-4edd-9807-a7fd3d6c9762"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21553,
+   "candidatesTokenCount": 1051,
+   "thoughtsTokenCount": 1045
+  },
+  "modelVersion": "moonshotai/kimi-k3.1-pro"
+ }
+}

@@ -1,0 +1,67 @@
+{
+ "request_sha256": "4678092e99dd9c3050982da5305920aa63ddac8b674c38969cd884a5459bf2c3",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An unauthenticated attacker can supply any URL to the /api/download/attatchment endpoint's 'url' query parameter, causing the server to make arbitrary HTTP requests to internal services, cloud metadata endpoints (e.g., 169.254.169.254), private network resources, or localhost, and return the full response body.",
+          "invariant": "The fixed code validates that the URL's hostname matches the configured S3_ENDPOINT hostname (or a subdomain thereof). Requests to any other host are rejected with 403.",
+          "attacker_inputs": "GET /api/download/attatchment?url=<attacker-controlled-url>&filename=<optional>. The 'url' parameter is read from req.query (Next.js query string parsing). No authentication is required.",
+          "legitimate_traffic": "Users (authenticated or not) downloading attachments from the configured S3 storage endpoint. The 'url' parameter points to the S3_ENDPOINT hostname (e.g., https://s3.example.com/bucket/file.pdf). The 'filename' parameter is optional.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF attempts targeting private IP ranges (RFC 1918), loopback, link-local/cloud metadata (169.254.x.x), localhost references, non-HTTPS schemes, protocol-relative URLs, URLs with embedded credentials pointing to internal/metadata domains, .internal and .local TLDs (not subdomains), and known metadata service domains in the 'url' query parameter on the vulnerable /api/download/attatchment endpoint. The fix restricts fetches to the configured S3_ENDPOINT hostname; since the WAF doesn't know that hostname, we deny the most dangerous destination patterns and schemes that legitimate S3 URLs never use.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/download/attatchment",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(^|[^a-zA-Z0-9.-])(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.)|192\\.168\\.|127\\.|169\\.254\\.|localhost|^http:|^//|@[^/]*\\.(internal|local|metadata|compute\\.amazonaws\\.com|metadata\\.google\\.internal|169\\.254\\.169\\.254)(:|/|$)|\\.(internal|local)(:|/|$)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-99a60778-6033-45b4-84b1-b8da1ff5eea3"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 15500,
+   "candidatesTokenCount": 715,
+   "thoughtsTokenCount": 51
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

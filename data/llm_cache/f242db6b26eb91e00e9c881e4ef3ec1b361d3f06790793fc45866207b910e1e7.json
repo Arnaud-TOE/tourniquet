@@ -1,0 +1,128 @@
+{
+ "request_sha256": "f242db6b26eb91e00e9c881e4ef3ec1b361d3f06790793fc45866207b910e1e7",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Attacker can register arbitrary OS commands via unauthenticated POST to /api/cli-tools/cowork-settings (customPlugins.command/args) and trigger execution via unauthenticated GET to /api/mcp/{name}/sse, achieving RCE as the 9router process user.",
+          "invariant": "Only authenticated requests from localhost may register or invoke MCP custom plugins; registered commands must be from the allowlist (npx, node, uvx, python, python3, bunx, bun).",
+          "attacker_inputs": "POST /api/cli-tools/cowork-settings with JSON body containing customPlugins[] objects with attacker-controlled 'command' (binary path) and 'args' (array). GET /api/mcp/{plugin_name}/sse to trigger spawn. Both routes bypassed authentication because src/proxy.js middleware matcher did not include /api/cli-tools/* and /api/mcp/*.",
+          "legitimate_traffic": "Authenticated users (JWT in Authorization header or auth_token cookie, or CLI machineId token) accessing from localhost (Host: localhost/127.0.0.1/::1) to manage MCP plugins. Legitimate customPlugins use allowlisted commands only.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "json_body",
+           "path",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "Fix 1 extends the middleware matcher to cover /api/cli-tools/:path* and /api/mcp/:path*, making dashboardGuard enforce authentication. Block any request to these route families that carries no credential of any kind (no Authorization header, no Cookie header, no API-key or token header or parameter). This stops the unauthenticated registration and trigger steps.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools",
+           "more_paths": [
+            "/api/mcp"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "Fix adds a local-only gate for spawn-capable routes (/api/cli-tools/cowork-settings and /api/mcp/). The Host header must be a loopback address (localhost, 127.0.0.1, ::1, with optional port). Block requests where Host is absent or not loopback, matching the fix's isLoopbackHostname check which returns false for missing Host.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools/cowork-settings",
+           "more_paths": [
+            "/api/mcp"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "^(?:localhost|127\\.0\\.0\\.1|\\[?::1\\]?)(?::\\d+)?$",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Fix also validates Origin header if present: its hostname must be loopback. Use crossOrigin operator to block requests whose Origin names a different host than the request's Host (i.e., cross-site requests). When Origin is absent, the check is skipped (matching fix behavior).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools/cowork-settings",
+           "more_paths": [
+            "/api/mcp"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Origin",
+             "operator": "crossOrigin"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-69981f5b-3649-4021-935b-a5845148de23"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16103,
+   "candidatesTokenCount": 6303,
+   "thoughtsTokenCount": 5444
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

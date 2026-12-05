@@ -1,0 +1,267 @@
+{
+ "request_sha256": "7a4ca83675e7f24b57eb10e71dfae746002e77813d73af72db0eed5e9ab62fb9",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An unauthenticated attacker can specify a proxy configuration (proxy_config.server, deprecated proxy field, crawler_config.proxy_config.server, or proxy flags in extra_args) pointing to an internal/private IP address or cloud metadata endpoint, causing Chromium to route the crawl request through that proxy and return the internal service's response.",
+          "invariant": "All proxy destinations (proxy_config.server, proxy, crawler_config.proxy_config.server, and proxy-related flags in extra_args) must pass the same global-routability check as the crawl target URL: resolved addresses must be globally routable (not private, loopback, link-local, or IPv6 transition forms), unless CRAWL4AI_ALLOW_INTERNAL_URLS is set. Proxy/DNS-redirecting flags in extra_args are stripped.",
+          "attacker_inputs": "POST /crawl, /crawl/stream, /crawl/job with JSON body containing browser_config.proxy_config.server, browser_config.proxy (deprecated), crawler_config.proxy_config.server, or browser_config.extra_args with --proxy-server, --proxy-pac-url, --proxy-bypass-list, --host-resolver-rules. The crawl URL itself is valid and passes validation.",
+          "legitimate_traffic": "Unauthenticated users (API is unauthenticated by default) sending crawl requests to /crawl, /crawl/stream, /crawl/job with valid public URLs. Legitimate public proxies (e.g., corporate proxy at a public IP) must continue to work. Requests without any proxy configuration must work.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block proxy_config.server, proxy, and crawler_config.proxy_config.server values that contain private IPv4 literals (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16), private IPv6 literals (::1, fc00::/7, fe80::/10, IPv4-mapped private), or known cloud metadata hostnames. These fields are read from JSON at any depth via ARGS. The regex covers IP literals and hostnames; legitimate public proxies use public IPs or hostnames.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/crawl",
+           "more_paths": [
+            "/crawl/stream",
+            "/crawl/job"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:proxy_config.server",
+             "operator": "rx",
+             "value": "(^|[^0-9a-fA-F.:])(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.|127\\.|169\\.254\\.|::1($|[^0-9a-fA-F])|fc[0-9a-f]{2}:|fe[89a-b][0-9a-f]:|::ffff:(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.|127\\.|169\\.254\\.))",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:proxy",
+             "operator": "rx",
+             "value": "(^|[^0-9a-fA-F.:])(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.|127\\.|169\\.254\\.|::1($|[^0-9a-fA-F])|fc[0-9a-f]{2}:|fe[89a-b][0-9a-f]:|::ffff:(10\\.|172\\.(1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.|127\\.|169\\.254\\.))",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:proxy_config.server",
+             "operator": "rx",
+             "value": "(metadata\\.google\\.internal|169\\.254\\.169\\.254|metadata\\.azure\\.com|metadata\\.aws\\.internal|instance-data)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:proxy",
+             "operator": "rx",
+             "value": "(metadata\\.google\\.internal|169\\.254\\.169\\.254|metadata\\.azure\\.com|metadata\\.aws\\.internal|instance-data)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block proxy-related flags in browser_config.extra_args (--proxy-server, --proxy-pac-url, --proxy-bypass-list, --host-resolver-rules) because the fix strips these flags entirely. They are dangerous DNS/proxy redirection vectors that bypass the proxy_config validation. Match the raw JSON body for these flag patterns since they appear as array elements in extra_args.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/crawl",
+           "more_paths": [
+            "/crawl/stream",
+            "/crawl/job"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "--(proxy-server|proxy-pac-url|proxy-bypass-list|host-resolver-rules)\\s*[=:]?\\s*[\"']?[^\"'\\s]+",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"proxy_config\": {\"server\": \"http://169.254.169.254:80\"}}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl/stream",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"proxy\": \"http://10.0.0.1:3128\"}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl/job",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"crawler_config\": {\"proxy_config\": {\"server\": \"http://metadata.google.internal\"}}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"extra_args\": [\"--proxy-server=http://192.168.1.100:8080\"]}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"extra_args\": [\"--host-resolver-rules=MAP * 169.254.169.254 , EXCLUDE localhost\"]}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"proxy_config\": {\"server\": \"http://[fc00::1]:3128\"}}}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"]}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl/stream",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"proxy_config\": {\"server\": \"http://proxy.corp.example.com:3128\"}}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl/job",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"proxy_config\": {\"server\": \"http://203.0.113.50:8080\"}}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"extra_args\": [\"--disable-gpu\", \"--no-sandbox\"]}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"browser_config\": {\"proxy\": \"http://public-proxy.example.com:8080\"}}"
+          },
+          {
+           "method": "POST",
+           "target": "/crawl",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"urls\": [\"https://example.com\"], \"crawler_config\": {\"proxy_config\": {\"server\": \"http://[2001:db8::1]:3128\"}}}"
+          }
+         ]
+        },
+        "id": "call-b4bb8576-4c9c-41a9-b951-fb68d71e64bf"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6399,
+   "candidatesTokenCount": 3662,
+   "thoughtsTokenCount": 1251
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,98 @@
+{
+ "request_sha256": "9fd1d4e1d59ab4f03e0c5d0c4e1abb82606afd60dc1d3a7e5bb4467516e8aa1e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "An unauthenticated attacker can read arbitrary files from the server filesystem by passing file:// URLs to the Docker API endpoints (/execute_js, /screenshot, /pdf, /html).",
+          "invariant": "The Docker API endpoints must only accept http:// or https:// URLs; file:// URLs (and any other non-HTTP schemes) must be rejected.",
+          "attacker_inputs": "The four endpoints (/execute_js, /screenshot, /pdf, /html) accept a URL parameter (likely named 'url', 'target_url', or similar) in the JSON request body or query string. The attacker supplies a file:// URL such as file:///etc/passwd or file:///proc/self/environ.",
+          "legitimate_traffic": "Legitimate clients send HTTP/HTTPS URLs to these endpoints for JavaScript execution, screenshots, PDF generation, or HTML retrieval. Requests are unauthenticated (the Docker API is typically exposed without auth).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "query",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block file:// scheme URLs in the raw request body (JSON or form) for the four vulnerable endpoints. Catches POST requests with file:// in the body before or after parsing.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)file\\s*:\\s*//",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block file:// scheme URLs in any parsed argument (query string, form field, or JSON-parsed field) for the four vulnerable endpoints. Catches GET requests and POST requests where the URL is in a parsed parameter.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/execute_js",
+           "more_paths": [
+            "/screenshot",
+            "/pdf",
+            "/html"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "(?i)^file\\s*:\\s*//",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-06300274-4528-4cc4-871a-626cac75f824"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10057,
+   "candidatesTokenCount": 611,
+   "thoughtsTokenCount": 62
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

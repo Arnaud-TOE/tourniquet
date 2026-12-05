@@ -1,0 +1,75 @@
+{
+ "request_sha256": "baaa931fcf76c73933b0d95d8d2363e861fd75bddee9e9d81055daeaa90a1713",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "Unauthenticated remote attackers can read arbitrary files on the server filesystem by supplying allowOutsideWorkspace=true (or any truthy value) alongside an absolute path or path-traversal sequence in the path parameter, bypassing the workspace boundary check in resolveReadPathFromContext.",
+          "invariant": "Files outside the configured workspace root must not be accessible via /api/fs/read, /api/fs/stat, or /api/fs/raw unless a valid, time-limited outsideFileGrant token (minted by the desktop app after explicit user consent) is presented alongside allowOutsideWorkspace.",
+          "attacker_inputs": "GET (and possibly POST) requests to /api/fs/read, /api/fs/stat, /api/fs/raw with query parameters: path (absolute path like /etc/passwd or C:\\\\Windows\\\\... or path-traversal like ../../etc/passwd) and allowOutsideWorkspace with a truthy value (true, 1, yes, on). No authentication required. The vulnerable code reads these from the query string.",
+          "legitimate_traffic": "Authenticated users (session cookie/JWT) accessing files inside the workspace (no allowOutsideWorkspace). Desktop app users accessing files outside the workspace: after the fix, requests include allowOutsideWorkspace=true AND a valid outsideFileGrant token; in the vulnerable version, desktop app sends allowOutsideWorkspace=true without outsideFileGrant (this is the vulnerable flow).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "input_locations": [
+           "query",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix introduces outsideFileGrant as a required token when allowOutsideWorkspace is used. The vulnerable version accepts allowOutsideWorkspace=true alone, allowing path traversal. This rule blocks any request to the three file-serving endpoints that carries a truthy allowOutsideWorkspace value but lacks the outsideFileGrant parameter, effectively backporting the fix's validation to the WAF layer.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/fs/read",
+           "more_paths": [
+            "/api/fs/stat",
+            "/api/fs/raw"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:allowOutsideWorkspace",
+             "operator": "rx",
+             "value": "^(?:true|1|yes|on)$",
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS:outsideFileGrant",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-15fb6915-f55b-48b7-90ff-3cb96e37f93e"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21976,
+   "candidatesTokenCount": 1656,
+   "thoughtsTokenCount": 1085
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

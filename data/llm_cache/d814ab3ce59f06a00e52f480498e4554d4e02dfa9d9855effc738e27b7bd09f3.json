@@ -1,0 +1,163 @@
+{
+ "request_sha256": "d814ab3ce59f06a00e52f480498e4554d4e02dfa9d9855effc738e27b7bd09f3",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Attacker can trigger phpinfo() on a fresh FacturaScripts deployment by sending phpinfo=TRUE query parameter, exposing full PHP configuration, environment variables (database credentials, API keys, secrets), filesystem paths, and loaded extensions.",
+          "invariant": "The installer must not expose phpinfo() or any debug functionality to unauthenticated users; the debug code has been removed entirely in the fix.",
+          "attacker_inputs": "GET request to installer endpoint (root path / on fresh deployments, possibly /install or /installer) with query parameter phpinfo=TRUE (case-sensitive in vulnerable code). The parameter is read via $this->request->query('phpinfo', '').",
+          "legitimate_traffic": "Normal installation flow: users accessing the installer to configure the application (GET/POST to installer routes with legitimate setup parameters). They never need phpinfo=TRUE. After installation, the installer may be disabled.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory shows the vulnerability is triggered via /?phpinfo=TRUE on fresh deployments where the Installer controller handles the root path. The fix removes the phpinfo() debug code entirely. Block any request to common installer paths (root /, /install, /installer) carrying the phpinfo parameter with value TRUE (case-insensitive to cover variations).",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/",
+           "more_paths": [
+            "/install",
+            "/installer"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:phpinfo",
+             "operator": "rx",
+             "value": "(?i)^true$",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/?phpinfo=TRUE",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/?phpinfo=true",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/install?phpinfo=TRUE",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/installer?phpinfo=TRUE",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "HEAD",
+           "target": "/?phpinfo=TRUE",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/?phpinfo=TRUE&step=1",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/?step=1",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/install",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "db_host=localhost&db_name=test&db_user=root&db_pass=secret"
+          },
+          {
+           "method": "GET",
+           "target": "/installer",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/?phpinfo=FALSE",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/?phpinfo=1",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-fa35e607-d392-4b19-a25e-f461566caff9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6383,
+   "candidatesTokenCount": 1773,
+   "thoughtsTokenCount": 936
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

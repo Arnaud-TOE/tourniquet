@@ -1,0 +1,87 @@
+{
+ "request_sha256": "65755bd4df395d2e2420623acb861f99ca9db08ca36395337ab7c242506681a6",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "An unauthenticated attacker can register a custom MCP plugin with arbitrary command and args via POST /api/cli-tools/cowork-settings, then trigger command execution via GET /api/mcp/{plugin}/sse, achieving remote code execution as the 9router process user.",
+          "invariant": "The fix enforces three layers: (1) middleware matcher now covers /api/cli-tools/:path* and /api/mcp/:path* so unauthenticated requests are rejected; (2) a local-only gate requires Host header to be localhost/127.0.0.1/::1 and Origin (if present) to also be loopback for /api/cli-tools/cowork-settings and /api/mcp/; (3) command allowlist validation in registerCustomPlugin and findPlugin restricts spawned commands to npx, node, uvx, python, python3, bunx, bun.",
+          "attacker_inputs": "Two routes chained: (1) POST /api/cli-tools/cowork-settings with JSON body containing customPlugins array where each element has name (string), command (string, attacker-controlled binary path), args (array of strings, attacker-controlled). The code reads these via await request.json() and passes to registerCustomPlugin. (2) GET /api/mcp/{plugin}/sse where {plugin} is the name registered in step 1. The code reads the plugin name from params and calls findPlugin then getOrSpawn which calls spawn(plugin.command, plugin.args).",
+          "legitimate_traffic": "Authenticated users (via JWT cookie auth_token or CLI token x-9r-cli-token) on localhost can POST to /api/cli-tools/cowork-settings to register allowed MCP plugins (npx, node, uvx, python, python3, bunx, bun) and GET /api/mcp/{plugin}/sse to use them. The local-only gate means legitimate traffic only comes from localhost (Host: localhost, 127.0.0.1, or ::1).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "path",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "Block unauthenticated access to the plugin registration endpoint. The fix adds /api/cli-tools/:path* to the middleware matcher so the dashboardGuard auth check runs. This rule blocks requests that carry neither the auth_token cookie nor the x-9r-cli-token header.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/api/cli-tools/cowork-settings",
+           "conditions": [
+            {
+             "target": "REQUEST_COOKIES:auth_token",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_HEADERS:x-9r-cli-token",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "Block unauthenticated access to the MCP SSE and message endpoints that trigger command execution. The fix adds /api/mcp/:path* to the middleware matcher. This rule blocks requests to /api/mcp/ that carry neither the auth_token cookie nor the x-9r-cli-token header.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "prefix",
+           "path": "/api/mcp/",
+           "conditions": [
+            {
+             "target": "REQUEST_COOKIES:auth_token",
+             "operator": "absent"
+            },
+            {
+             "target": "REQUEST_HEADERS:x-9r-cli-token",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-0e02215c-ee18-46e1-b3b1-45167ced00df"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 27644,
+   "candidatesTokenCount": 1098,
+   "thoughtsTokenCount": 324
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

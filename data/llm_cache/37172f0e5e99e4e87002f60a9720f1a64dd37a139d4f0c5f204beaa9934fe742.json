@@ -1,0 +1,214 @@
+{
+ "request_sha256": "37172f0e5e99e4e87002f60a9720f1a64dd37a139d4f0c5f204beaa9934fe742",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can retrieve OAuth client secrets (Google, Microsoft, GitHub, Auth0) in cleartext by providing an organizationId parameter to /api/v1/loginmethod",
+          "invariant": "The /api/v1/loginmethod endpoint must require authentication; no anonymous access should be allowed to retrieve SSO configuration with secrets",
+          "attacker_inputs": "GET/POST /api/v1/loginmethod with organizationId query parameter (e.g., ?organizationId=org_123)",
+          "legitimate_traffic": "Authenticated users (with valid session cookie, Authorization header, or API key) accessing their own organization's login methods",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The /api/v1/loginmethod endpoint exposes OAuth client secrets in cleartext. The fix adds authentication so anonymous requests are rejected. Block any request to this route that carries no credential of any kind (no Authorization header, no session cookie, no API key header/param). Covers GET, HEAD, POST, OPTIONS.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/loginmethod",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "Also block requests that send organizationId as a JSON body parameter without credentials (covers POST with JSON body).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/loginmethod",
+           "conditions": [
+            {
+             "target": "ARGS:organizationId",
+             "operator": "present"
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org_123",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org_456",
+           "headers": [
+            {
+             "name": "User-Agent",
+             "value": "curl/7.68.0"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "HEAD",
+           "target": "/api/v1/loginmethod?organizationId=org_789",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/loginmethod",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"organizationId\": \"org_123\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/loginmethod",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "organizationId=org_123"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org_123",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org_123",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abc123; csrftoken=xyz789"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/loginmethod?organizationId=org_123",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "sk_live_abcdef123456"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "HEAD",
+           "target": "/api/v1/loginmethod?organizationId=org_123",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer token123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/loginmethod",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer token123"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"organizationId\": \"org_123\"}"
+          },
+          {
+           "method": "OPTIONS",
+           "target": "/api/v1/loginmethod",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer token123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-fbcf41ab-25ab-48d7-92e0-2efc77225d9b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6931,
+   "candidatesTokenCount": 3157,
+   "thoughtsTokenCount": 2057
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

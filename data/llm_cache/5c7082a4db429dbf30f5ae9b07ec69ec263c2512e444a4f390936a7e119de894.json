@@ -1,0 +1,100 @@
+{
+ "request_sha256": "5c7082a4db429dbf30f5ae9b07ec69ec263c2512e444a4f390936a7e119de894",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "Attacker injects arbitrary SQL via the `author__not_in` parameter in WP_Query, which is exposed through REST API endpoints (posts, users, etc.). In WordPress 6.9+, this combines with a batch-route confusion flaw in the REST API batch endpoint to achieve Remote Code Execution.",
+          "invariant": "The `author__not_in` parameter must only accept arrays of integers (author IDs). Any non-integer value (letters, SQL meta-characters, quotes, comments, etc.) must be rejected. The batch endpoint must not allow route confusion via path traversal (`../`) or absolute URLs in the `path` field of batched requests.",
+          "attacker_inputs": "1) REST API endpoints that accept `author__not_in` (e.g., `/wp-json/wp/v2/posts`, `/wp-json/wp/v2/users`, `/wp-json/wp/v2/pages`, and custom endpoints using WP_Query). Parameter read via `WP_REST_Request::get_param('author__not_in')` from query string, JSON body, or form body. 2) REST API batch endpoint (typically `/wp-json/batch/v1`, POST) which accepts a `requests` array; each request has a `path` field that may be confused to reach unintended routes via path traversal or absolute URLs.",
+          "legitimate_traffic": "Authenticated and unauthenticated users querying posts/users with legitimate `author__not_in` values (arrays of integers only, e.g., `?author__not_in[]=1&author__not_in[]=5` or JSON `{\"author__not_in\": [2, 3]}`). Legitimate batch requests with valid relative REST API paths (e.g., `/wp/v2/posts`, `/wp/v2/users/me`).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block any non-integer value in the `author__not_in` parameter across all routes. Since this parameter must only contain author IDs (positive integers), any value containing non-digit characters (letters, quotes, SQL meta-characters, whitespace, etc.) indicates an injection attempt. Use urlDecodeUni to catch double-encoding. Apply globally (path_match=any) because the parameter may appear on any REST endpoint using WP_Query.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:author__not_in",
+             "operator": "rx",
+             "value": "^\\d+$",
+             "negate": true,
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block batch endpoint route confusion: the batch endpoint (identified by 'batch' in the route per the advisory) accepts a JSON body with a `requests` array; each entry has a `path` field. Attackers inject path traversal sequences (`../`) or absolute URLs (`http://`, `https://`, `//`) to reach unintended routes. Match the `path` parameter value (at any JSON depth) for these patterns. Use urlDecodeUni for double-encoding. Apply to POST requests on routes containing 'batch'.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/batch",
+           "conditions": [
+            {
+             "target": "ARGS:requests",
+             "operator": "present"
+            },
+            {
+             "target": "ARGS:path",
+             "operator": "rx",
+             "value": "(?i)(\\.\\.|[a-z][a-z0-9+.-]*://|//)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-74eb1161-c27e-4bf3-b613-3a1636f7eafe"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12702,
+   "candidatesTokenCount": 3519,
+   "thoughtsTokenCount": 2656
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,102 @@
+{
+ "request_sha256": "ff34173514dfe5ed8981a1b328eba1507ac5beba25885b78e1907bc1cb326e2e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "Attacker injects SQL via the author__not_in parameter of WP_Query, potentially amplified by REST API batch-route confusion to reach vulnerable code paths.",
+          "invariant": "The author__not_in parameter must only contain integer author IDs. No SQL metacharacters, keywords in injection context, or syntax are ever legitimate.",
+          "attacker_inputs": "The author__not_in parameter passed to WP_Query (exposed via REST API endpoints and batch sub-requests). Parameter name: author__not_in (read as ARGS:author__not_in from query, form, or JSON at any depth). Batch requests may contain author__not_in in sub-request paths or bodies.",
+          "legitimate_traffic": "Authenticated and unauthenticated users querying posts via REST API with valid author__not_in values (integers). Batch requests with legitimate sub-requests. All normal WordPress traffic must continue working.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "json_body",
+           "form_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The author__not_in parameter of WP_Query is vulnerable to SQL injection (per advisory CVE-2026-60137). The fix validates integer-only values. Use libinjection (detectSQLi) to catch SQL injection patterns while allowing legitimate integer values. Applies globally since the parameter can reach WP_Query through multiple code paths.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD",
+            "OPTIONS"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:author__not_in",
+             "operator": "detectSQLi",
+             "value": "",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The REST API batch endpoint route confusion (GHSA-ff9f-jf42-662q) allows attackers to send batch requests containing sub-requests with malicious author__not_in values. Batch requests have a 'requests' parameter in the JSON body. Inspect raw request bodies for author__not_in with SQL injection patterns when the requests parameter is present.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:requests",
+             "operator": "present",
+             "value": ""
+            },
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "(?i)author__not_in\\s*[:=]\\s*[^,\\]}]*(\\b(union|select|insert|update|delete|drop|or|and)\\b|[;'\\\\()=\\-]|--|/\\*)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-f77f99b4-d13a-458b-a716-3715d706c6a7"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16538,
+   "candidatesTokenCount": 1167,
+   "thoughtsTokenCount": 499
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}
