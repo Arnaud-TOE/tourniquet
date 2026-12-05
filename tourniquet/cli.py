@@ -167,7 +167,7 @@ def cmd_refresh_live(a: argparse.Namespace) -> None:
     for args in (["fetch", "-q", "origin"], ["merge", "-q", "--ff-only", "FETCH_HEAD"]):
         subprocess.run(["git", "-C", str(NUCLEI), *args], check=True)
     cmd_freeze_pool(argparse.Namespace(name="live", since="2026-12-01T00:00:00Z", until="2026-12-08T00:00:00Z",
-                                       cap=500, offset=0, dev=False))
+                                       cap=500, offset=0, dev=False, subdir=dataset.TEMPLATE_DIR))
     cmd_prepare(argparse.Namespace(pool="live"))
 
 
