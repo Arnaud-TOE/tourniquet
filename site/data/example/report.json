@@ -1,0 +1,93 @@
+{
+ "cve": "CVE-2026-34847",
+ "created_at": "2026-12-05T17:22:09Z",
+ "inputs": {
+  "ghsa": [],
+  "advisory_sources": [
+   "https://github.com/hoppscotch/hoppscotch/security/advisories/GHSA-27pm-c9ch-746q",
+   "https://nvd.nist.gov/vuln/detail/CVE-2026-34847"
+  ],
+  "advisory_chars": 1671,
+  "fix_urls": [],
+  "diff_chars": 0
+ },
+ "agent": {
+  "version": "v4.3",
+  "config_sha256": "0188b46a385e7e54a9680cc64918d38b26525b165f0ddd98c5495d23c9c2a385",
+  "model": "nvidia/nemotron-3-ultra-550b-a55b",
+  "served_models": [
+   "nvidia/nemotron-3-ultra-550b-a55b"
+  ],
+  "turns": 12,
+  "tests_used": 8,
+  "tokens": {
+   "prompt_tokens": 107979,
+   "output_tokens": 59549,
+   "thinking_tokens": 48679
+  }
+ },
+ "decision": "RULE",
+ "abstain_reason": null,
+ "explanation": "Blocks GET/HEAD/POST requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^(?:[a-z][a-z0-9+.-]*://|//)` OR Blocks GET/HEAD/POST requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,3}(?:/.*)?$` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE requests to paths containing the route `/enter` when the query string contains `&` and parameter `redirect` matches the pattern `^([a-z][a-z0-9+.-]*:|//|@|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\\.(?:com|net|org|io|dev|app|co|uk|de|fr|jp|cn|br|ru|in|au|ca|nl|se|no|fi|dk|pl|cz|at|ch|be|ie|pt|gr|hu|ro|sk|si|hr|lt|lv|ee|bg|mt|cy|lu|is|li|mc|sm|va|ad|me|mk|al|rs|ba|md|ge|am|az|by|kz|kg|tj|tm|uz|mn|kr|tw|hk|mo|sg|my|th|vn|ph|id|mm|kh|la|bn|mv|lk|np|bt|af|pk|ir|iq|il|jo|lb|sy|ps|ye|om|qa|bh|kw|sa|ae))`.",
+ "spec": [
+  {
+   "member": "no_repo",
+   "vuln_class": "open_redirect",
+   "capability": "Attacker crafts a link to /enter?redirect=evil.com that, when visited, redirects the user's browser to an arbitrary external domain (evil.com) via client-side JavaScript.",
+   "invariant": "The redirect query parameter must only accept relative paths starting with / (after URL decoding); any value that is a scheme-prefixed URL (scheme://), protocol-relative (//), or a bare hostname with a 2-3 letter TLD (e.g., evil.com) must be rejected because the vulnerable code prepends 'https://' and treats it as a hostname.",
+   "attacker_inputs": "GET /enter with query parameter 'redirect' containing an external domain (e.g., evil.com, //evil.com, http://evil.com) or any domain-like value not starting with /. The Vue component reads it via this.route.query.redirect.",
+   "legitimate_traffic": "Users clicking email sign-in links that land on /enter?redirect=/app&token=... or /enter?redirect=/dashboard&source=email. The redirect value is a relative path starting with / (or URL-encoded %2F). Authenticated or anonymous users both use this flow.",
+   "surface_scope": "one_route",
+   "methods": [
+    "GET",
+    "HEAD",
+    "POST"
+   ],
+   "input_locations": [
+    "query"
+   ],
+   "fix_kind": "validates_or_escapes_input"
+  },
+  {
+   "member": "repo",
+   "vuln_class": "open_redirect",
+   "capability": "Attacker crafts a link to /enter?redirect=evil.com&foo=bar that redirects victims to an arbitrary external domain (https://evil.com?foo=bar) because the client-side code prepends \"https://\" to the redirect parameter and uses it for window.location.href without validation.",
+   "invariant": "The redirect query parameter must only resolve to a same-origin URL or a relative path; any absolute URL, protocol-relative URL, or external domain in redirect must be rejected.",
+   "attacker_inputs": "GET /enter with query parameter redirect (e.g., redirect=evil.com, redirect=//evil.com, redirect=https://evil.com, redirect=evil.com/path). Other query parameters are appended to the constructed URL. The vulnerable code is in the Vue component mounted() hook at /packages/hoppscotch-common/src/pages/enter.vue.",
+   "legitimate_traffic": "Users clicking email sign-in links that land on /enter with a redirect parameter intended for post-login navigation. After the fix, legitimate values are relative paths starting with /. Authenticated or anonymous users may hit this route.",
+   "surface_scope": "one_route",
+   "methods": [
+    "GET",
+    "HEAD",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE"
+   ],
+   "input_locations": [
+    "query"
+   ],
+   "fix_kind": "validates_or_escapes_input"
+  }
+ ],
+ "verification": {
+  "attacks": 48,
+  "attacks_blocked": 48,
+  "mutations": 316,
+  "mutations_blocked": 316,
+  "benign": 48,
+  "benign_blocked": 0,
+  "tricky_benign": 352,
+  "tricky_benign_blocked": 0,
+  "generic_benign": 6,
+  "generic_benign_blocked": 0,
+  "passed": true
+ },
+ "rules": [
+  "Blocks GET/HEAD/POST requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^(?:[a-z][a-z0-9+.-]*://|//)`.",
+  "Blocks GET/HEAD/POST requests to paths containing the route `/enter` when parameter `redirect` matches the pattern `^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,3}(?:/.*)?$`.",
+  "Blocks GET/HEAD/POST/PUT/PATCH/DELETE requests to paths containing the route `/enter` when the query string contains `&` and parameter `redirect` matches the pattern `^([a-z][a-z0-9+.-]*:|//|@|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\\.(?:com|net|org|io|dev|app|co|uk|de|fr|jp|cn|br|ru|in|au|ca|nl|se|no|fi|dk|pl|cz|at|ch|be|ie|pt|gr|hu|ro|sk|si|hr|lt|lv|ee|bg|mt|cy|lu|is|li|mc|sm|va|ad|me|mk|al|rs|ba|md|ge|am|az|by|kz|kg|tj|tm|uz|mn|kr|tw|hk|mo|sg|my|th|vn|ph|id|mm|kh|la|bn|mv|lk|np|bt|af|pk|ir|iq|il|jo|lb|sy|ps|ye|om|qa|bh|kw|sa|ae))`."
+ ],
+ "count_sha256": "adea20739797440b89c9b190419329b17cb4fb0f047d78cae39e7939af3f8450",
+ "block_sha256": "5fde7812f048299d9df532407f9e7c53da42541b5969f90aa653d0f48d65086a"
+}

@@ -3,144 +3,334 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tourniquet — verified virtual patches for fresh CVEs</title>
-  <meta name="description" content="An AI agent writes WAF virtual patches for fresh CVEs from the advisory, the fix and the vendor code, attacks them in Coraza + OWASP CRS and ships only what lets legitimate traffic through.">
-  <link rel="stylesheet" href="style.css?v=20261204d">
+  <title>Tourniquet — the AI writes the WAF patch, a real WAF decides</title>
+  <meta name="description" content="A CVE drops; the fix is weeks away. Tourniquet's AI agent turns the advisory into a WAF virtual patch, attacks it in Coraza + OWASP CRS, and ships it only if legitimate traffic still gets through.">
+  <meta name="theme-color" content="#05070b">
+  <script>document.documentElement.classList.add("js")</script>
+  <meta property="og:title" content="Tourniquet — verified virtual patches for fresh CVEs">
+  <meta property="og:description" content="The AI proposes. The WAF decides. On 50 fresh CVEs it had never seen, the frozen agent protected 16 that stock OWASP CRS misses.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2334d399'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M7 10h18v4H18v11h-4V14H7z' fill='%2305070b'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap">
+  <link rel="stylesheet" href="style.css?v=20261205f">
 </head>
 <body>
-  <header class="top">
-    <div class="wrap">
-      <div class="brand">
-        <span class="logo" aria-hidden="true">⟂</span>
-        <div>
-          <h1>Tourniquet</h1>
-          <p class="tag">The AI proposes. The WAF decides.</p>
-        </div>
-      </div>
-      <nav>
-        <a href="#ledger">Ledger</a>
-        <a href="#deploy">Deployment</a>
-        <a href="#protocol">Protocol</a>
-        <a href="#limits">Limits</a>
-        <a id="repo-link" href="#" rel="noopener">Source</a>
-      </nav>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+  <div class="noise" aria-hidden="true"></div>
+
+  <!-- ─────────────── NAV ─────────────── -->
+  <header class="nav" id="nav">
+    <a class="brand" href="#top" aria-label="Tourniquet home">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#mk)"/><path d="M7 10h18v4H18v11h-4V14H7z" fill="#05070b"/></svg>
+      <span>Tourniquet</span>
+    </a>
+    <nav class="links" aria-label="sections">
+      <a href="#how">How it works</a>
+      <a href="#demo">Live replay</a>
+      <a href="#proof">Proof</a>
+      <a href="#ledger">Evidence</a>
+      <a href="#limits">Limits</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn ghost sm" data-repo href="#" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Source</a>
+      <a class="btn primary sm" href="film/"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>Watch the film</a>
     </div>
   </header>
 
-  <main class="wrap">
-    <section class="hero">
-      <p class="lede">
-        A CVE is published; the vendor fix takes days or weeks to reach production. Tourniquet's AI agent reads the
-        advisory, the fix diff and the vendor code, writes a <strong>WAF virtual patch</strong>, attacks it in a real WAF
-        engine (Coraza + OWASP CRS) and ships it, count mode first, <strong>only if legitimate traffic still gets
-        through</strong>. When it cannot make the patch safe, it ships nothing and says why.
-      </p>
-      <p class="reading">
-        <b>How we know it works.</b> Each agent version is frozen before it meets a batch of CVEs it has never seen. A
-        separate process then replays the public exploit template, which the agent never saw, with 8 evasion mutations
-        and frozen legitimate requests to the same endpoint. Only Coraza decides. The figures below come from those
-        batches only; development data is never counted.
-      </p>
-      <p class="contract">
-        <strong>Contract.</strong> A patch marked <em>PROTECTED</em> blocks the hidden exploit and its evasion variants
-        and lets every frozen legitimate request through, under pinned Coraza + OWASP CRS versions. It does
-        <strong>not</strong> prove the vulnerability is fixed. Patches ship in count mode first.
-      </p>
-      <div class="kpis" id="kpis"><!-- filled by app.js --></div>
-      <p class="meta" id="meta"></p>
-    </section>
+  <main>
+    <!-- ─────────────── HERO ─────────────── -->
+    <section class="hero" id="top">
+      <div class="aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span><span class="a4"></span></div>
+      <div class="grid-bg" aria-hidden="true"></div>
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <a class="chip" href="#proof"><span class="dot live"></span>Zyrelyx Global AI Hackathon 2026 · AI agents × web security<span class="arrow">→</span></a>
+          <h1 class="display">
+            <span class="line">A CVE drops.</span>
+            <span class="line">The fix is weeks away.</span>
+            <span class="line grad">Tourniquet holds the line.</span>
+          </h1>
+          <p class="sub">An AI agent reads the advisory, the fix and the vendor code, writes a <b>WAF virtual patch</b>, attacks it in a real WAF engine — and ships it <b>only if your users still get through</b>. When it can't be made safe, it ships nothing and says why.</p>
+          <div class="ctas">
+            <a class="btn primary lg" href="#demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>See it stop an exploit</a>
+            <a class="btn glass lg" href="#proof">The proof on unseen CVEs</a>
+          </div>
+          <div class="trust">
+            <span><i class="ok"></i>Judged by Coraza v3.8.1 + OWASP CRS v4.25.0</span>
+            <span><i class="cy"></i>Frozen agent, hidden exploit</span>
+            <span><i class="vi"></i>Free models only</span>
+          </div>
+        </div>
 
-    <section id="ledger">
-      <div class="section-head">
-        <h2>Ledger</h2>
-        <div class="filters">
-          <select id="pool-sel" aria-label="pool"></select>
-          <label><input type="checkbox" id="only-agent"> only rows that reached the agent</label>
-          <input type="search" id="q" placeholder="filter: CVE, product, outcome…" aria-label="filter ledger">
+        <div class="term-wrap reveal">
+          <div class="term glow-border">
+            <div class="term-bar">
+              <span class="tl r"></span><span class="tl y"></span><span class="tl g"></span>
+              <span class="term-title">tourniquet — patch</span>
+              <button class="term-replay" id="term-replay" type="button" title="replay">↻</button>
+            </div>
+            <pre class="term-body" id="term" aria-label="replay of a real tourniquet patch run"></pre>
+            <div class="term-foot">replayed from <code>examples/CVE-2026-34847/report.json</code> · real run, Dec 5 2026</div>
+          </div>
+          <div class="float f1 glass"><b>406 / 406</b><span>legitimate requests still pass</span></div>
+          <div class="float f2 glass"><b>316 / 316</b><span>evasion variants blocked</span></div>
         </div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>CVE</th><th>What</th><th>Class</th><th title="Stock OWASP CRS v4, paranoia level 1">CRS PL1</th>
-              <th title="Stock OWASP CRS v4, paranoia level 2">CRS PL2</th><th>Twins</th><th title="advisory + fix diff">Agent v2 (E3)</th><th title="advisory + fix diff + vendor code">Agent v3 (E5)</th><th title="spec-first playbook, header-aware self-tests, ensemble">Agent v4.1 (E6)</th><th title="v4.1 + any-credential auth gates, crossOrigin, global-middleware scope, robust field matching">Agent v4.2 (E7)</th><th title="v4.2 + self-check on legitimate variants of its own attacks, fix-kind-aware auth gates, WordPress routes">Agent v4.3 (E8)</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
+    </section>
+
+    <!-- ─────────────── MARQUEE ─────────────── -->
+    <div class="marquee" aria-hidden="true">
+      <div class="track">
+        <span>OWASP Coraza</span><span>OWASP CRS v4</span><span>Gemini function calling</span><span>NVIDIA NIM</span><span>nuclei-templates</span><span>SecLang</span><span>Go reverse proxy</span><span>Pydantic rule IR</span><span>GitHub Security Advisories</span><span>NVD</span>
+        <span>OWASP Coraza</span><span>OWASP CRS v4</span><span>Gemini function calling</span><span>NVIDIA NIM</span><span>nuclei-templates</span><span>SecLang</span><span>Go reverse proxy</span><span>Pydantic rule IR</span><span>GitHub Security Advisories</span><span>NVD</span>
       </div>
-      <p class="note" id="legend"></p>
+    </div>
+
+    <!-- ─────────────── PROBLEM ─────────────── -->
+    <section class="wrap section problem" id="problem">
+      <div class="problem-grid">
+        <div class="reveal">
+          <p class="eyebrow"><span></span>The gap</p>
+          <h2 class="h2">Stock WAF rules stop <span class="grad-warm">less than half</span> of fresh exploits.</h2>
+          <p class="body">We replayed the public exploit templates of <b data-k="cov-n">180</b> fresh CVEs (first published March → December 2026) through stock OWASP CRS v4. It blocked <b data-k="cov-crs">83</b>. The rest walk straight through — while the vendor fix is still days or weeks from production. Virtual patching is the standard stopgap. Writing one that blocks the attack <em>and not your customers</em> is the hard part.</p>
+        </div>
+        <div class="ring-card glass spot reveal">
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+            <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs>
+            <circle cx="100" cy="100" r="84" class="ring-bg"/>
+            <circle cx="100" cy="100" r="84" class="ring-fg" id="ring-fg" stroke="url(#rg)"/>
+          </svg>
+          <div class="ring-num"><b data-count="46" data-suffix="%" id="ring-pct">0%</b><span>of fresh exploits blocked<br>by stock OWASP CRS</span></div>
+        </div>
+      </div>
     </section>
 
-    <section id="detail" class="detail hidden" aria-live="polite"></section>
+    <!-- ─────────────── HOW ─────────────── -->
+    <section class="wrap section" id="how">
+      <div class="head reveal">
+        <p class="eyebrow"><span></span>How it works · one command</p>
+        <h2 class="h2">The AI proposes.<br><span class="grad">The WAF decides.</span></h2>
+        <div class="cmd glass"><span class="prompt">$</span> python -m tourniquet.cli patch <span class="hl">CVE-2026-34847</span><button class="copy" type="button" data-copy="python -m tourniquet.cli patch CVE-2026-34847">copy</button></div>
+      </div>
 
-    <section id="deploy">
-      <h2>Deployment: count mode, then block mode</h2>
-      <p>The <code>gate</code> reverse proxy (Coraza + OWASP CRS v4) serves a frozen held-out patch in front of a stand-in
-        application on 127.0.0.1. Real HTTP traffic is replayed — legitimate requests, the hidden exploit, mutations — then the patch
-        is flipped to block mode by hot reload, without a restart (<code>make demo</code>).</p>
-      <pre class="term">CVE-2026-42878 · agent v4.2 · pool E (never seen) · frozen patch sha256 3c5ce878e0bc9fc7…
-  Blocks requests to any path when parameter `phpinfo` matches `(?i)^TRUE$`
-  (GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS; two rules, OR).
-  COUNT mode : legitimate 200 16/16 · attacks still 200 4/4 · patch hits logged 8
-  BLOCK mode : legitimate 200 16/16 · exploit 403 1/1 · mutations 403 3/3</pre>
-      <p class="note">Every protecting patch from a held-out batch (13 across agents v2 to v4.2) behaves in deployment
-        exactly as the evaluator predicted (<code>data/demo/</code>). Rule-only latency of those patches: 20–98 µs
-        p50.</p>
+      <div class="bento">
+        <article class="card spot reveal c-read">
+          <div class="step">01</div>
+          <h3>Reads what a defender reads</h3>
+          <p>The public advisory, the vendor's fix diff and — read-only — the vendor code at the fix commit. Proof-of-concept sections, tests and fixtures are scrubbed out first.</p>
+          <div class="files">
+            <span class="file"><i>GHSA</i>advisory</span><span class="file"><i>NVD</i>record</span><span class="file"><i>diff</i>vendor fix</span><span class="file"><i>repo</i>@ fix commit</span>
+          </div>
+        </article>
+
+        <article class="card spot reveal c-spec">
+          <div class="step">02</div>
+          <h3>Writes a security spec first</h3>
+          <p>What the attacker sends, on which methods, where it lives, what invariant the fix enforces — before any rule exists.</p>
+          <pre class="code" id="spec-code" aria-label="spec excerpt"></pre>
+        </article>
+
+        <article class="card spot reveal c-compile">
+          <div class="step">03</div>
+          <h3>Never writes WAF syntax</h3>
+          <p>The model fills a small, typed rule IR. Code lints it and compiles deterministic SecLang — with anti-evasion transforms built in.</p>
+          <pre class="code seclang" id="rule-code" aria-label="compiled rule excerpt"></pre>
+        </article>
+
+        <article class="card spot reveal c-attack">
+          <div class="step">04</div>
+          <h3>Attacks its own patch</h3>
+          <p>In a real Coraza + CRS engine: every attack it imagined, 8 evasions of each — and legitimate traffic with <code>D'Angelo</code>, <code>naïve résumé</code>, e-mails, sentences.</p>
+          <div class="meters" id="meters">
+            <div class="meter"><div class="m-top"><span>attacks blocked</span><b data-k="att">—</b></div><div class="bar"><i class="red"></i></div></div>
+            <div class="meter"><div class="m-top"><span>evasion variants blocked</span><b data-k="mut">—</b></div><div class="bar"><i class="red"></i></div></div>
+            <div class="meter"><div class="m-top"><span>legitimate requests passed</span><b data-k="ben">—</b></div><div class="bar"><i class="green"></i></div></div>
+          </div>
+        </article>
+
+        <article class="card spot reveal c-ship">
+          <div class="step">05</div>
+          <h3>Ships like a real patch</h3>
+          <p>A count-mode patch (log only) and a block-mode patch, hot-reloaded into <code>gate</code> — our Coraza proxy — or any ModSecurity v3 / Coraza deployment.</p>
+          <div class="ship">
+            <div class="conf"><span class="badge amber">COUNT</span><code>CVE-2026-34847.count.conf</code><small data-k="count-sha"></small></div>
+            <div class="conf"><span class="badge red">BLOCK</span><code>CVE-2026-34847.block.conf</code><small data-k="block-sha"></small></div>
+          </div>
+        </article>
+
+        <article class="card spot reveal c-abstain">
+          <div class="step">06</div>
+          <h3>When in doubt, nothing ships</h3>
+          <p>If the flaw can't be separated from legitimate traffic at the HTTP layer, or the patch fails its own checks, Tourniquet refuses — and tells you why.</p>
+          <div class="chips">
+            <span>NOT_WAF_PATCHABLE</span><span>ADVISORY_TOO_THIN</span><span>VERIFICATION_FAILED</span><span>BENIGN_SELF_CHECK</span>
+          </div>
+        </article>
+      </div>
     </section>
 
-    <section id="protocol">
-      <h2>How we measure it: CVEs the agent never saw</h2>
-      <ol class="steps">
-        <li><b>Develop on old CVEs, then freeze.</b> Each agent version is written from failures on development CVEs only.
-          Its configuration hash and code commit are recorded in <code>docs/EVALUATION.md</code> before it meets a new
-          batch. Batches of fresh CVEs (by the date their public exploit template appeared) and their legitimate
-          requests are hashed and committed before any model call.</li>
-        <li><b>Same inputs as in production.</b> The agent reads the advisory, the fix diff (tests, fixtures and
-          proof-of-concept sections removed) and the vendor code. A leak check verifies that no value from the exploit
-          appears in what it saw.</li>
-        <li><b>Hidden exploit, separate process.</b> The patch hash is frozen, then a separate evaluator replays the
-          public nuclei exploit template, 8 named evasion mutations and the frozen legitimate requests (anonymous and
-          authenticated) through Coraza + OWASP CRS. Only Coraza decides.</li>
-        <li><b>Outcomes.</b> <code>PROTECTED_SURGICAL</code>: exploit and every mutation blocked, every legitimate request
-          passes. <code>PROTECTED_AUTH_GATE</code>: for missing-authentication flaws, anonymous requests to the
-          vulnerable route are blocked and authenticated ones pass. <code>LOCKDOWN</code> (blocks the route for everyone)
-          is never counted as a success. Everything else is an abstention with its reason.</li>
+    <!-- ─────────────── DEMO ─────────────── -->
+    <section class="section demo-sec" id="demo">
+      <div class="wrap">
+        <div class="head reveal">
+          <p class="eyebrow"><span></span>Live replay · real proxy traffic</p>
+          <h2 class="h2">Count mode first.<br><span class="grad">Then block — without a restart.</span></h2>
+          <p class="body narrow">CVE-2026-34847 (open redirect in Hoppscotch's sign-in link) from held-out pool F: a CVE the frozen agent had never seen. Our <code>gate</code> proxy — Coraza + OWASP CRS v4 in front of a stand-in app — replayed legitimate users, the hidden public exploit and its evasions. These are the recorded responses.</p>
+        </div>
+
+        <div class="demo glass reveal">
+          <div class="demo-top">
+            <div class="seg" role="tablist" aria-label="patch mode">
+              <span class="thumb" id="seg-thumb"></span>
+              <button role="tab" type="button" data-mode="count" class="on">Count mode</button>
+              <button role="tab" type="button" data-mode="block">Block mode</button>
+            </div>
+            <div class="demo-status" id="demo-status">hot reload · no restart</div>
+            <button class="btn glass sm" id="demo-replay" type="button">↻ Replay</button>
+          </div>
+          <div class="demo-body">
+            <div class="reqs" id="reqs" aria-live="polite"></div>
+            <aside class="tally">
+              <div class="t"><span>Legitimate users</span><b id="t-ben">—</b><small>HTTP 200</small></div>
+              <div class="t"><span>Exploit + evasions</span><b id="t-att">—</b><small id="t-att-s">—</small></div>
+              <div class="t"><span>Patch hits logged</span><b id="t-hits">—</b><small>JSON hit log</small></div>
+              <div class="t"><span>Median latency</span><b id="t-ms">—</b><small>through the proxy</small></div>
+              <p class="tally-note" id="tally-note"></p>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────────── PROOF ─────────────── -->
+    <section class="wrap section" id="proof">
+      <div class="head reveal">
+        <p class="eyebrow"><span></span>The proof · CVEs it never saw</p>
+        <h2 class="h2">Frozen first.<br><span class="grad">Then judged on a hidden exploit.</span></h2>
+        <p class="body narrow">Each agent version is frozen — configuration hash and code commit recorded — before it meets a batch of fresh CVEs. A separate process then replays the public exploit template the agent never saw, 8 evasions and frozen legitimate requests. Only Coraza decides. Every number below is computed live in your browser from the committed ledgers.</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi glass spot reveal hero-kpi">
+          <span class="k-label">Agent v4.2 · fresh CVEs that stock CRS misses</span>
+          <b class="k-big"><span data-k="v42-s">—</span><span class="slash">/</span><span data-k="v42-n">—</span></b>
+          <span class="k-sub">protected — never seen before · 95% CI <span data-k="v42-ci">—</span> · Gemini 3.5 Flash-Lite, free tier</span>
+        </div>
+        <div class="kpi glass spot reveal">
+          <span class="k-label">Coverage of fresh exploits</span>
+          <b class="k-big sm"><span data-k="cov-a">—</span><span class="arrow-r">→</span><span class="grad" data-k="cov-b">—</span></b>
+          <span class="k-sub">stock CRS alone → CRS + Tourniquet patches (pools E + F + G)</span>
+        </div>
+        <div class="kpi glass spot reveal">
+          <span class="k-label">550-billion-parameter model</span>
+          <b class="k-big"><span data-k="v43-s">—</span><span class="slash">/</span><span data-k="v43-n">—</span></b>
+          <span class="k-sub">agent v4.3 on Nemotron 3 Ultra (NVIDIA NIM) — it did <b>not</b> beat the small model</span>
+        </div>
+      </div>
+
+      <div class="coverage glass reveal">
+        <div class="cov-head"><h3>180 fresh public exploits · pools E + F + G</h3><span class="muted" id="cov-legend"></span></div>
+        <div class="cov-bar" id="cov-bar"><i class="crs"></i><i class="tq"></i><i class="miss"></i></div>
+        <div class="cov-keys">
+          <span><i class="crs"></i>blocked by stock OWASP CRS <b data-k="cov-crs">—</b></span>
+          <span><i class="tq"></i>+ protected by a verified Tourniquet patch <b data-k="cov-tq">—</b></span>
+          <span><i class="miss"></i>still open <b data-k="cov-miss">—</b></span>
+        </div>
+      </div>
+
+      <div class="agents glass reveal">
+        <div class="cov-head"><h3>Every frozen agent, on the CVEs it never saw</h3><span class="muted">protected / CVEs that stock CRS misses · bars show the 95% interval</span></div>
+        <div id="agent-chart" class="chart"></div>
+        <div class="callout">
+          <div class="callout-ic">◎</div>
+          <p><b>Bigger model, no better.</b> On the same <span data-k="pair-n">35</span> unseen CVEs, the 550B model protected <span data-k="pair-b">3</span> the small one missed — and missed <span data-k="pair-a">4</span> the small one protected (sign test p = 1.0). What moved the needle was the system around the model: the spec, the typed IR, the self-attacks, the judge.</p>
+        </div>
+      </div>
+
+      <ol class="timeline reveal">
+        <li><span class="t-dot"></span><b>Develop</b><p>Each version is written from failures on development CVEs only — never the batch it will be scored on.</p></li>
+        <li><span class="t-dot"></span><b>Freeze</b><p>Config hash + commit recorded before the batch. v4.2: <code>f9a863d3</code> · Dec 4, 11:12 UTC.</p></li>
+        <li><span class="t-dot"></span><b>Hide the exploit</b><p>A leak check proves no exploit value reached the agent. Leaky rows are excluded.</p></li>
+        <li><span class="t-dot"></span><b>Coraza decides</b><p>Exploit + 8 evasions must be blocked; every frozen legitimate request must pass.</p></li>
+        <li><span class="t-dot"></span><b>Publish all of it</b><p>Wins, misses, abstentions, our own bugs — dated in <code>docs/EVALUATION.md</code>.</p></li>
       </ol>
-      <p class="note">Conditions in the ledger: E1 no-model heuristic · E3 agent v2 · E5 agent v3 · E6 agent v4.1 ·
-        E7 agent v4.2 (current). Earlier agents are kept unchanged so every number can be reproduced.</p>
     </section>
 
-    <section id="limits">
-      <h2>Limits</h2>
-      <ul>
-        <li>A WAF patch is a stopgap. It filters requests; it does not fix the code. "Protected" means the hidden exploit
-          and its variants are blocked, not that every exploit path is.</li>
-        <li>Some flaws cannot be separated from legitimate traffic at the HTTP layer; Tourniquet then ships nothing.</li>
-        <li>Legitimate requests in the evaluation are generated by code from the exploit's endpoint; they are not
-          production traffic. That is why patches ship in count mode first.</li>
-        <li>Small n. Every rate on this page shows its denominator, and 95% intervals are wide.</li>
-        <li>SSRF exploit templates call an external detection host (OAST). A correct SSRF patch for a feature that
-          fetches external URLs blocks internal destinations, so it lets that template through and counts as a miss
-          here; blocking every URL would pass our check but break the feature, and the agent is not pushed to do it.</li>
-        <li>Whether anonymous requests are legitimate is decided from the template's metadata (authentication-class
-          CVEs only); when the agent judges that a fix adds authentication and the metadata disagrees, its auth gate
-          counts as blocking legitimate traffic.</li>
-        <li>Free models only: agents v2–v4.2 ran on <code>gemini-3.5-flash-lite</code> (500 requests a day); v4.3 runs
-          on <code>nvidia/nemotron-3-ultra-550b-a55b</code> through NVIDIA's free NIM endpoint. A memorization control
-          (the model asked about each CVE with no document) is reported per row.</li>
-        <li>Not affiliated with OWASP, Coraza, ProjectDiscovery, NVIDIA or Google.</li>
-      </ul>
+    <!-- ─────────────── LEDGER ─────────────── -->
+    <section class="wrap section" id="ledger">
+      <div class="head reveal">
+        <p class="eyebrow"><span></span>Evidence explorer</p>
+        <h2 class="h2">Every CVE. Every verdict.<br><span class="grad">Click any row.</span></h2>
+        <p class="body narrow">The full ledger of every frozen batch: stock CRS verdicts, legitimate twins, each agent's outcome, the frozen rule, its hash, and what Coraza said. Abstentions and failures stay in the table.</p>
+      </div>
+      <div class="ledger glass reveal">
+        <div class="ledger-tools">
+          <div class="select-wrap"><select id="pool-sel" aria-label="batch"></select></div>
+          <label class="toggle"><input type="checkbox" id="only-agent"><span class="sw"></span>rows that reached an agent</label>
+          <div class="search"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M11.7 10.3a6 6 0 10-1.4 1.4l3.5 3.5 1.4-1.4-3.5-3.5zM6.5 11a4.5 4.5 0 110-9 4.5 4.5 0 010 9z"/></svg><input type="search" id="q" placeholder="Search CVE, product, outcome…" aria-label="filter ledger"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>CVE</th><th>What</th><th>Class</th><th title="Stock OWASP CRS v4, paranoia level 1">CRS PL1</th><th title="Stock OWASP CRS v4, paranoia level 2">CRS PL2</th><th title="frozen legitimate requests">Twins</th><th title="what happens before any agent runs">Triage</th><th data-c="E3" title="advisory + fix diff">v2</th><th data-c="E5" title="+ vendor code">v3</th><th data-c="E6" title="spec-first playbook, ensemble">v4.1</th><th data-c="E7" title="any-credential auth gates, crossOrigin, global scope, robust fields">v4.2</th><th data-c="E8" title="self-check on legitimate variants of its own attacks, Nemotron 550B">v4.3</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="meta" id="meta"></p>
+      </div>
+    </section>
+
+    <!-- ─────────────── LIMITS ─────────────── -->
+    <section class="wrap section" id="limits">
+      <div class="head reveal">
+        <p class="eyebrow"><span></span>What it is not</p>
+        <h2 class="h2">Honest limits.<br><span class="grad">Read these before you trust a number.</span></h2>
+      </div>
+      <div class="limits">
+        <div class="lim glass reveal"><h4>A stopgap, not a fix</h4><p>A WAF patch filters requests; it does not repair the code. "Protected" means the hidden exploit and its variants are blocked — not every possible exploit path.</p></div>
+        <div class="lim glass reveal"><h4>Test traffic is generated</h4><p>Legitimate requests come from code, from the exploit's endpoint — not from production. That is exactly why every patch ships in count mode first.</p></div>
+        <div class="lim glass reveal"><h4>The SSRF artifact</h4><p>SSRF templates call an outside host. Three of v4.2's protected patches deny every URL in a parameter that legitimately carries URLs: they pass our check but would disable that feature in production.</p></div>
+        <div class="lim glass reveal"><h4>Auth gates vs forged cookies</h4><p>A WAF cannot validate credentials. Auth gates stop anonymous mass exploitation; with a fake cookie and token added, 0 of 4 gates still block.</p></div>
+        <div class="lim glass reveal"><h4>Small n, wide intervals</h4><p>Every rate shows its denominator and a 95% interval. 16 of 50 is 21–46%. Some flaws can't be told apart from legitimate traffic at all; then nothing ships.</p></div>
+        <div class="lim glass reveal"><h4>Free models, pinned engines</h4><p>Gemini 3.5 Flash-Lite (free tier) and Nemotron 3 Ultra 550B (free NVIDIA NIM). Coraza v3.8.1 and CRS v4.25.0 pinned. Not affiliated with OWASP, Coraza, ProjectDiscovery, NVIDIA or Google.</p></div>
+      </div>
+    </section>
+
+    <!-- ─────────────── CTA ─────────────── -->
+    <section class="final">
+      <div class="aurora small" aria-hidden="true"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+      <div class="wrap final-in reveal">
+        <h2 class="mega">The AI proposes.<br><span class="grad">The WAF decides.</span></h2>
+        <p class="sub center">One command per CVE. Count mode, then block. Every number on this page rebuilds from committed files.</p>
+        <div class="ctas center">
+          <a class="btn primary lg" href="film/"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 2.5v11l9-5.5z"/></svg>Watch the film</a>
+          <a class="btn glass lg" data-repo href="#" rel="noopener">Read the code</a>
+        </div>
+        <div class="cmd glass center-cmd"><span class="prompt">$</span> python -m tourniquet.cli report <span class="muted"># rebuilds every number</span><button class="copy" type="button" data-copy="python -m tourniquet.cli report">copy</button></div>
+      </div>
     </section>
   </main>
 
-  <footer class="wrap foot">
-    <p>Data: <a href="https://github.com/projectdiscovery/nuclei-templates" rel="noopener">nuclei-templates</a> (MIT) ·
-      <a href="https://coreruleset.org" rel="noopener">OWASP CRS</a> (Apache-2.0) ·
-      <a href="https://coraza.io" rel="noopener">OWASP Coraza</a> (Apache-2.0) · NVD · GitHub Advisory Database (CC-BY-4.0).
-      This page is static: it reads the committed ledgers in <code>data/</code> and calls no model.</p>
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="url(#mk)"/><path d="M7 10h18v4H18v11h-4V14H7z" fill="#05070b"/></svg><span>Tourniquet</span></div>
+      <p>Data: <a href="https://github.com/projectdiscovery/nuclei-templates" rel="noopener">nuclei-templates</a> (MIT) · <a href="https://coreruleset.org" rel="noopener">OWASP CRS</a> (Apache-2.0) · <a href="https://coraza.io" rel="noopener">OWASP Coraza</a> (Apache-2.0) · NVD · GitHub Advisory Database (CC-BY-4.0). This page is static: it reads committed JSON and calls no model.</p>
+    </div>
   </footer>
-  <script src="app.js?v=20261204d"></script>
+
+  <!-- ─────────────── DRAWER ─────────────── -->
+  <div class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-scrim" data-close></div>
+    <aside class="drawer-panel" role="dialog" aria-modal="true" aria-label="CVE evidence">
+      <button class="drawer-x" type="button" data-close aria-label="close">✕</button>
+      <div id="detail"></div>
+    </aside>
+  </div>
+
+  <script src="app.js?v=20261205f"></script>
 </body>
 </html>
