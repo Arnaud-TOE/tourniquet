@@ -1,0 +1,64 @@
+{
+ "request_sha256": "4f8736c52c29020f255933c20ee6236bdde6cd2036ae142a8e116d0d82bd300a",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access all SSE endpoints (real-time DAG execution data, workflow configurations, execution logs, queue status) when Dagu is configured with HTTP Basic authentication (DAGU_AUTH_MODE=basic), bypassing the authentication that protects the REST API.",
+          "invariant": "When Dagu is configured with basic auth mode, all SSE endpoints must require valid credentials (HTTP Basic Auth or Bearer token via ?token= query parameter) just like the REST API endpoints. Unauthenticated requests must receive 401.",
+          "attacker_inputs": "All SSE endpoints under /api/v1/events/ (GET method): /api/v1/events/dags, /api/v1/events/dags/{fileName}, /api/v1/events/dags/{fileName}/dag-runs, /api/v1/events/dag-runs, /api/v1/events/dag-runs/{name}/{dagRunId}, /api/v1/events/dag-runs/{name}/{dagRunId}/logs, /api/v1/events/dag-runs/{name}/{dagRunId}/logs/steps/{stepName}, /api/v1/events/queues, /api/v1/events/queues/{name}/items, /api/v1/events/docs-tree, /api/v1/events/docs/*. Also the agent SSE stream at /api/v1/agent/sessions/{id}/stream (GET). The authentication middleware reads Authorization header and ?token= query parameter.",
+          "legitimate_traffic": "Authenticated users (via HTTP Basic Auth header or Bearer token) accessing SSE endpoints to monitor workflow execution in real-time. The fix enables browsers to handle 401 + WWW-Authenticate: Basic challenges natively, caching credentials per origin/realm.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET"
+          ],
+          "input_locations": [
+           "header",
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix sets AuthRequired=true for basic auth mode in buildStreamAuthOptions(), which is used by all SSE endpoints under /api/v1/events/ and the agent SSE stream. The virtual patch must block unauthenticated requests (no Authorization header and no ?token= query parameter) to these endpoints when basic auth mode is enabled. Since the WAF cannot know the server's auth mode configuration, we block requests that carry no credentials of any kind to these SSE routes.",
+           "methods": [
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/events/",
+           "more_paths": [
+            "/api/v1/agent/sessions/"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-7bca8ae0-40bf-4fee-8ad8-46b6874a3d15"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18160,
+   "candidatesTokenCount": 610,
+   "thoughtsTokenCount": 11
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

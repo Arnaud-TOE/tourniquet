@@ -1,0 +1,154 @@
+{
+ "request_sha256": "2268d3812b6835c140e0b5b06385e7551642e40b78824342c9b54b7863189e3d",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "open_redirect",
+          "capability": "Attacker crafts a link to /core/i18n/<lang>/ with a malicious Referer header (or victim visits from attacker-controlled page), causing the endpoint to redirect the victim to an arbitrary external domain.",
+          "invariant": "The /core/i18n/<lang>/ endpoint must only redirect to same-origin URLs or hosts in ALLOWED_HOSTS. Redirects to external domains must be intercepted and require user confirmation.",
+          "attacker_inputs": "Route: /core/i18n/<lang>/ (GET). Attacker-controlled input: Referer header (read via request.META.get('HTTP_REFERER')). The vulnerable I18NView uses this header directly as the redirect target (Location header) without validation.",
+          "legitimate_traffic": "Users changing language by visiting /core/i18n/en/, /core/i18n/zh/, etc. The Referer header is set by the browser to the previous page (same-origin, either relative or absolute). Legitimate users are typically authenticated but the endpoint works for anonymous users too.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "header"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block requests to the vulnerable /core/i18n/<lang>/ endpoint where the Referer header is an absolute URL (scheme + host) pointing to a different origin. The fix adds SafeRedirectMiddleware that validates all redirect Location headers; this rule replicates that protection at the request edge for the known vulnerable endpoint. Legitimate same-origin navigation often uses relative Referers; absolute same-origin Referers are blocked by this broad rule but the test will reveal false positive rate.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/core/i18n/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Referer",
+             "operator": "rx",
+             "value": "^https?://",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/core/i18n/en/",
+           "headers": [
+            {
+             "name": "Referer",
+             "value": "https://evil.com/phishing"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/core/i18n/zh/",
+           "headers": [
+            {
+             "name": "Referer",
+             "value": "http://attacker.example.net/redirect"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/core/i18n/fr/",
+           "headers": [
+            {
+             "name": "Referer",
+             "value": "https://malicious.site/path?param=value"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/core/i18n/en/",
+           "headers": [
+            {
+             "name": "Referer",
+             "value": "/dashboard/"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/core/i18n/zh/",
+           "headers": [
+            {
+             "name": "Referer",
+             "value": "https://jumpserver.example.com/assets/"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/core/i18n/fr/",
+           "headers": [
+            {
+             "name": "Referer",
+             "value": ""
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "HEAD",
+           "target": "/core/i18n/en/",
+           "headers": [
+            {
+             "name": "Referer",
+             "value": "/login/"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-d5ba5366-cd2d-4408-88af-7dfa92f33afd"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 25151,
+   "candidatesTokenCount": 6941,
+   "thoughtsTokenCount": 6110
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

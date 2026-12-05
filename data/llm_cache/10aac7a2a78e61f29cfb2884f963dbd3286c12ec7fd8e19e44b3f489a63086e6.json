@@ -1,0 +1,168 @@
+{
+ "request_sha256": "10aac7a2a78e61f29cfb2884f963dbd3286c12ec7fd8e19e44b3f489a63086e6",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to all SSE endpoints (/api/v1/events/*) when Dagu is configured with HTTP Basic authentication, leaking real-time DAG execution data, workflow configurations, execution logs, and queue status.",
+          "invariant": "When DAGU_AUTH_MODE=basic, every request to /api/v1/events/* must present valid Basic auth credentials (Authorization header) or be rejected with 401.",
+          "attacker_inputs": "GET/HEAD requests to any path under /api/v1/events/ (e.g., /api/v1/events/dags, /api/v1/events/dag-runs, /api/v1/events/queues, /api/v1/events/docs-tree, etc.) without an Authorization header.",
+          "legitimate_traffic": "Authenticated users (browser EventSource or programmatic clients like curl) sending valid Basic auth credentials via Authorization header. After the fix, browsers will handle 401 + WWW-Authenticate challenges natively and cache credentials per origin/realm.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix sets AuthRequired=true for basic auth mode in buildStreamAuthOptions(), requiring credentials on all SSE endpoints under /api/v1/events/. This rule blocks any request to that prefix that carries no credential of any kind (no Authorization header, no cookie, no token parameter).",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "prefix",
+           "path": "/api/v1/events",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/events/dags",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/events/dag-runs",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/events/queues",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/events/dag-runs/example-dag/123/logs",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "HEAD",
+           "target": "/api/v1/events/docs-tree",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/events/dags",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Basic YWRtaW46c2VjcmV0MTIz"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/events/dag-runs",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Basic YWRtaW46c2VjcmV0MTIz"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/events/queues",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Basic YWRtaW46c2VjcmV0MTIz"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/events/dag-runs/example-dag/123/logs",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Basic YWRtaW46c2VjcmV0MTIz"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "HEAD",
+           "target": "/api/v1/events/docs-tree",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Basic YWRtaW46c2VjcmV0MTIz"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/dags",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-e888e648-fb48-4696-9f42-7de6ac5e62a5"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7987,
+   "candidatesTokenCount": 1784,
+   "thoughtsTokenCount": 867
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}
