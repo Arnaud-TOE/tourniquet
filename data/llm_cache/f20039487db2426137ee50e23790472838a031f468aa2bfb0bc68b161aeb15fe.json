@@ -1,0 +1,176 @@
+{
+ "request_sha256": "f20039487db2426137ee50e23790472838a031f468aa2bfb0bc68b161aeb15fe",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Attacker injects SSH command-line options (e.g., -o ProxyCommand=...) via the hostname parameter in the remote login flow, achieving unauthenticated RCE on the Cockpit host before any credential verification.",
+          "invariant": "The hostname/destination parameter passed to the SSH client must be a literal hostname (optionally with user@ prefix), never SSH command-line options. The fix enforces this by inserting '--' before the destination argument.",
+          "attacker_inputs": "POST /login (the Cockpit login endpoint) with form parameter 'host' containing SSH options such as '-o ProxyCommand=...' or 'example.com -o ProxyCommand=...'. The vulnerable code reads this parameter and passes it directly to the SSH command line.",
+          "legitimate_traffic": "Users logging in to Cockpit, optionally specifying a remote host to connect to via the LoginTo feature. Legitimate values: 'example.com', 'user@example.com', '192.168.1.1', 'my-host.example.com', '[::1]', 'user@[::1]'. Requests are typically unauthenticated (login page).",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSH option injection in the 'host' parameter on the login endpoint. The fix adds '--' before the destination to stop SSH option parsing; the WAF denies any value that looks like an SSH option (starts with -/+ or contains whitespace followed by -/+ and a letter).",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/login",
+           "conditions": [
+            {
+             "target": "ARGS:host",
+             "operator": "rx",
+             "value": "(^|\\s)[-+][a-zA-Z]",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=-o%20ProxyCommand%3Dmalicious&username=test&password=test"
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=example.com%20-o%20ProxyCommand%3Dmalicious&username=test&password=test"
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=%2Bo%20ProxyCommand%3Dmalicious&username=test&password=test"
+          },
+          {
+           "method": "GET",
+           "target": "/login?host=%2Bo%20ProxyCommand%3Dmalicious&username=test&password=test",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=example.com&username=alice&password=secret"
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=user%40example.com&username=alice&password=secret"
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=192.168.1.1&username=alice&password=secret"
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=my-host.example.com&username=alice&password=secret"
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=%5B%3A%3A1%5D&username=alice&password=secret"
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "host=user%40%5B%3A%3A1%5D&username=alice&password=secret"
+          }
+         ]
+        },
+        "id": "call-feb04743-e8fc-4506-941c-12845e526918"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8359,
+   "candidatesTokenCount": 1357,
+   "thoughtsTokenCount": 300
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

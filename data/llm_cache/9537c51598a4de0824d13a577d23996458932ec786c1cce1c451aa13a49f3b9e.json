@@ -1,0 +1,182 @@
+{
+ "request_sha256": "9537c51598a4de0824d13a577d23996458932ec786c1cce1c451aa13a49f3b9e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Attackers can bypass authentication on all protected API endpoints by including 'api/public' anywhere in the request URI (including query string), causing the middleware to skip authentication checks entirely.",
+          "invariant": "Authentication must be enforced for all API endpoints except those explicitly under the /api/public/ path prefix. The presence of 'api/public' in query parameters must not disable authentication.",
+          "attacker_inputs": "Full request URI (path + query string) via $request->getUri() in AuthMiddleware.php. The vulnerable code checks str_contains($request->getUri(), 'api/public') which matches against the full URI including query string.",
+          "legitimate_traffic": "Authenticated requests to protected API endpoints (with valid x-api-key header or active session); unauthenticated requests to legitimate public endpoints under /api/public/; normal web UI traffic on non-API routes.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "path",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI (path + query) to decide whether to skip authentication. An attacker can append '?x=api/public' to any protected API endpoint URL and bypass auth. This rule blocks requests to protected API paths (under /api/ but not /api/public/) that contain 'api/public' in the query string (case-insensitive, handling double encoding), which is the exact bypass pattern. Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated). Legitimate protected endpoint requests pass because they lack the bypass string in the query.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "QUERY_STRING",
+             "operator": "rx",
+             "value": "(?i)api/public",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/people?x=api/public",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/families?redirect=api/public",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/groups?foo=api%2Fpublic",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?bar=api%252Fpublic",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?API/PUBLIC=1",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?test=Api%2FPublic",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/public/people",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-key-123"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?page=1&limit=10",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/families",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Cookie",
+             "value": "session=valid-session-id"
+            }
+           ],
+           "body": "{\"name\": \"Smith\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/calendar/events",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?search=api documentation",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-key-123"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-751ccbc6-0cf1-42d0-8456-2a46d8925099"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7302,
+   "candidatesTokenCount": 2108,
+   "thoughtsTokenCount": 1134
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

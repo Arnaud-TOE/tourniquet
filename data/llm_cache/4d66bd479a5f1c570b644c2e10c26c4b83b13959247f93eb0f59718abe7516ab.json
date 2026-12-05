@@ -1,0 +1,154 @@
+{
+ "request_sha256": "4d66bd479a5f1c570b644c2e10c26c4b83b13959247f93eb0f59718abe7516ab",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "open_redirect",
+          "capability": "Attacker crafts a link to /enter?redirect=evil.com that, when visited, redirects the user's browser to an arbitrary external domain (evil.com) via client-side JavaScript.",
+          "invariant": "The redirect query parameter must only accept relative paths starting with / (after URL decoding); any value not starting with / must be rejected because the vulnerable code prepends 'https://' and treats it as a hostname.",
+          "attacker_inputs": "GET /enter with query parameter 'redirect' containing an external domain (e.g., evil.com, //evil.com, http://evil.com) or any value not starting with /. The Vue component reads it via this.route.query.redirect.",
+          "legitimate_traffic": "Users clicking email sign-in links that land on /enter?redirect=/app&token=... or /enter?redirect=/dashboard&source=email. The redirect value is a relative path starting with / (or URL-encoded %2F). Authenticated or anonymous users both use this flow.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The /enter page reads the 'redirect' query parameter and prepends 'https://' before using it in window.location.href. An attacker supplies a bare domain (evil.com), protocol-relative URL (//evil.com), or scheme-prefixed URL to hijack the redirect. Legitimate traffic only uses relative paths starting with /. Block any redirect value that, after URL decoding, does NOT start with /. Covers GET, HEAD, and POST for defense in depth.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/enter",
+           "conditions": [
+            {
+             "target": "ARGS:redirect",
+             "operator": "rx",
+             "value": "^[^/]",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/enter?redirect=evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=//evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=http://evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=https://evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=EVIL.COM&token=abc",
+           "headers": []
+          },
+          {
+           "method": "HEAD",
+           "target": "/enter?redirect=evil.com%2Fpath&token=abc",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/enter",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "redirect=evil.com&token=abc"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/enter?redirect=/app&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=/dashboard&source=email",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=%2Fsettings&token=xyz",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=/api/v1/callback&code=123",
+           "headers": []
+          },
+          {
+           "method": "HEAD",
+           "target": "/enter?redirect=/home&foo=bar",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?token=abc",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/enter",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "redirect=/app&token=abc"
+          }
+         ]
+        },
+        "id": "call-81cad8b9-a009-46e7-ac19-a974ded7f578"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8510,
+   "candidatesTokenCount": 2094,
+   "thoughtsTokenCount": 1201
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

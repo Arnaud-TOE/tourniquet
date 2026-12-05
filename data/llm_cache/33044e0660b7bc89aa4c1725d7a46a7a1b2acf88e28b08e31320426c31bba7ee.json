@@ -1,0 +1,79 @@
+{
+ "request_sha256": "33044e0660b7bc89aa4c1725d7a46a7a1b2acf88e28b08e31320426c31bba7ee",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to the full REST API (/api/v1/*) on the metrics/management port (9091), allowing arbitrary data manipulation, credential management, and expression evaluation via the /expr debug endpoint.",
+          "invariant": "When authorization is enabled, every /api/v1/* route on the metrics port (default 9091) must require valid authentication credentials; anonymous requests are rejected.",
+          "attacker_inputs": "Any HTTP request to paths under /api/v1/* (all methods) on the metrics port (default 9091) without presenting any credential (no Authorization header, no API-key header, no session cookie, no token query parameter). The /expr debug endpoint is included if it lives under /api/v1/expr.",
+          "legitimate_traffic": "Authenticated clients (SDKs, CLI, dashboards) calling /api/v1/* endpoints on the metrics port with valid credentials (Bearer token, API key, session cookie, etc.). Legitimate traffic on the main API port (19530) may have different auth requirements.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "header",
+           "cookie",
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds the 'authenticate' middleware to the entire /api/v1/* group on the metrics Gin handler (port 9091) when AuthorizationEnabled is true. This virtual patch mirrors that by blocking any request to /api/v1/* on the metrics port (identified by Host header containing :9091) that carries no credential of any kind (CREDENTIALS absent). It covers all HTTP methods because the registered handlers accept them all.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": ":9091$"
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-54eba7d5-f469-4c5e-9ead-131cddce9634"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9092,
+   "candidatesTokenCount": 545,
+   "thoughtsTokenCount": 29
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

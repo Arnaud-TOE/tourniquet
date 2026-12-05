@@ -1,0 +1,60 @@
+{
+ "request_sha256": "b84fae143c82eb7a519cf499f558556b252a0b0473260318a507cd9507bfc8b0",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Unauthenticated attacker can make the server send HTTP POST requests to arbitrary URLs with attacker-controlled headers and read up to 1MB of the response body (SSRF + data exfiltration).",
+          "invariant": "The /api/notifications/test-webhook endpoint must require authentication; anonymous requests must be rejected.",
+          "attacker_inputs": "POST /api/notifications/test-webhook with a JSON body containing the target URL and custom headers (e.g., {\"url\": \"http://internal-service\", \"headers\": {\"X-Custom\": \"value\"}}). The code reads these from the JSON request body.",
+          "legitimate_traffic": "Authenticated users (via session cookie, Authorization header, or API key) testing webhook configurations. Anonymous users must not reach this endpoint after the fix.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory states that in default deployments (no DOZZLE_AUTH_PROVIDER), POST /api/notifications/test-webhook is reachable without authentication and acts as an SSRF oracle. The fix (v10.5.2) adds an authentication requirement. Block any request to this route that carries no credential of any kind (no Authorization header, no session cookie, no API-key header/parameter).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/notifications/test-webhook",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-61ad0836-934b-4217-b4e9-84121fd5862f"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7785,
+   "candidatesTokenCount": 469,
+   "thoughtsTokenCount": 96
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

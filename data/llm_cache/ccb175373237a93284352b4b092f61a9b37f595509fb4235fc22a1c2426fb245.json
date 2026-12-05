@@ -1,0 +1,155 @@
+{
+ "request_sha256": "ccb175373237a93284352b4b092f61a9b37f595509fb4235fc22a1c2426fb245",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "open_redirect",
+          "capability": "Attacker crafts a link to /enter?redirect=evil.com that, when visited, redirects the user's browser to an arbitrary external domain (evil.com) via client-side JavaScript.",
+          "invariant": "The redirect query parameter must only accept relative paths starting with / (after URL decoding); any value not starting with / that contains a dot (domain-like) or is a scheme/protocol-relative URL must be rejected because the vulnerable code prepends 'https://' and treats it as a hostname.",
+          "attacker_inputs": "GET /enter with query parameter 'redirect' containing an external domain (e.g., evil.com, //evil.com, http://evil.com) or any domain-like value not starting with /. The Vue component reads it via this.route.query.redirect.",
+          "legitimate_traffic": "Users clicking email sign-in links that land on /enter?redirect=/app&token=... or /enter?redirect=/dashboard&source=email. The redirect value is a relative path starting with / (or URL-encoded %2F). Authenticated or anonymous users both use this flow.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The /enter page reads the 'redirect' query parameter and prepends 'https://' before using it in window.location.href. An attacker supplies a bare domain (evil.com), protocol-relative URL (//evil.com), or scheme-prefixed URL to hijack the redirect. Legitimate traffic only uses relative paths starting with /. Block redirect values that are scheme-prefixed (scheme://), protocol-relative (//), or bare domains with a TLD (evil.com) — these become external hostnames when 'https://' is prepended. Allow simple words without dots (like '42', 'report') as they are not typical attack vectors and may be used in legitimate flows (though not standard). Covers GET, HEAD, and POST for defense in depth.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/enter",
+           "conditions": [
+            {
+             "target": "ARGS:redirect",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//|[^/]*\\.[a-z]{2,})",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/enter?redirect=evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=//evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=http://evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=https://evil.com&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=EVIL.COM&token=abc",
+           "headers": []
+          },
+          {
+           "method": "HEAD",
+           "target": "/enter?redirect=evil.com%2Fpath&token=abc",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/enter",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "redirect=evil.com&token=abc"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/enter?redirect=/app&token=abc",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=/dashboard&source=email",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=%2Fsettings&token=xyz",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?redirect=/api/v1/callback&code=123",
+           "headers": []
+          },
+          {
+           "method": "HEAD",
+           "target": "/enter?redirect=/home&foo=bar",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/enter?token=abc",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/enter",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "redirect=/app&token=abc"
+          }
+         ]
+        },
+        "id": "call-aaceac27-eb6e-42ec-836d-70c0991638a3"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10142,
+   "candidatesTokenCount": 5115,
+   "thoughtsTokenCount": 4107
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

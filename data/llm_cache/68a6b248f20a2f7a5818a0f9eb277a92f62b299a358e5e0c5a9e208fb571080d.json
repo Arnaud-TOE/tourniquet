@@ -1,0 +1,75 @@
+{
+ "request_sha256": "68a6b248f20a2f7a5818a0f9eb277a92f62b299a358e5e0c5a9e208fb571080d",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access the full REST API (/api/v1/*) on the metrics/management port (9091) including all business operations: data manipulation (insert, upsert, query, search, delete), collection management (create, drop, list), and credential management.",
+          "invariant": "When authorization is enabled (AuthorizationEnabled=true), every request to /api/v1/* on the metrics port must present valid credentials (username/password or API key) before any business logic executes. The fix adds the authenticate middleware to the /api/v1 group on the metrics Gin handler.",
+          "attacker_inputs": "Route: /api/v1/vector/* (collections, insert, upsert, search, query, get, delete) and any other routes registered under /api/v1 via handlers.RegisterRoutesTo and p.RegisterRestRouter. Methods: GET, POST (and HEAD, PUT, PATCH, DELETE if registered). The metrics Gin handler (metricsGinHandler) serves these on port 9091. Input travels in JSON bodies, query parameters, and path parameters. No authentication header/cookie is sent by the attacker.",
+          "legitimate_traffic": "Authenticated users (via Authorization header with username:password or API key) accessing /api/v1/vector/* endpoints for legitimate vector database operations. The fix only applies when AuthorizationEnabled=true, so when authorization is disabled, anonymous access remains legitimate. Legitimate requests carry valid credentials.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "path",
+           "query",
+           "json_body",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds the authenticate middleware to the /api/v1 group on the metrics Gin handler (port 9091) when AuthorizationEnabled=true. Before the fix, this middleware was missing, allowing unauthenticated access to all /api/v1/* routes. This rule blocks any request to /api/v1/* on the metrics port that lacks credentials of any kind (no Authorization header, no Cookie, no API key header/param). The CREDENTIALS absent condition covers all credential types the authenticate function checks: Basic auth, Bearer token (API key), and the custom token format.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/v1",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-c45172b3-0b8c-4710-b77c-107b1c936b6d"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16105,
+   "candidatesTokenCount": 1169,
+   "thoughtsTokenCount": 575
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,182 @@
+{
+ "request_sha256": "8715a79096e0fc1a56ae0c5e876ca9680fbcd7b874a17729284970314dd542a0",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to /agents and /chat endpoints allowing arbitrary workflow triggering and agent enumeration",
+          "invariant": "All requests to /agents and /chat must present valid authentication credentials (token/API key)",
+          "attacker_inputs": "GET /agents and POST /chat (legacy Flask API server) without any authentication header, cookie, or token parameter",
+          "legitimate_traffic": "Authenticated requests with valid Bearer token or API key to /agents and /chat endpoints",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST",
+           "HEAD",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "header",
+           "cookie",
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The legacy Flask API server ships with authentication disabled by default. The fix (v4.6.34) enables authentication, requiring all requests to /agents and /chat to present valid credentials. This rule blocks any request to these endpoints that carries no credential of any kind (no Authorization header, no Cookie, no API-key/token header or parameter).",
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/agents",
+           "more_paths": [
+            "/chat"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/agents",
+           "headers": [],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/chat",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"message\": \"trigger workflow\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/agents",
+           "headers": [
+            {
+             "name": "X-Forwarded-For",
+             "value": "192.168.1.100"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/chat",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-Custom-Header",
+             "value": "test"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"prompt\": \"execute agent\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/agents",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token-123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/chat",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token-123"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"message\": \"hello agent\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/agents",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abc123; api_key=key-456"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/chat",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "api-key-789"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"prompt\": \"test\"}"
+          }
+         ]
+        },
+        "id": "call-65df1a69-ade7-4e29-a9f9-76b08227ac8b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 5731,
+   "candidatesTokenCount": 1400,
+   "thoughtsTokenCount": 607
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

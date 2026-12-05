@@ -1,0 +1,237 @@
+{
+ "request_sha256": "765491d066094b665fe2724c865b4ddd7ac210cc0e87f77d708fed0d89a231dd",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Unauthenticated attacker can force the server to make arbitrary GET requests to any URL, including internal services (localhost, RFC 1918 private IPs) and cloud metadata endpoints (169.254.169.254).",
+          "invariant": "Only authenticated users may use the proxy, and the target URL must be a relative path (not an absolute URL) pointing to an allowed external domain.",
+          "attacker_inputs": "POST /api/proxy with JSON body containing a 'url' field (read as request.url via ProxyRequest model). No authentication required in vulnerable version.",
+          "legitimate_traffic": "Authenticated users (via Authorization header or session cookie) posting a 'url' field that is a relative path (e.g., /api/data) which the server resolves against a configured base URL.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds authentication via check_access(). Until deployed, block all unauthenticated requests to /api/proxy. Legitimate users always send a credential (Authorization header or session cookie). Cover GET, HEAD, POST as method overrides may bypass.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "The fix implements domain whitelisting and blocks private IPs. The proxy should only accept relative paths; any absolute URL (scheme://) is a violation. Block any 'url' parameter value that contains an absolute URL. Use urlDecodeUni to catch double-encoded payloads.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^[a-z][a-z0-9+.-]*:",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://169.254.169.254/latest/meta-data/iam/security-credentials/\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://localhost:8080/admin\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://127.0.0.1:3306\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://10.0.0.1/internal\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://192.168.1.1/admin\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://172.16.0.1/internal\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://attacker.example.com/exfil\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"/api/data\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"/v1/users\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Cookie",
+             "value": "session=abc123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"/path?query=value\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/proxy",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"/github/users/octocat\"}"
+          }
+         ]
+        },
+        "id": "call-bcb2ee02-938d-4b71-a635-f0085302657b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11025,
+   "candidatesTokenCount": 6451,
+   "thoughtsTokenCount": 5179
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

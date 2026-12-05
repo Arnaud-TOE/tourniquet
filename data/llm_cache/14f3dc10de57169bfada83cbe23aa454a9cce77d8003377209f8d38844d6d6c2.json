@@ -1,0 +1,154 @@
+{
+ "request_sha256": "14f3dc10de57169bfada83cbe23aa454a9cce77d8003377209f8d38844d6d6c2",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Attackers can bypass authentication on all protected API endpoints by including 'api/public' anywhere in the request URI (including query string), causing the middleware to skip authentication checks entirely.",
+          "invariant": "Authentication must be enforced for all API endpoints except those explicitly under the /api/public/ path prefix. The presence of 'api/public' in query parameters or path segments must not disable authentication on protected endpoints.",
+          "attacker_inputs": "Full request URI (path + query string) via $request->getUri() in AuthMiddleware.php. The vulnerable code checks str_contains($request->getUri(), 'api/public') which matches against the full URI including query string.",
+          "legitimate_traffic": "Authenticated requests to protected API endpoints (with valid x-api-key header or active session); unauthenticated requests to legitimate public endpoints under /api/public/; normal web UI traffic on non-API routes.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "path",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI to skip authentication. An attacker can include 'api/public' in the path (e.g., /api/v1/people/api/public) to bypass auth. This rule blocks requests to protected API paths (under /api/ but not /api/public/) where the path itself contains 'api/public' (case-insensitive). Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated). Authenticated requests to protected endpoints with this pattern are also blocked - the string should never appear in legitimate requests.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "rx",
+             "value": "(?i)api/public",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI to skip authentication. An attacker can include 'api/public' in a parameter name or value (e.g., ?x=api/public or ?API/PUBLIC=1) to bypass auth. This rule blocks requests to protected API paths where any parameter name or value contains 'api/public' (case-insensitive, handling double encoding). Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated). Legitimate search queries like 'api documentation' pass because they don't contain the exact 'api/public' string.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS_NAMES",
+             "operator": "rx",
+             "value": "(?i)api/public",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI to skip authentication. An attacker can append '?x=api/public' to any protected API endpoint URL to bypass auth. This rule blocks requests to protected API paths where any parameter value contains 'api/public' (case-insensitive, handling double encoding). Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated). Legitimate search queries like 'api documentation' pass because they don't contain the exact 'api/public' string.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "(?i)api/public",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-73bdcaf2-dc9b-45e0-b8f4-5c7a71dc029b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10939,
+   "candidatesTokenCount": 3328,
+   "thoughtsTokenCount": 2328
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

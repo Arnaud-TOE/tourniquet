@@ -1,0 +1,75 @@
+{
+ "request_sha256": "0be0c67d0561176c6fc72bfacd5192b066eeadb604d780828abad9fa823f2d17",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make arbitrary outbound requests from LobeHub's infrastructure via the unauthenticated /webapi/proxy endpoint, leak Vercel deployment details, and inject cookies on lobehub.com domain through reflected Set-Cookie headers.",
+          "invariant": "The /webapi/proxy endpoint must require authentication (session cookie, Authorization header, or API key) before fetching any user-supplied URL, and the URL parameter must not accept absolute URLs (scheme:// or //) that enable SSRF.",
+          "attacker_inputs": "POST /webapi/proxy with a URL in the request body (JSON field 'url' or form field 'url'). No authentication required before fix.",
+          "legitimate_traffic": "Authenticated users (via session cookie or Authorization header) making proxy requests to allowed external destinations. The endpoint is not a public API.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory states the endpoint accepted URLs 'without any authentication' and was fixed in 2.1.57. The fix adds an authentication requirement. Block any request to /webapi/proxy that carries no credential of any kind (no Cookie, no Authorization, no common API-key headers). Also block absolute URLs (scheme:// or //) in the url parameter as defense-in-depth against SSRF.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/webapi/proxy",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            },
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-8d4e1c5b-947e-4b70-b091-e9b762cd1d6f"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9643,
+   "candidatesTokenCount": 495,
+   "thoughtsTokenCount": 48
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

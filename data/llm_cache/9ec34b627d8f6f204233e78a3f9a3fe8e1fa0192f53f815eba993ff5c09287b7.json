@@ -1,0 +1,73 @@
+{
+ "request_sha256": "9ec34b627d8f6f204233e78a3f9a3fe8e1fa0192f53f815eba993ff5c09287b7",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "trust_header_spoofing",
+          "capability": "Attacker sends a malformed Host header containing path/query/fragment/userinfo delimiters (/, ?, #, @, whitespace) to make request.url.path differ from the actual requested path (scope[\"path\"]), bypassing middleware/endpoints that enforce security based on request.url.",
+          "invariant": "The request.url must be constructed from a syntactically valid Host header per RFC 9112/3986; any Host header containing /, ?, #, @, or whitespace must be rejected and fall back to scope[\"server\"].",
+          "attacker_inputs": "The Host request header, read in starlette/datastructures.py URL.__init__ when building request.url. Affects all routes globally because every request processes the Host header for URL reconstruction.",
+          "legitimate_traffic": "All normal HTTP requests with valid Host headers: hostnames (example.com), IPv4 (192.168.1.1), IPv6 ([::1]), optionally with port (:8080). Legitimate clients never send /, ?, #, @, or whitespace in the Host header.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "header"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds _HOST_RE regex that only allows hostnames (alphanumeric, dots, hyphens), IPv6 in brackets, and optional port. Any Host header containing /, ?, #, @, or whitespace would cause urlsplit to parse a different path/query/fragment than scope[\"path\"], enabling bypass of security checks based on request.url. This rule blocks such malformed Host headers on every request (path_match=any) because the vulnerable code runs for all routes.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "[/?#@\\s]"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-e4864a63-209f-46b0-9e81-1c826c48b6b9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8235,
+   "candidatesTokenCount": 568,
+   "thoughtsTokenCount": 54
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

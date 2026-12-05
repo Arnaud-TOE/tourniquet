@@ -1,0 +1,207 @@
+{
+ "request_sha256": "2f5d24469cafa1e76638b2a0cef07fb3afbada4168c43c1920c890b354003094",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make the server send HTTP requests to arbitrary internal/private IP addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 169.254.0.0/16, IPv6 equivalents) and cloud metadata endpoints (169.254.169.254), exfiltrating partial response data via HTML <title> tag extraction.",
+          "invariant": "The server must only make outbound HTTP requests to public internet hosts (non-private IPs, non-localhost, non-cloud-metadata) using http/https schemes.",
+          "attacker_inputs": "GET /api/website/title with query parameter `website_url` containing the target URL (e.g., http://169.254.169.254/latest/meta-data/, http://127.0.0.1:6379, http://10.0.0.1/admin).",
+          "legitimate_traffic": "Anonymous users fetching titles of public websites (e.g., https://example.com, https://github.com, http://public-site.org). No authentication required.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block non-http/https schemes (file://, gopher://, ftp://, dict://, etc.) in the website_url parameter. The fix only allows http and https schemes.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?:file|ftp|gopher|dict|ldap|ldaps|tftp|ssh|telnet|mailto|news|nntp|tel|sip|sips|imap|imaps|pop|pops|rtsp|mms|svn|git|rsync)://",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block direct private IPv4 addresses in the website_url parameter (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8, 169.254.0.0/16). The fix resolves hostnames and blocks these ranges.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?:^|://)(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[0-1])\\.\"\\d{1,3}\\.\\d{1,3}|192\\.168\\.\\d{1,3}\\.\\d{1,3}|127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}|169\\.254\\.\\d{1,3}\\.\\d{1,3})(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block localhost hostnames and known cloud metadata endpoints (169.254.169.254, metadata.google.internal, metadata.azure.com) in the website_url parameter.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?:^|://)(?:localhost|169\\.254\\.169\\.254|metadata\\.google\\.internal|metadata\\.azure\\.com)(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block private IPv6 addresses in bracket notation (::1, fc00::/7, fe80::/10) in the website_url parameter.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "\\\\[(?:::1|f[cd][0-9a-f]{2}:|fe8[0-9a-f]:)[^\\\\]]*\\\\]",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://169.254.169.254/latest/meta-data/"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://127.0.0.1:6379"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://10.0.0.1/admin"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://172.16.0.1:8080"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://192.168.1.1"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=file:///etc/passwd"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=gopher://127.0.0.1:6379/_TEST"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://[::1]/"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://[fc00::1]/"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://metadata.google.internal/"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://localhost:8080/admin"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://example.com"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://github.com"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://www.google.com/search?q=test"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://public-site.org/page.html"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://api.public.com/v1/data"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://203.0.113.10/"
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://[2001:db8::1]/"
+          },
+          {
+           "method": "HEAD",
+           "target": "/api/website/title?website_url=https://example.com"
+          }
+         ]
+        },
+        "id": "call-74e5455f-1ef1-49d3-a09a-91981cfa8fb0"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7379,
+   "candidatesTokenCount": 4371,
+   "thoughtsTokenCount": 2618
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

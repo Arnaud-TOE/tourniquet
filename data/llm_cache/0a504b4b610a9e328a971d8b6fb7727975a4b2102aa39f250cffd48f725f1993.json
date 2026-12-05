@@ -1,0 +1,153 @@
+{
+ "request_sha256": "0a504b4b610a9e328a971d8b6fb7727975a4b2102aa39f250cffd48f725f1993",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access privileged NVIDIA NIM endpoints to leak API tokens, list/start/stop containers, pull arbitrary Docker images, and cause resource consumption or DoS.",
+          "invariant": "All endpoints under /api/v1/nvidia-nim/* must require a valid credential (JWT, API key, or session cookie). Anonymous requests must be rejected.",
+          "attacker_inputs": "Route prefix /api/v1/nvidia-nim/* (all sub-paths: /get-token, /preload, /download-installer, /list-running-containers, /pull-image, /start-container, /stop-container, /get-image, /get-container). Methods: GET, POST (and HEAD, OPTIONS, PUT, PATCH, DELETE). No parameters required - the vulnerability is the absence of any authentication check.",
+          "legitimate_traffic": "Authenticated Flowise users accessing NVIDIA NIM management endpoints. They send credentials via Authorization header (Bearer JWT), API-key header, or session cookie. All methods used by the frontend.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "header",
+           "cookie",
+           "none"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix removes /api/v1/nvidia-nim from the global auth whitelist, so every endpoint under this prefix now requires authentication. Block any request to this prefix that carries no credential of any kind (no Authorization, no Cookie, no API-key header, no token parameter). This mirrors the post-fix behavior where the global middleware rejects anonymous requests.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/nvidia-nim",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/get-token"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/list-running-containers"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/nvidia-nim/stop-container",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"containerId\":\"target_id\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/nvidia-nim/pull-image",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"imageTag\":\"malicious/image\",\"apiKey\":\"any\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/get-token",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/list-running-containers",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-jwt-token"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/nvidia-nim/start-container",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-jwt-token"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"imageTag\":\"nvidia/nim:latest\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/nvidia-nim/get-token",
+           "headers": [
+            {
+             "name": "Cookie",
+             "value": "session=abc123; flowise_token=xyz789"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-6ae4f67e-1ae1-4c77-b689-b26340308ad5"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7036,
+   "candidatesTokenCount": 1761,
+   "thoughtsTokenCount": 811
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

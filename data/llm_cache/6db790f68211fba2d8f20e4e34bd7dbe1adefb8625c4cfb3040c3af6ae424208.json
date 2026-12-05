@@ -1,0 +1,65 @@
+{
+ "request_sha256": "6db790f68211fba2d8f20e4e34bd7dbe1adefb8625c4cfb3040c3af6ae424208",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make the LMDeploy server fetch arbitrary URLs, including internal/private IP addresses (127.0.0.1, 10.x.x.x, 172.16-31.x.x, 192.168.x.x, 169.254.x.x, localhost, link-local, multicast), enabling cloud metadata theft, internal network scanning, and lateral movement.",
+          "invariant": "The server must only fetch images from globally routable public IP addresses; any URL resolving to a non-global IP (private, loopback, link-local, multicast, reserved, unspecified) must be rejected before the outbound request is made.",
+          "attacker_inputs": "POST /v1/chat/completions with a JSON body containing an image_url parameter nested at messages[].content[].image_url.url (field name 'url') that points to an internal IP or hostname (e.g., http://127.0.0.1:8889/, http://169.254.169.254/, http://10.0.0.1/, http://localhost/). The vulnerable code reads this URL in lmdeploy/vl/utils.py load_image() and lmdeploy/vl/media/connection.py _load_http_url().",
+          "legitimate_traffic": "Authenticated or unauthenticated users sending chat completion requests with publicly accessible image URLs (https://example.com/image.png, https://cdn.example.org/photo.jpg) for vision-language tasks. The url parameter must accept any valid public HTTP/HTTPS URL.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF by rejecting chat completion requests where any 'url' field in the JSON body contains a private IP address pattern, localhost, or other non-global host indicators. The fix in lmdeploy/vl/media/connection.py validates that resolved IPs are global (ip.is_global); at the WAF layer we syntactically block the most common private IP ranges and localhost in the URL value before the server fetches it. The route '/chat/completions' covers both /v1/chat/completions and any other API version prefixes.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/chat/completions",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "(?i)^(?:https?://)?(?:127\\.\\d+\\.\\d+\\.\\d+|10\\.\\d+\\.\\d+\\.\\d+|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+|169\\.254\\.\\d+\\.\\d+|0\\.0\\.0\\.0|\\[?::1\\]?|\\[?fe80::|\\bfc00::|\\blocalhost\\b)(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-2bb67e10-bc63-42e1-831b-c55c3e36a6e9"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16607,
+   "candidatesTokenCount": 1149,
+   "thoughtsTokenCount": 385
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

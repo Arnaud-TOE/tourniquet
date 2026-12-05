@@ -1,0 +1,64 @@
+{
+ "request_sha256": "c0b2fe3fd37b9cbb00427fccd6b534d05332bb5b3fedc2860c809463e9aca72f",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make the server send HTTP POST requests to arbitrary URLs with attacker-controlled headers, and receive the response status code and up to 1MB of response body for non-2xx responses",
+          "invariant": "The /api/notifications/test-webhook endpoint must not be accessible without authentication; unauthenticated requests must be rejected",
+          "attacker_inputs": "POST /api/notifications/test-webhook with JSON body containing attacker-controlled URL and headers",
+          "legitimate_traffic": "Authenticated users (when DOZZLE_AUTH_PROVIDER is configured) testing webhook notifications; unauthenticated users should have no access",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST",
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "CVE-2026-45298: In default Dozzle deployments (no DOZZLE_AUTH_PROVIDER), POST /api/notifications/test-webhook is reachable without authentication and triggers SSRF with attacker-controlled URL/headers, returning response body. Fix 10.5.2 adds authentication requirement. This rule blocks unauthenticated access by requiring at least one credential (Authorization header, Cookie, API key header/param). Covers POST, GET, HEAD to prevent unauthenticated reads.",
+           "methods": [
+            "POST",
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/notifications/test-webhook",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-647c63af-417d-45bf-809a-6b54d1d8d5e2"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8042,
+   "candidatesTokenCount": 517,
+   "thoughtsTokenCount": 144
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

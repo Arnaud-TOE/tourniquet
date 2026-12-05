@@ -1,0 +1,141 @@
+{
+ "request_sha256": "b1eef95d4e9ac26e79d544a0cad94f288bb9898ffcd28e678ce2178f941f09e1",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Unauthenticated attackers can access the legacy importer feature which can wipe the entire database, modify application data, and cause service disruption.",
+          "invariant": "The legacy importer routes (/importer/*) must not be accessible in production. The fix completely removes these routes from the route registration.",
+          "attacker_inputs": "Routes: GET /importer, POST /importer/config, POST /importer/dbtest, POST /importer/run, POST /importer/complete. All routes are under the /importer prefix with 'web' middleware (session, CSRF) but NO authentication middleware. The /run endpoint additionally has 'api' middleware which only adds JSON formatting, not authentication.",
+          "legitimate_traffic": "No legitimate traffic should reach these routes in production - the feature is deprecated and removed in v7.0.6+. The installer has a link to the importer but that's only during initial setup when the app is not yet installed.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "input_locations": [
+           "path"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The fix completely removes the mapImporterRoutes() method which registered all /importer/* routes. These routes allow unauthenticated database wipe and data modification. Block all access to /importer/* routes since they should not exist in production.",
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/importer",
+           "conditions": []
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/importer"
+          },
+          {
+           "method": "POST",
+           "target": "/importer/config",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "db_host=127.0.0.1&db_port=3306&db_name=phpvms&db_user=root&db_pass=secret&_token=csrf_token"
+          },
+          {
+           "method": "POST",
+           "target": "/importer/dbtest",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "db_conn=mysql&db_host=127.0.0.1&db_port=3306&db_name=phpvms&db_user=root&db_pass=secret&_token=csrf_token"
+          },
+          {
+           "method": "POST",
+           "target": "/importer/run",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"importer\":\"pilots\",\"start\":0}"
+          },
+          {
+           "method": "POST",
+           "target": "/importer/complete",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "_token=csrf_token"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/install"
+          },
+          {
+           "method": "GET",
+           "target": "/install/step1"
+          },
+          {
+           "method": "POST",
+           "target": "/install/step1",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "_token=csrf_token&airline_name=Test&airline_code=TEST"
+          },
+          {
+           "method": "GET",
+           "target": "/api/status"
+          },
+          {
+           "method": "GET",
+           "target": "/login"
+          }
+         ]
+        },
+        "id": "call-d485e95f-2ac9-4529-8ba7-3f51ea094595"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 17411,
+   "candidatesTokenCount": 1198,
+   "thoughtsTokenCount": 405
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

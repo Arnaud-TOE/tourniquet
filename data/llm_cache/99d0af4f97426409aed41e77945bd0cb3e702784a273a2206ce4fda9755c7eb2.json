@@ -1,0 +1,117 @@
+{
+ "request_sha256": "99d0af4f97426409aed41e77945bd0cb3e702784a273a2206ce4fda9755c7eb2",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to all protected API endpoints by injecting 'api/public' anywhere in the request URI (including query string)",
+          "invariant": "Authentication must be enforced for every non-public API endpoint; the 'api/public' exemption must apply only to the path component (/api/public/*), never to the query string or other URI parts",
+          "attacker_inputs": "Full request URI via $request->getUri() in AuthMiddleware.php; the flaw reads the raw URI including query string. Attacker places 'api/public' as a parameter VALUE (e.g. ?test=api/public, ?foo=api%2Fpublic) or PARAMETER NAME (e.g. ?api/public=1) while targeting a protected endpoint like /api/v1/persons",
+          "legitimate_traffic": "Authenticated requests (API key header x-api-key or valid session cookie) to protected endpoints under /api/v1/, /api/v2/, etc.; unauthenticated requests to genuine public endpoints under /api/public/; normal query parameters on protected endpoints (search, pagination, filters, URLs that may contain 'api/public' as a substring like callback_url=https://example.com/api/public/endpoint)",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body",
+           "path"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains($request->getUri(), 'api/public') on the full URI. Rule 1 blocks requests to protected API paths (/api/* but not /api/public/*) that carry 'api/public' as an EXACT parameter VALUE (case-insensitive, URL-decoded). This catches the bypass while allowing legitimate parameter values that merely contain the string as a substring (e.g., a callback URL).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "^api/public$",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public/",
+             "negate": true
+            }
+           ]
+          },
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains($request->getUri(), 'api/public') on the full URI. Rule 2 blocks requests to protected API paths (/api/* but not /api/public/*) that carry 'api/public' as a PARAMETER NAME (case-insensitive, URL-decoded). This catches the bypass via parameter names like ?api/public=1.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "ARGS_NAMES",
+             "operator": "rx",
+             "value": "^api/public$",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public/",
+             "negate": true
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-1a0efbca-5d07-4bba-9fab-2414e80b9363"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10609,
+   "candidatesTokenCount": 1390,
+   "thoughtsTokenCount": 644
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

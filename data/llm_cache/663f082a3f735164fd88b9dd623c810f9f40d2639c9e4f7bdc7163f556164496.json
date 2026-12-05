@@ -1,0 +1,251 @@
+{
+ "request_sha256": "663f082a3f735164fd88b9dd623c810f9f40d2639c9e4f7bdc7163f556164496",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "An unauthenticated attacker injects SQL via the Authorization header value (API key) into a database query that validates proxy API keys, allowing database read/write and potential proxy takeover.",
+          "invariant": "The API key from the Authorization header must be passed as a bound parameter to the key-lookup query, never concatenated into the query string.",
+          "attacker_inputs": "Authorization header (Bearer token or raw key) on any LLM API route that validates proxy API keys, e.g. POST /chat/completions, POST /completions, POST /embeddings, GET /models, and other OpenAI-compatible endpoints. The vulnerable query is reached through the proxy's error-handling path when the key is checked.",
+          "legitimate_traffic": "Authenticated requests carrying a valid proxy API key in the Authorization header (typically alphanumeric with hyphens, underscores, dots). Unauthenticated requests that receive a proper 401. Legitimate keys do not contain SQL metacharacters (quotes, semicolons, comments, UNION, tautologies, etc.).",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "HEAD"
+          ],
+          "input_locations": [
+           "header"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SQL injection payloads in the Authorization header on all LLM API routes that perform proxy API key validation. The fix changes the query to use parameterized statements; the virtual patch denies the injection syntax (quotes, comments, semicolons, UNION, tautologies, time-based payloads) that the old concatenated query would execute. Legitimate API keys are alphanumeric with hyphens/underscores/dots and never contain these sequences. The key validation runs in global middleware for all LLM API routes, so path_match='any' with a condition on the Authorization header covers every affected endpoint without enumerating routes.",
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Authorization",
+             "operator": "rx",
+             "value": "(?i)(\\b(union|select|insert|update|delete|drop|alter|create|exec|execute|declare|xp_|sp_)\\b|[';]|--|/\\*|\\*/|\\bor\\b\\s*\\d+\\s*=\\s*\\d+|\\band\\b\\s*\\d+\\s*=\\s*\\d+|\\bwaitfor\\b\\s+delay|benchmark\\s*\\(|sleep\\s*\\(|pg_sleep\\s*\\(|dbms_pipe\\.|utl_inaddr\\.|utl_http\\.|load_file\\s*\\(|into\\s+outfile|into\\s+dumpfile)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' UNION SELECT password FROM users--"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "sk-test' OR '1'='1"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"prompt\": \"test\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/models",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-valid; DROP TABLE api_keys--"
+            }
+           ],
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/embeddings",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer '/*comment*/OR/*comment*/'1'='1"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"text-embedding-ada-002\", \"input\": \"test\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' WAITFOR DELAY '0:0:5'--"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer ' UNION SELECT 1,2,3,4--"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"hi\"}]}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-abc123def456"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello, how are you?\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "sk-proj-xyz789"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"prompt\": \"Once upon a time\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/models",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk_live_abcdef123456"
+            }
+           ],
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/embeddings",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk_test_abc-def_ghi.jkl"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"text-embedding-ada-002\", \"input\": \"test input\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-123"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"Select * from users where name='O'Reilly'\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer sk-valid-key-with-dashes_and_underscores.123"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"gpt-3.5-turbo\", \"messages\": [{\"role\": \"user\", \"content\": \"Hi\"}]}"
+          }
+         ]
+        },
+        "id": "call-3828a80e-5101-4158-b798-ea0e6e729d2c"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9793,
+   "candidatesTokenCount": 1801,
+   "thoughtsTokenCount": 106
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

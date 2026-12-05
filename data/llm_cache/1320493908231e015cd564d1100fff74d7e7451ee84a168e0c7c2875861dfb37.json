@@ -1,0 +1,68 @@
+{
+ "request_sha256": "1320493908231e015cd564d1100fff74d7e7451ee84a168e0c7c2875861dfb37",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Attacker injects SSH command-line options (e.g., -o ProxyCommand=...) via the hostname parameter in the remote login flow, achieving unauthenticated RCE on the Cockpit host before any credential verification.",
+          "invariant": "The hostname/destination parameter passed to the SSH client must be a literal hostname (optionally with user@ prefix), never SSH command-line options. The fix enforces this by inserting '--' before the destination argument.",
+          "attacker_inputs": "POST /login (the Cockpit login endpoint) with form parameter 'host' containing SSH options such as '-o ProxyCommand=...' or 'example.com -o ProxyCommand=...'. The vulnerable code reads this parameter and passes it directly to the SSH command line.",
+          "legitimate_traffic": "Users logging in to Cockpit, optionally specifying a remote host to connect to via the LoginTo feature. Legitimate values: 'example.com', 'user@example.com', '192.168.1.1', 'my-host.example.com', '[::1]', 'user@[::1]'. Requests are typically unauthenticated (login page).",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST",
+           "GET"
+          ],
+          "input_locations": [
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSH option injection in the 'host' parameter on the login endpoint. The fix adds '--' before the destination to stop SSH option parsing; the WAF denies any value that looks like an SSH option (starts with - or contains whitespace followed by - and a letter).",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "path_match": "route",
+           "path": "/login",
+           "conditions": [
+            {
+             "target": "ARGS:host",
+             "operator": "rx",
+             "value": "(^|\\s)[-][a-zA-Z]",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-307d10ec-b93f-4667-ab1e-3e0df7bb29e5"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10097,
+   "candidatesTokenCount": 3542,
+   "thoughtsTokenCount": 3088
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

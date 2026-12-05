@@ -1,0 +1,84 @@
+{
+ "request_sha256": "7a8f0728bab95f12cfe5f042520c904a33b5808f904fa1dd747753722c59a47f",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An authenticated user can embed markdown image URLs pointing to internal services (private IPs, localhost, cloud metadata endpoint 169.254.169.254) in the export content; when exporting to docx/pdf/pptx the server fetches those URLs, enabling internal network access, port scanning, and cloud metadata theft.",
+          "invariant": "The server must never make outbound HTTP requests to private IP ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16), localhost, or the cloud metadata IP 169.254.169.254 when processing user-supplied markdown content.",
+          "attacker_inputs": "POST /api/files/export-content with JSON body {\"content\": \"markdown with ![alt](http://10.0.0.1)\", \"format\": \"docx\"}. The 'content' field (ARGS:content) is parsed as markdown; image URLs in src attributes are passed to _download_image_to_temp() which calls requests.get().",
+          "legitimate_traffic": "Authenticated users exporting their own markdown content to various formats (txt, md, html, pdf, docx, pptx, xlsx, etc.). Legitimate content contains public image URLs (https://example.com/img.png), data: URIs, and text. Users are authenticated via session cookie or Authorization header.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF payloads in the markdown 'content' field before they reach the export handler. The fix validates URLs at application level (_validate_url) but a WAF rule stops the request at the edge. Match the export-content route (POST) and inspect ARGS:content for URLs containing private IP ranges, localhost, or the AWS/GCP/Azure metadata IP 169.254.169.254. Use urlDecodeUni to catch double-encoded URLs. The regex covers IPv4 private ranges, loopback, link-local, and the literal hostname 'localhost'.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/files/export-content",
+           "conditions": [
+            {
+             "target": "ARGS:content",
+             "operator": "rx",
+             "value": "(?i)(?:https?://)(?:(?:10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})|(?:172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.\"\\d{1,3}\\.\\d{1,3})|(?:192\\.168\\.\\d{1,3}\\.\\d{1,3})|(?:127\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3})|(?:169\\.254\\.\\d{1,3}\\.\\d{1,3})|localhost)(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Also block the explicit cloud metadata IP 169.254.169.254 which is a high-value SSRF target. This is a separate condition to keep the regex simpler and to ensure the specific metadata IP is always caught even if the broader 169.254/16 range regex has an issue.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/files/export-content",
+           "conditions": [
+            {
+             "target": "ARGS:content",
+             "operator": "rx",
+             "value": "(?i)(?:https?://)169\\.254\\.169\\.254(?::\\d+)?(?:/|$)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-0244e13b-8834-40c0-bc0f-7e9e2393eb03"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22125,
+   "candidatesTokenCount": 1068,
+   "thoughtsTokenCount": 114
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

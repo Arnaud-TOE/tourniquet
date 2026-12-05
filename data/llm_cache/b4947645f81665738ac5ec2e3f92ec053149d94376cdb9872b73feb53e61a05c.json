@@ -1,0 +1,70 @@
+{
+ "request_sha256": "b4947645f81665738ac5ec2e3f92ec053149d94376cdb9872b73feb53e61a05c",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can upload files for text extraction via /api/files/extract-text, and access /api/files/export-markdown and /api/files/export-content endpoints without authentication, leading to DoS, information disclosure, and policy violation.",
+          "invariant": "All file-related endpoints must require an authenticated user (the fix adds Depends(get_current_active_user) to these three endpoints).",
+          "attacker_inputs": "Three POST endpoints under /api/files: /extract-text (multipart file upload), /export-markdown (form fields content, filename), /export-content (JSON body). The vulnerable code reads the uploaded file or form/JSON payload without any authentication check.",
+          "legitimate_traffic": "Authenticated users (via session cookie, Authorization header, or API key) uploading files for text extraction or exporting content. Legitimate requests always carry credentials.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "multipart",
+           "form_body",
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds Depends(get_current_active_user) to /extract-text, /export-markdown, and /export-content, making authentication mandatory. Block any request to these endpoints that carries no credential of any kind (no Authorization, Cookie, API-key header or parameter). Cover GET and HEAD as defense in depth per playbook.",
+           "methods": [
+            "POST",
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/files/extract-text",
+           "more_paths": [
+            "/api/files/export-markdown",
+            "/api/files/export-content"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-b2bbec44-64fa-4334-942e-acd4b16d112b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9581,
+   "candidatesTokenCount": 576,
+   "thoughtsTokenCount": 170
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

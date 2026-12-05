@@ -1,0 +1,90 @@
+{
+ "request_sha256": "43381721dee50a004f6b555f73f4dd2114386bfe61238b7170184c37bc619c04",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "open_redirect",
+          "capability": "Attacker crafts a link to /enter?redirect=evil.com that, when visited, redirects the user's browser to an arbitrary external domain (evil.com) via client-side JavaScript.",
+          "invariant": "The redirect query parameter must only accept relative paths starting with / (after URL decoding); any value that is a scheme-prefixed URL (scheme://), protocol-relative (//), or a bare hostname with a 2-3 letter TLD (e.g., evil.com) must be rejected because the vulnerable code prepends 'https://' and treats it as a hostname.",
+          "attacker_inputs": "GET /enter with query parameter 'redirect' containing an external domain (e.g., evil.com, //evil.com, http://evil.com) or any domain-like value not starting with /. The Vue component reads it via this.route.query.redirect.",
+          "legitimate_traffic": "Users clicking email sign-in links that land on /enter?redirect=/app&token=... or /enter?redirect=/dashboard&source=email. The redirect value is a relative path starting with / (or URL-encoded %2F). Authenticated or anonymous users both use this flow.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block unambiguous attack vectors: scheme-prefixed URLs (http://, https://, etc.) and protocol-relative URLs (//) which the vulnerable code turns into external redirects when prepending 'https://'.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/enter",
+           "conditions": [
+            {
+             "target": "ARGS:redirect",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*://|//)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block bare hostnames with 2-3 letter TLDs (e.g., evil.com, sub.evil.com, evil.com/path) which become external hosts when 'https://' is prepended. The regex excludes values with underscores, @ signs, or 4+ letter TLDs to avoid false positives on filenames, emails, and legitimate tokens.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/enter",
+           "conditions": [
+            {
+             "target": "ARGS:redirect",
+             "operator": "rx",
+             "value": "^[a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,3}(?:/.*)?$",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-3b5d3bb7-8554-4e89-aeec-d997473fe1fa"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10533,
+   "candidatesTokenCount": 10350,
+   "thoughtsTokenCount": 9713
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

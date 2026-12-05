@@ -1,0 +1,307 @@
+{
+ "request_sha256": "fc7da3bd95d6ecc9fc684cb9c3748a9f5834da9b3a927b8f82e9c967dac1bf24",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Attackers can bypass authentication on all protected API endpoints by including 'api/public' anywhere in the request URI (including query string), causing the middleware to skip authentication checks entirely.",
+          "invariant": "Authentication must be enforced for all API endpoints except those explicitly under the /api/public/ path prefix. The presence of 'api/public' in query parameters or path segments must not disable authentication on protected endpoints.",
+          "attacker_inputs": "Full request URI (path + query string) via $request->getUri() in AuthMiddleware.php. The vulnerable code checks str_contains($request->getUri(), 'api/public') which matches against the full URI including query string.",
+          "legitimate_traffic": "Authenticated requests to protected API endpoints (with valid x-api-key header or active session); unauthenticated requests to legitimate public endpoints under /api/public/; normal web UI traffic on non-API routes.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "path",
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI to skip authentication. An attacker can include 'api/public' in the path (e.g., /api/v1/people/api/public) to bypass auth. This rule blocks unauthenticated requests to protected API paths (under /api/ but not /api/public/) where the path itself contains 'api/public'. Authenticated requests (with credentials) are allowed through to receive a 404 from the application. Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "rx",
+             "value": "(?i)api/public",
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI to skip authentication. An attacker can include 'api/public' in a parameter name (e.g., ?API/PUBLIC=1) to bypass auth. This rule blocks unauthenticated requests to protected API paths where any parameter name contains 'api/public' (case-insensitive, handling double encoding). Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated). Authenticated requests pass because CREDENTIALS are present.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS_NAMES",
+             "operator": "rx",
+             "value": "(?i)api/public",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI to skip authentication. An attacker can append '?x=api/public' to any protected API endpoint URL to bypass auth. This rule blocks unauthenticated requests to protected API paths where any parameter value contains 'api/public' (case-insensitive, handling double encoding). Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated). Authenticated requests pass because CREDENTIALS are present. Legitimate search queries like 'api documentation' pass because they don't contain the exact 'api/public' string.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "(?i)api/public",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/people?x=api/public",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/families?redirect=api/public",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/groups?foo=api%2Fpublic",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?bar=api%252Fpublic",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?API/PUBLIC=1",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?test=Api%2FPublic",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people/api/public",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/api/public/people",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/people",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "body": "x=api/public"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/public/people",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-key-123"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?page=1&limit=10",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/families",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Cookie",
+             "value": "session=valid-session-id"
+            }
+           ],
+           "body": "{\"name\": \"Smith\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/calendar/events",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?search=api documentation",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-key-123"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/public/v1/people",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people/api/public",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-key-123"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/people?x=api/public",
+           "headers": [
+            {
+             "name": "X-API-Key",
+             "value": "valid-key-123"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-5326726e-f82a-40f7-85ee-818dc4175183"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10603,
+   "candidatesTokenCount": 6265,
+   "thoughtsTokenCount": 4561
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

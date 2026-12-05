@@ -1,0 +1,231 @@
+{
+ "request_sha256": "cf7dbc97f116b723f28fc3d509afd6f383036f97e8da1874b58d63718edae0e8",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to the full REST API (/api/v1/*) on the metrics/management port (9091), allowing arbitrary data manipulation, credential management, and expression evaluation via the /expr debug endpoint.",
+          "invariant": "When authorization is enabled, every /api/v1/* route on the metrics port (default 9091) must require valid authentication credentials; anonymous requests are rejected.",
+          "attacker_inputs": "Any HTTP request to paths under /api/v1/* (all methods) on the metrics port (default 9091) without presenting any credential (no Authorization header, no API-key header, no session cookie, no token query parameter). The /expr debug endpoint is included if it lives under /api/v1/expr.",
+          "legitimate_traffic": "Authenticated clients (SDKs, CLI, dashboards) calling /api/v1/* endpoints on the metrics port with valid credentials (Bearer token, API key, session cookie, etc.). Legitimate traffic on the main API port (19530) may have different auth requirements.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "header",
+           "cookie",
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds the 'authenticate' middleware to the entire /api/v1/* group on the metrics Gin handler (port 9091) when AuthorizationEnabled is true. This virtual patch mirrors that by blocking any request to /api/v1/* on the metrics port (identified by Host header containing :9091) that carries no credential of any kind (CREDENTIALS absent). It covers all HTTP methods because the registered handlers accept them all.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": ":9091$"
+            },
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/collections",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/credentials",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"username\": \"attacker\", \"password\": \"pwned\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/expr?expression=system.version",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "DELETE",
+           "target": "/api/v1/collections/my_collection",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/collections",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token-123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/credentials",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer admin-token"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"username\": \"newuser\", \"password\": \"strongpass\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/expr?expression=system.version",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            },
+            {
+             "name": "Cookie",
+             "value": "session=abc123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/health",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:9091"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer token"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/collections",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:19530"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/data",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com:19530"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"vector\": [0.1, 0.2]}"
+          }
+         ]
+        },
+        "id": "call-fc5355d6-b70e-47a8-80aa-7421a219f837"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7690,
+   "candidatesTokenCount": 3758,
+   "thoughtsTokenCount": 2576
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

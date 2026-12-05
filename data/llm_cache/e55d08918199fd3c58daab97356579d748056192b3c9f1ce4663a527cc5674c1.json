@@ -1,0 +1,234 @@
+{
+ "request_sha256": "e55d08918199fd3c58daab97356579d748056192b3c9f1ce4663a527cc5674c1",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access the full REST API (/api/v1/*) on the metrics/management port (9091) including all business operations: data manipulation (insert, upsert, query, search, delete), collection management (create, drop, list), and credential management.",
+          "invariant": "When authorization is enabled (AuthorizationEnabled=true), every request to /api/v1/* on the metrics port must present valid credentials (username/password or API key) before any business logic executes. The fix adds the authenticate middleware to the /api/v1 group on the metrics Gin handler.",
+          "attacker_inputs": "Route: /api/v1/vector/* (collections, insert, upsert, search, query, get, delete) and any other routes registered under /api/v1 via handlers.RegisterRoutesTo and p.RegisterRestRouter. Methods: GET, POST (and HEAD, PUT, PATCH, DELETE if registered). The metrics Gin handler (metricsGinHandler) serves these on port 9091. Input travels in JSON bodies, query parameters, and path parameters. No authentication header/cookie is sent by the attacker.",
+          "legitimate_traffic": "Authenticated users (via Authorization header with username:password or API key) accessing /api/v1/vector/* endpoints for legitimate vector database operations. The fix only applies when AuthorizationEnabled=true, so when authorization is disabled, anonymous access remains legitimate. Legitimate requests carry valid credentials.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "path",
+           "query",
+           "json_body",
+           "header"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds the authenticate middleware to the /api/v1 group on the metrics Gin handler (port 9091) when AuthorizationEnabled=true. Before the fix, this middleware was missing, allowing unauthenticated access to all /api/v1/* routes. This rule blocks any request to /api/v1/vector/* on the metrics port that lacks credentials of any kind (no Authorization header, no Cookie, no API key header/param). The CREDENTIALS absent condition covers all credential types the authenticate function checks: Basic auth, Bearer token (API key), and the custom token format. Using /api/v1/vector prefix targets the known vulnerable vector endpoints while avoiding generic /api/v1 paths that might be used by other services.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/v1/vector",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/insert",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"data\": [{\"id\": 1, \"vector\": [0.1, 0.2]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/search",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"data\": [[0.1, 0.2]], \"limit\": 10}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/vector/collections",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/delete",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"filter\": \"id > 0\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/upsert",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"data\": [{\"id\": 1, \"vector\": [0.1, 0.2]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/query",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"filter\": \"id > 0\"}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/insert",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Basic dXNlcjpwYXNz"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"data\": [{\"id\": 1, \"vector\": [0.1, 0.2]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/search",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer api-key-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"data\": [[0.1, 0.2]], \"limit\": 10}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/vector/collections",
+           "headers": [
+            {
+             "name": "Authorization",
+             "value": "Basic dXNlcjpwYXNz"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/delete",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer api-key-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"filter\": \"id > 0\"}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/upsert",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Basic dXNlcjpwYXNz"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"data\": [{\"id\": 1, \"vector\": [0.1, 0.2]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/vector/query",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer api-key-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"collectionName\": \"test\", \"filter\": \"id > 0\"}"
+          }
+         ]
+        },
+        "id": "call-302584ad-1741-47e4-9bf4-dc060515877d"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16765,
+   "candidatesTokenCount": 6741,
+   "thoughtsTokenCount": 5186
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

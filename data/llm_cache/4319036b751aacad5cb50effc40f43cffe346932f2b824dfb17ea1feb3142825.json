@@ -1,0 +1,176 @@
+{
+ "request_sha256": "4319036b751aacad5cb50effc40f43cffe346932f2b824dfb17ea1feb3142825",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An unauthenticated attacker can make the server send HTTP requests to arbitrary URLs, including internal services, cloud metadata endpoints (169.254.169.254), and localhost-bound services, with partial response data exfiltrated via HTML <title> tag extraction.",
+          "invariant": "The website_url parameter must only contain HTTP or HTTPS URLs that resolve to public IP addresses (not private/reserved ranges: 127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, ::1/128, fc00::/7, fe80::/10).",
+          "attacker_inputs": "GET /api/website/title with query parameter website_url (read via ctx.ShouldBindQuery into DTO field WebSiteURL). No authentication required.",
+          "legitimate_traffic": "Anonymous users requesting titles of public websites (e.g., https://example.com, http://blog.example.org). No authentication needed for legitimate use.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block website_url parameter containing private IPv4 addresses directly in the URL (127.x.x.x, 10.x.x.x, 172.16-31.x.x, 192.168.x.x, 169.254.x.x). These are the most common SSRF targets for internal services and cloud metadata.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?i)(?:https?://)(?:127\\.|10\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.(?:\\d{1,3}\\.){2}|192\\.168\\.|169\\.254\\.)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block website_url parameter containing private IPv6 addresses (::1, fc00::/7, fe80::/10) or localhost hostname.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "(?i)(?:https?://)(?:\\[?(?:::1|fc[0-9a-f]{2}:|fd[0-9a-f]{2}:|fe[89ab][0-9a-f]:)|localhost)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block website_url parameter using non-HTTP/HTTPS schemes (file://, gopher://, ftp://, dict://, etc.) which can be abused for SSRF or local file access.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/website/title",
+           "conditions": [
+            {
+             "target": "ARGS:website_url",
+             "operator": "rx",
+             "value": "^(?!https?://)[a-z][a-z0-9+.-]*://",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://169.254.169.254/latest/meta-data/iam/security-credentials/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://127.0.0.1:6379",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://10.0.0.1/admin",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://172.16.0.1:8080",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://192.168.1.1/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=file:///etc/passwd",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://example.com",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://blog.example.org/page",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://sub.domain.example.com/path?query=value",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=http://example.com:8080/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/website/title?website_url=https://example.com",
+           "headers": [
+            {
+             "name": "User-Agent",
+             "value": "Mozilla/5.0"
+            }
+           ]
+          },
+          {
+           "method": "HEAD",
+           "target": "/api/website/title?website_url=https://example.com",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call-81799251-bdb1-481d-8190-b5c0e58f255b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 7369,
+   "candidatesTokenCount": 2291,
+   "thoughtsTokenCount": 991
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

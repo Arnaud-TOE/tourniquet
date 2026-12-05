@@ -1,0 +1,187 @@
+{
+ "request_sha256": "061df86bd5f2033270c03f72d3e95ee1679034bd94191c680f7e6bddd12c8e05",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make the server perform arbitrary HTTP GET requests to any URL (including internal/private IPs, localhost, cloud metadata endpoints) and observe the response or error details, enabling unauthenticated port scanning and internal service access.",
+          "invariant": "The /api/templates/fetch endpoint must only fetch templates from allowed external HTTPS sources; it must never connect to private IP ranges (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, fc00::/7, ::1), localhost, cloud metadata IPs (169.254.169.254), or non-http/https schemes.",
+          "attacker_inputs": "Route: /api/templates/fetch (GET and POST). Parameter: 'url' read from query string or JSON body. No authentication required.",
+          "legitimate_traffic": "Unauthenticated or authenticated users fetching templates from public HTTPS URLs (e.g., https://github.com/user/repo/template.json, https://gitlab.com/...). The 'url' parameter contains a valid public HTTPS URL.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "input_locations": [
+           "query",
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF via the 'url' parameter when it targets private/internal IP ranges, localhost, cloud metadata endpoints, or non-http/https schemes. The fix in 1.17.3 adds URL validation; this rule denies the dangerous values the fix rejects. Covers both query and JSON body via ARGS:url. Uses urlDecodeUni to catch double-encoded payloads.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/templates/fetch",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@]+@)?(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d+)?",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*://)?(?:[^/@]+@)?(?:10\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.|127\\.|169\\.254\\.|::1|fc[0-9a-f]{2}:|fe80::)",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^(?:file|gopher|dict|ftp|ldap|tftp|ssh|telnet)://",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            },
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "169\\.254\\.169\\.254",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=http://127.0.0.1:8080/admin",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/templates/fetch",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://169.254.169.254/latest/meta-data/\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=http://10.0.0.1:22",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=file:///etc/passwd",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/templates/fetch",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://172.16.0.1:8080\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=http://[::1]:8080",
+           "headers": []
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=https://github.com/user/repo/raw/main/template.json",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/templates/fetch",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://gitlab.com/group/project/-/raw/main/template.yaml\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=https://raw.githubusercontent.com/arcane/templates/main/docker-compose.yml",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=https://example.com/templates/app.json",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/templates/fetch",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://templates.arcane.dev/v1/nginx.json\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/templates/fetch?url=https://user:pass@github.com/private/repo/raw/main/tmpl.json",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call-f9d41f51-b756-4974-8286-e1f1b65b11f0"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6014,
+   "candidatesTokenCount": 2379,
+   "thoughtsTokenCount": 1040
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "request_sha256": "dea4fc78f5d07af9265daba1fdbb63550b0e8b936fbedc7318170f7797262e60",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to all protected API endpoints by injecting 'api/public' anywhere in the request URI (including query string)",
+          "invariant": "Authentication must be enforced for every non-public API endpoint; the 'api/public' exemption must apply only to the path component (/api/public/*), never to the query string or other URI parts",
+          "attacker_inputs": "Full request URI via $request->getUri() in AuthMiddleware.php; the flaw reads the raw URI including query string. Attacker places 'api/public' as a parameter VALUE (e.g. ?test=api/public, ?foo=api%2Fpublic) while targeting a protected endpoint like /api/v1/persons",
+          "legitimate_traffic": "Authenticated requests (API key header x-api-key or valid session cookie) to protected endpoints under /api/v1/, /api/v2/, etc.; unauthenticated requests to genuine public endpoints under /api/public/; normal query parameters on protected endpoints (search, pagination, filters, URLs that may contain 'api/public' as a substring like callback_url=https://example.com/api/public/endpoint)",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body",
+           "path"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains($request->getUri(), 'api/public') on the full URI. This rule blocks requests to protected API paths (/api/* but not /api/public/*) that carry 'api/public' as an EXACT parameter VALUE (case-insensitive, URL-decoded). This catches the bypass while allowing legitimate parameter values that merely contain the string as a substring (e.g., a callback URL).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "^api/public$",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public/",
+             "negate": true
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-f6a04ab9-b1ad-4ec2-97e5-26a62cd7ed39"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 11548,
+   "candidatesTokenCount": 4299,
+   "thoughtsTokenCount": 3758
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "request_sha256": "87f5be8658a115355633563d53fd77bb1a334fea9f151a0c83cbfbdae2c941b7",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "exposed_installer_debug_or_maintenance",
+          "capability": "Unauthenticated attackers can access legacy importer routes (/importer/, /importer/config, /importer/dbtest, /importer/run, /importer/complete) that modify or delete application data, potentially causing full database wipe.",
+          "invariant": "The legacy importer feature is deprecated and removed from public access; no HTTP request should reach any /importer/* route.",
+          "attacker_inputs": "Routes: GET /importer/, POST /importer/config, POST /importer/dbtest, POST /importer/run, POST /importer/complete. Parameters read by the controller: db_host, db_port, db_name, db_user, db_pass, db_prefix, db_conn, importer, start, _token (CSRF). All routes were registered with only 'web' middleware (session/CSRF) and no authentication guard; /importer/run also had 'api' middleware but still no auth.",
+          "legitimate_traffic": "None. The feature is deprecated and the fix completely removes these routes. No legitimate user (authenticated or not) should access /importer/* after the fix.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "input_locations": [
+           "path",
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The fix removes the entire mapImporterRoutes() registration, deleting all /importer/* endpoints. Since the feature is deprecated and no legitimate traffic should reach these routes, block all HTTP methods on any path starting with /importer.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/importer",
+           "more_paths": [],
+           "conditions": []
+          }
+         ]
+        },
+        "id": "call-1943703f-cd57-41bd-906e-f3fb95809d7e"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16036,
+   "candidatesTokenCount": 1547,
+   "thoughtsTokenCount": 1122
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

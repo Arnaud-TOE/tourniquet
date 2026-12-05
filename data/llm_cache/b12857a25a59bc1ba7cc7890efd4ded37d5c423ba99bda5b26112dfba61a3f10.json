@@ -1,0 +1,85 @@
+{
+ "request_sha256": "b12857a25a59bc1ba7cc7890efd4ded37d5c423ba99bda5b26112dfba61a3f10",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Attackers can bypass authentication on all protected API endpoints by including 'api/public' in query parameter values, causing the middleware to skip authentication checks entirely.",
+          "invariant": "Authentication must be enforced for all API endpoints except those explicitly under the /api/public/ path prefix. The presence of 'api/public' in query parameter values must not disable authentication on protected endpoints.",
+          "attacker_inputs": "Full request URI (path + query string) via $request->getUri() in AuthMiddleware.php. The vulnerable code checks str_contains($request->getUri(), 'api/public') which matches against the full URI including query string. Attackers place 'api/public' in query parameter values.",
+          "legitimate_traffic": "Authenticated requests to protected API endpoints (with valid x-api-key header or active session); unauthenticated requests to legitimate public endpoints under /api/public/; normal web UI traffic on non-API routes. Legitimate query parameters on protected endpoints do not contain the string 'api/public'.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains() on the full URI to skip authentication. Attackers place 'api/public' in query parameter values (e.g., ?x=api/public) to bypass auth. This rule blocks requests to protected API paths (under /api/ but not /api/public/) where any parameter value contains the exact string 'api/public' (case-sensitive, matching PHP's str_contains), with urlDecodeUni to defeat URL encoding and double encoding. Legitimate public endpoint requests (/api/public/*) pass because the path check fails (negated). Legitimate protected endpoint requests pass because their parameter values do not contain 'api/public'.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public",
+             "negate": true,
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "api/public",
+             "transforms": [
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-01953504-4170-4185-b818-43dfc5c3a037"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12242,
+   "candidatesTokenCount": 7708,
+   "thoughtsTokenCount": 7155
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

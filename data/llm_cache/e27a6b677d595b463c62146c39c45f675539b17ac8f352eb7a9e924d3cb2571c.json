@@ -1,0 +1,177 @@
+{
+ "request_sha256": "e27a6b677d595b463c62146c39c45f675539b17ac8f352eb7a9e924d3cb2571c",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "trust_header_spoofing",
+          "capability": "Attacker sends a malformed Host header containing path/query/fragment/userinfo delimiters (/, ?, #, @, whitespace) to make request.url.path differ from the actual requested path (scope[\"path\"]), bypassing middleware/endpoints that enforce security based on request.url.",
+          "invariant": "The request.url must be constructed from a syntactically valid Host header per RFC 9112/3986; any Host header containing /, ?, #, @, or whitespace must be rejected and fall back to scope[\"server\"].",
+          "attacker_inputs": "The Host request header, read in starlette/datastructures.py URL.__init__ when building request.url. Affects all routes globally because every request processes the Host header for URL reconstruction.",
+          "legitimate_traffic": "All normal HTTP requests with valid Host headers: hostnames (example.com), IPv4 (192.168.1.1), IPv6 ([::1]), optionally with port (:8080). Legitimate clients never send /, ?, #, @, or whitespace in the Host header.",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "header"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds _HOST_RE regex that only allows hostnames (alphanumeric, dots, hyphens), IPv6 in brackets, and optional port. Any Host header containing /, ?, #, @, or whitespace would cause urlsplit to parse a different path/query/fragment than scope[\"path\"], enabling bypass of security checks based on request.url. This rule blocks such malformed Host headers on every request (path_match=any) because the vulnerable code runs for all routes.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "any",
+           "path": "",
+           "conditions": [
+            {
+             "target": "REQUEST_HEADERS:Host",
+             "operator": "rx",
+             "value": "[/?#@\\s]"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/admin",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com/../admin"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com?path=/admin"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com#/admin"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "user@pass@example.com"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com /admin"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/api",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "example.com:8080"
+            }
+           ]
+          },
+          {
+           "method": "POST",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "[::1]"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "[::1]:8080"
+            }
+           ]
+          },
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "sub.example.com"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-37d9bb9b-976e-4c5e-bc92-e121d2dee48e"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6278,
+   "candidatesTokenCount": 3361,
+   "thoughtsTokenCount": 2506
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

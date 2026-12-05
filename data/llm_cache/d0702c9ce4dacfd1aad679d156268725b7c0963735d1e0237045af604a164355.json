@@ -1,0 +1,138 @@
+{
+ "request_sha256": "d0702c9ce4dacfd1aad679d156268725b7c0963735d1e0237045af604a164355",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "command_injection",
+          "capability": "Attacker can execute arbitrary Python code on the server by sending base64-encoded Python code to the /exec-py endpoint, which decodes it, writes it to a file, and executes it via execute_module().",
+          "invariant": "The /exec-py debugging endpoint must not be accessible in production; it was entirely removed in the fix (ai/ directory deleted).",
+          "attacker_inputs": "POST /exec-py with form parameter 'code' containing base64url-encoded Python code (e.g., 'import os; os.system(...)'). The vulnerable code reads request.form.get('code'), base64.urlsafe_b64decode()s it, writes to a file, and executes it.",
+          "legitimate_traffic": "None. This was a debugging/testing endpoint in ai/sandbox/wsgi_app.py that should never be exposed in production. The fix removes the entire ai/ directory.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST",
+           "GET",
+           "HEAD",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "form_body"
+          ],
+          "fix_kind": "removes_or_disables_feature"
+         },
+         "rules": [
+          {
+           "rationale": "The /exec-py endpoint is a debugging route that accepts and executes arbitrary Python code. The vendor fix deletes the entire ai/ directory including this endpoint. No legitimate production traffic should ever reach this route, so we lock it down completely.",
+           "methods": [
+            "POST",
+            "GET",
+            "HEAD",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/exec-py",
+           "conditions": []
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/exec-py",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "code=aW1wb3J0IG9zCm9zLnN5c3RlbSgnZWNobyAicHduZWQgYnkgYXR0YWNrZXIiID4gL3RtcC9wd25lZC50eHQnKQ=="
+          },
+          {
+           "method": "POST",
+           "target": "/api/exec-py",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "code=aW1wb3J0IG9zCm9zLnN5c3RlbSgnZWNobyAicHduZWQgYnkgYXR0YWNrZXIiID4gL3RtcC9wd25lZC50eHQnKQ=="
+          },
+          {
+           "method": "POST",
+           "target": "/ai/sandbox/exec-py",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "code=aW1wb3J0IG9zCm9zLnN5c3RlbSgnZWNobyAicHduZWQgYnkgYXR0YWNrZXIiID4gL3RtcC9wd25lZC50eHQnKQ=="
+          },
+          {
+           "method": "GET",
+           "target": "/exec-py?code=aW1wb3J0IG9zCm9zLnN5c3RlbSgnZWNobyAicHduZWQgYnkgYXR0YWNrZXIiID4gL3RtcC9wd25lZC50eHQnKQ=="
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/",
+           "headers": []
+          },
+          {
+           "method": "GET",
+           "target": "/health",
+           "headers": []
+          },
+          {
+           "method": "POST",
+           "target": "/api/users",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"name\": \"test\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/exec-py-backup",
+           "headers": []
+          }
+         ]
+        },
+        "id": "call-6fe72127-d392-4a27-a19c-eaad62cf5f72"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 18894,
+   "candidatesTokenCount": 1672,
+   "thoughtsTokenCount": 700
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

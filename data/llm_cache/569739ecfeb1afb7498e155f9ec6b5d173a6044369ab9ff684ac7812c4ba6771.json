@@ -1,0 +1,181 @@
+{
+ "request_sha256": "569739ecfeb1afb7498e155f9ec6b5d173a6044369ab9ff684ac7812c4ba6771",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker can make the server fetch arbitrary URLs, including internal/private IP addresses (127.0.0.1, 10.x.x.x, 172.16-31.x.x, 192.168.x.x, 169.254.x.x, IPv6 loopback/link-local/ULA), enabling cloud metadata theft, internal network scanning, and lateral movement.",
+          "invariant": "The server must only fetch images from globally routable HTTP/HTTPS URLs; any URL resolving to a non-global IP (private, loopback, link-local, multicast, reserved, unspecified) must be rejected before the outbound request is made.",
+          "attacker_inputs": "POST /v1/chat/completions with JSON body containing messages[].content[].image_url.url (or video_url.url, time_series_url.url) set to an http/https URL whose host resolves to a non-global IP. The url field is read via load_from_url() -> _load_http_url() in lmdeploy/vl/media/connection.py.",
+          "legitimate_traffic": "Authenticated or unauthenticated users sending chat completion requests with image_url pointing to public internet images (e.g., https://example.com/image.jpg, https://cdn.example.com/photo.png). Legitimate URLs use public hostnames or public IPs.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block SSRF via image_url/video_url/time_series_url in /v1/chat/completions by denying any request body containing a private/internal IP literal or hostname (localhost) in a URL. The fix in _is_safe_url() blocks all non-global IPs; the WAF approximates this by matching known private IPv4/IPv6 prefixes and 'localhost' anywhere in the request body.",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/chat/completions",
+           "more_paths": [
+            "/v1/chat/completions"
+           ],
+           "conditions": [
+            {
+             "target": "REQUEST_BODY",
+             "operator": "rx",
+             "value": "https?://(?:127\\.|10\\.|172\\.(?:1[6-9]|2[0-9]|3[0-1])\\.|192\\.168\\.|169\\.254\\.|\\[::1\\]|\\[fc[0-9a-f]:|\\[fe8[0-9a-f]:|localhost)(?::\\d+)?/",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://127.0.0.1:8889/secret\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://169.254.169.254/latest/meta-data/\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"video_url\", \"video_url\": {\"url\": \"http://10.0.0.1/internal\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://localhost/admin\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"http://[::1]/test\"}}]}]}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"https://example.com/image.jpg\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"https://cdn.example.org/photo.png\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": \"Hello, no image here\"}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"image_url\", \"image_url\": {\"url\": \"https://1.2.3.4/public.jpg\"}}]}]}"
+          },
+          {
+           "method": "POST",
+           "target": "/v1/chat/completions",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"model\": \"test\", \"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"video_url\", \"video_url\": {\"url\": \"https://video.example.com/clip.mp4\"}}]}]}"
+          }
+         ]
+        },
+        "id": "call-520429b9-131a-477a-af70-835588ed4e81"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 29088,
+   "candidatesTokenCount": 5057,
+   "thoughtsTokenCount": 3527
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "request_sha256": "3da0ba538a39743898b82628e7c5f4d56351bc6907cf285ee1150d82aaf878d1",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Unauthenticated attacker can force the server to make arbitrary GET requests to any URL, including internal services (localhost, RFC 1918 private IPs) and cloud metadata endpoints (169.254.169.254).",
+          "invariant": "Only authenticated users may use the proxy, and the target URL must be a relative path (not an absolute URL) pointing to an allowed external domain.",
+          "attacker_inputs": "POST /api/proxy with JSON body containing a 'url' field (read as request.url via ProxyRequest model). No authentication required in vulnerable version.",
+          "legitimate_traffic": "Authenticated users (via Authorization header or session cookie) posting a 'url' field that is a relative path (e.g., /api/data) which the server resolves against a configured base URL.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds authentication via check_access(). Until deployed, block all unauthenticated requests to /api/proxy. Legitimate users always send a credential (Authorization header or session cookie). Cover GET, HEAD, POST as method overrides may bypass.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          },
+          {
+           "rationale": "The fix implements domain whitelisting and blocks private IPs. The proxy should only accept relative paths; any absolute URL (scheme://) is a violation. Block any 'url' parameter value that contains an absolute URL. Use urlDecodeUni to catch double-encoded payloads.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/proxy",
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "rx",
+             "value": "^[a-z][a-z0-9+.-]*:",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-5c4be975-4117-4a2a-806c-e290f89acd5f"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12609,
+   "candidatesTokenCount": 590,
+   "thoughtsTokenCount": 93
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

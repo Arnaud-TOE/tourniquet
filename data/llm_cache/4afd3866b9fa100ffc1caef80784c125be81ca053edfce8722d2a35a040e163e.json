@@ -1,0 +1,271 @@
+{
+ "request_sha256": "4afd3866b9fa100ffc1caef80784c125be81ca053edfce8722d2a35a040e163e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated access to all protected API endpoints by injecting 'api/public' anywhere in the request URI (including query string)",
+          "invariant": "Authentication must be enforced for every non-public API endpoint; the 'api/public' exemption must apply only to the path component (/api/public/*), never to the query string or other URI parts",
+          "attacker_inputs": "Full request URI via $request->getUri() in AuthMiddleware.php; the flaw reads the raw URI including query string. Attacker places 'api/public' as a parameter VALUE (e.g. ?test=api/public, ?foo=api%2Fpublic) or PARAMETER NAME (e.g. ?api/public=1) while targeting a protected endpoint like /api/v1/persons",
+          "legitimate_traffic": "Authenticated requests (API key header x-api-key or valid session cookie) to protected endpoints under /api/v1/, /api/v2/, etc.; unauthenticated requests to genuine public endpoints under /api/public/; normal query parameters on protected endpoints (search, pagination, filters, URLs that may contain 'api/public' as a substring like callback_url=https://example.com/api/public/endpoint)",
+          "surface_scope": "global_middleware",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "query",
+           "form_body",
+           "json_body",
+           "path"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The AuthMiddleware incorrectly uses str_contains($request->getUri(), 'api/public') on the full URI. This rule blocks requests to protected API paths (/api/* but not /api/public/*) that carry 'api/public' as an EXACT parameter VALUE or PARAMETER NAME (case-insensitive, URL-decoded). This catches the bypass while allowing legitimate parameter values that merely contain the string as a substring (e.g., a callback URL).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "prefix",
+           "path": "/api/",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "operator": "rx",
+             "value": "^api/public$",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS_NAMES",
+             "operator": "rx",
+             "value": "^api/public$",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            },
+            {
+             "target": "REQUEST_FILENAME",
+             "operator": "beginsWith",
+             "value": "/api/public/",
+             "negate": true
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/persons?test=api/public",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/families?foo=api%2Fpublic",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/groups?bar=api/public",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{}"
+          },
+          {
+           "method": "GET",
+           "target": "/api/v2/events?baz=API/PUBLIC",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/persons?api/public=1",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/families",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/x-www-form-urlencoded"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "api/public=test"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/api/v1/persons",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-api-key-123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/public/churches",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/persons?search=john&limit=20",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            },
+            {
+             "name": "Cookie",
+             "value": "PHPSESSID=valid-session-id"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/api/v1/families",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            },
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "X-API-Key",
+             "value": "valid-key-456"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"name\": \"Smith Family\"}"
+          },
+          {
+           "method": "GET",
+           "target": "/login",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/api/v1/export?callback_url=https://example.com/api/public/endpoint",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "church.example.com"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-api-key-123"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-73c54c6e-9df0-422a-9256-9d2e4646db3b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9068,
+   "candidatesTokenCount": 2062,
+   "thoughtsTokenCount": 709
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

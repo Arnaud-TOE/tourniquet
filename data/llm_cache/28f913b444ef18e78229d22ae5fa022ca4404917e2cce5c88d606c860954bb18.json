@@ -1,0 +1,72 @@
+{
+ "request_sha256": "28f913b444ef18e78229d22ae5fa022ca4404917e2cce5c88d606c860954bb18",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated users can upload files to /api/files/extract-text and process them (text extraction), and can use /api/files/export-markdown and /api/files/export-content to export content in various formats, leading to DoS through resource exhaustion and information disclosure.",
+          "invariant": "The /api/files/extract-text, /api/files/export-markdown, and /api/files/export-content endpoints must require a valid authenticated user (JWT Bearer token or equivalent credential). Anonymous requests must be rejected.",
+          "attacker_inputs": "Routes: POST /api/files/extract-text (multipart file upload), POST /api/files/export-markdown (form field 'content'), POST /api/files/export-content (JSON body with 'format' and 'content'). The fix adds Depends(get_current_active_user) which validates a JWT Bearer token from the Authorization header via oauth2_scheme (tokenUrl=/api/auth/token). No other credential types are checked by this dependency.",
+          "legitimate_traffic": "Authenticated users (with valid JWT Bearer token in Authorization header) uploading files for text extraction, exporting markdown, or exporting content in various formats (txt, md, html, pdf, docx, pptx, xlsx, epub, odt, rtf).",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "header",
+           "multipart",
+           "form_body",
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix adds Depends(get_current_active_user) to three endpoints under /api/files. This dependency requires a valid JWT Bearer token in the Authorization header. Requests without any credential (no Authorization header, no API key header, no session cookie) must be blocked. Using CREDENTIALS absent covers all credential types.",
+           "methods": [
+            "POST",
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/api/files/extract-text",
+           "more_paths": [
+            "/api/files/export-markdown",
+            "/api/files/export-content"
+           ],
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent",
+             "value": ""
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-7b34ef25-4b24-4e40-a0f4-1d5c6567b558"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22803,
+   "candidatesTokenCount": 2025,
+   "thoughtsTokenCount": 1516
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

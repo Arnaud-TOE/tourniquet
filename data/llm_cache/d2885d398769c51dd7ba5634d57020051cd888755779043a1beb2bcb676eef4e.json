@@ -1,0 +1,120 @@
+{
+ "request_sha256": "d2885d398769c51dd7ba5634d57020051cd888755779043a1beb2bcb676eef4e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Unauthenticated attacker can make the server send HTTP POST requests to arbitrary URLs with attacker-controlled headers and read up to 1MB of the response body (SSRF + data exfiltration).",
+          "invariant": "The /api/notifications/test-webhook endpoint must require authentication; anonymous requests must be rejected.",
+          "attacker_inputs": "POST /api/notifications/test-webhook with a JSON body containing the target URL and custom headers (e.g., {\"url\": \"http://internal-service\", \"headers\": {\"X-Custom\": \"value\"}}). The code reads these from the JSON request body.",
+          "legitimate_traffic": "Authenticated users (via session cookie, Authorization header, or API key) testing webhook configurations. Anonymous users must not reach this endpoint after the fix.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory states that in default deployments (no DOZZLE_AUTH_PROVIDER), POST /api/notifications/test-webhook is reachable without authentication and acts as an SSRF oracle. The fix (v10.5.2) adds an authentication requirement. Block any request to this route that carries no credential of any kind (no Authorization header, no session cookie, no API-key header/parameter).",
+           "methods": [
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/api/notifications/test-webhook",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://169.254.169.254/latest/meta-data/\", \"headers\": {\"X-Attacker\": \"ssrf\"}}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://localhost:8080/admin\", \"headers\": {}}"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Authorization",
+             "value": "Bearer valid-token-123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://webhook.example.com/notify\", \"headers\": {\"X-Custom\": \"value\"}}"
+          },
+          {
+           "method": "POST",
+           "target": "/api/notifications/test-webhook",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            },
+            {
+             "name": "Cookie",
+             "value": "session=abc123"
+            }
+           ],
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://webhook.example.com/notify\", \"headers\": {}}"
+          }
+         ]
+        },
+        "id": "call-d13c6587-a2ce-41db-9455-cad641bb6f5a"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 6781,
+   "candidatesTokenCount": 963,
+   "thoughtsTokenCount": 239
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

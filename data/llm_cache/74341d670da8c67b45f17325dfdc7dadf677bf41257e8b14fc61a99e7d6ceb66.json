@@ -1,0 +1,66 @@
+{
+ "request_sha256": "74341d670da8c67b45f17325dfdc7dadf677bf41257e8b14fc61a99e7d6ceb66",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Unauthenticated attacker can make arbitrary outbound HTTP requests from LobeHub's infrastructure via the /webapi/proxy endpoint, leak Vercel deployment details, and inject cookies on lobehub.com through reflected Set-Cookie headers.",
+          "invariant": "The /webapi/proxy endpoint must require authentication before fetching any user-supplied URL; unauthenticated requests must be rejected.",
+          "attacker_inputs": "POST /webapi/proxy with a URL in the request body (parameter name unknown, likely 'url', 'target', or similar). No authentication headers or cookies required.",
+          "legitimate_traffic": "Authenticated users (via session cookie, Authorization header, or API key) POST to /webapi/proxy with a URL to fetch for legitimate proxy functionality.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The advisory states the /webapi/proxy endpoint accepts a URL in the POST body and fetches it server-side without any authentication. The fix (v2.1.57) adds authentication. This rule blocks any request to /webapi/proxy that carries no credential of any kind (no Authorization header, no Cookie header, no API-key/token header or parameter). Covers GET, HEAD, and POST since the fix adds authentication to the endpoint.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/webapi/proxy",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-1d78880a-7a41-427e-a751-09cebcd38237"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8194,
+   "candidatesTokenCount": 541,
+   "thoughtsTokenCount": 149
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

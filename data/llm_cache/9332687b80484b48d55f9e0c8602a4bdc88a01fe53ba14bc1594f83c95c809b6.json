@@ -1,0 +1,72 @@
+{
+ "request_sha256": "9332687b80484b48d55f9e0c8602a4bdc88a01fe53ba14bc1594f83c95c809b6",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "open_redirect",
+          "capability": "Attacker crafts a link to /enter?redirect=evil.com&foo=bar that redirects victims to an arbitrary external domain (https://evil.com?foo=bar) because the client-side code prepends \"https://\" to the redirect parameter and uses it for window.location.href without validation.",
+          "invariant": "The redirect query parameter must only resolve to a same-origin URL or a relative path; any absolute URL, protocol-relative URL, or external domain in redirect must be rejected.",
+          "attacker_inputs": "GET /enter with query parameter redirect (e.g., redirect=evil.com, redirect=//evil.com, redirect=https://evil.com, redirect=evil.com/path). Other query parameters are appended to the constructed URL. The vulnerable code is in the Vue component mounted() hook at /packages/hoppscotch-common/src/pages/enter.vue.",
+          "legitimate_traffic": "Users clicking email sign-in links that land on /enter with a redirect parameter intended for post-login navigation. After the fix, legitimate values are relative paths starting with /. Authenticated or anonymous users may hit this route.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "HEAD"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block open redirect via redirect parameter on /enter when other query parameters are present (the vulnerable code only uses redirect if Object.keys(queryParams).length > 0). Condition 1: QUERY_STRING contains '&' indicating multiple parameters. Condition 2: redirect value matches dangerous patterns - scheme prefix (http:, https:, javascript:, etc.), protocol-relative (//), userinfo (@), or a bare domain with a common public TLD (com, net, org, io, dev, app, co, uk, de, fr, jp, cn, br, ru, in, au, ca, nl, se, no, fi, dk, pl, cz, at, ch, be, ie, pt, gr, hu, ro, sk, si, hr, lt, lv, ee, bg, mt, cy, lu, is, li, mc, sm, va, ad, me, mk, al, rs, ba, md, ge, am, az, by, kz, kg, tj, tm, uz, mn, kr, tw, hk, mo, sg, my, th, vn, ph, id, mm, kh, la, bn, mv, lk, np, bt, af, pk, ir, iq, il, jo, lb, sy, ps, ye, om, qa, bh, kw, sa, ae). Transforms: urlDecodeUni handles double-encoding; lowercase makes matching case-insensitive. Legitimate redirect values are relative paths starting with / which don't match these patterns.",
+           "methods": [
+            "GET",
+            "HEAD"
+           ],
+           "path_match": "route",
+           "path": "/enter",
+           "conditions": [
+            {
+             "target": "QUERY_STRING",
+             "operator": "contains",
+             "value": "&"
+            },
+            {
+             "target": "ARGS:redirect",
+             "operator": "rx",
+             "value": "^([a-z][a-z0-9+.-]*:|//|@|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\\.(?:com|net|org|io|dev|app|co|uk|de|fr|jp|cn|br|ru|in|au|ca|nl|se|no|fi|dk|pl|cz|at|ch|be|ie|pt|gr|hu|ro|sk|si|hr|lt|lv|ee|bg|mt|cy|lu|is|li|mc|sm|va|ad|me|mk|al|rs|ba|md|ge|am|az|by|kz|kg|tj|tm|uz|mn|kr|tw|hk|mo|sg|my|th|vn|ph|id|mm|kh|la|bn|mv|lk|np|bt|af|pk|ir|iq|il|jo|lb|sy|ps|ye|om|qa|bh|kw|sa|ae))",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-6b43dd69-e961-4463-88f6-d2e5c4013a40"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10585,
+   "candidatesTokenCount": 1009,
+   "thoughtsTokenCount": 13
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

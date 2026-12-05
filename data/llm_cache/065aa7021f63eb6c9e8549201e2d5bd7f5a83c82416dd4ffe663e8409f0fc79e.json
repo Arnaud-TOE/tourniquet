@@ -1,0 +1,74 @@
+{
+ "request_sha256": "065aa7021f63eb6c9e8549201e2d5bd7f5a83c82416dd4ffe663e8409f0fc79e",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access privileged NVIDIA NIM endpoints to leak API tokens, list/start/stop containers, pull arbitrary Docker images, and cause resource consumption or DoS.",
+          "invariant": "All endpoints under /api/v1/nvidia-nim/* must require a valid credential (JWT, API key, or session cookie). Anonymous requests must be rejected.",
+          "attacker_inputs": "Route prefix /api/v1/nvidia-nim/* (all sub-paths: /get-token, /preload, /download-installer, /list-running-containers, /pull-image, /start-container, /stop-container, /get-image, /get-container). Methods: GET, POST (and HEAD, OPTIONS, PUT, PATCH, DELETE). No parameters required - the vulnerability is the absence of any authentication check.",
+          "legitimate_traffic": "Authenticated Flowise users accessing NVIDIA NIM management endpoints. They send credentials via Authorization header (Bearer JWT), API-key header, or session cookie. All methods used by the frontend.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "input_locations": [
+           "header",
+           "cookie",
+           "none"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The fix removes /api/v1/nvidia-nim from the global auth whitelist, so every endpoint under this prefix now requires authentication. Block any request to this prefix that carries no credential of any kind (no Authorization, no Cookie, no API-key header, no token parameter). This mirrors the post-fix behavior where the global middleware rejects anonymous requests.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/nvidia-nim",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-cc42e4f3-b6eb-4934-a761-ece1f66cffa7"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8191,
+   "candidatesTokenCount": 525,
+   "thoughtsTokenCount": 65
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

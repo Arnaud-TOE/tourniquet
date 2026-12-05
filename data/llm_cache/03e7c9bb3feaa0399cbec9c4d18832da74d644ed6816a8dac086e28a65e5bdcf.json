@@ -1,0 +1,70 @@
+{
+ "request_sha256": "03e7c9bb3feaa0399cbec9c4d18832da74d644ed6816a8dac086e28a65e5bdcf",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "missing_authentication",
+          "capability": "Unauthenticated attackers can access privileged NVIDIA NIM endpoints to leak NVIDIA API tokens, list/start/stop/pull containers, and consume resources.",
+          "invariant": "All endpoints under /api/v1/nvidia-nim/* must require valid authentication (JWT, API key, or session cookie). Anonymous requests must be rejected.",
+          "attacker_inputs": "Route prefix /api/v1/nvidia-nim/* (9 endpoints: GET get-token, preload, download-installer, list-running-containers; POST pull-image, start-container, stop-container, get-image, get-container). No attacker-controlled parameters needed - the vulnerability is the absence of any authentication check.",
+          "legitimate_traffic": "Authenticated users (via JWT in Authorization header, API key header, or session cookie) accessing NVIDIA NIM management endpoints. All legitimate traffic carries credentials.",
+          "surface_scope": "shared_prefix",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE"
+          ],
+          "input_locations": [
+           "none"
+          ],
+          "fix_kind": "adds_authentication"
+         },
+         "rules": [
+          {
+           "rationale": "The global auth middleware skips authentication for /api/v1/nvidia-nim/* because it's in WHITELIST_URLS. The fix removes it from the whitelist, so every request to these endpoints must carry credentials. This rule blocks any request to the prefix that lacks credentials of any kind (no Authorization, Cookie, or API-key header/parameter).",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+           ],
+           "path_match": "route",
+           "path": "/api/v1/nvidia-nim",
+           "conditions": [
+            {
+             "target": "CREDENTIALS",
+             "operator": "absent"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-57d397b3-bfae-4a2f-9771-06079eddcf91"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8028,
+   "candidatesTokenCount": 465,
+   "thoughtsTokenCount": 54
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}
