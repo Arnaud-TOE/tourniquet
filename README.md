@@ -3,6 +3,51 @@
 > **A CVE is published. The vendor fix will take days or weeks to reach production. Tourniquet writes the WAF
 > patch now, proves it in a real WAF engine, and refuses to ship it when it cannot be made safe.**
 
+**Live site:** ⟦SITE_URL⟧ · **Demo film (2:53):** ⟦SITE_URL⟧film/ · **Video:** ⟦VIDEO_URL⟧ ·
+**Every number:** [`docs/RESULTS.md`](docs/RESULTS.md) · **Protocol and every amendment:** [`docs/EVALUATION.md`](docs/EVALUATION.md)
+
+## For judges — the project in five minutes
+
+**What it is.** An AI agent reads a fresh CVE's advisory, its fix and the vendor code, and writes a virtual patch:
+a WAF rule that blocks the attack until the real fix is deployed. The model only *proposes*. Deterministic code
+compiles its proposal into the WAF language, and a real engine (Coraza + OWASP CRS v4) *decides*. The engine
+attacks the patch with the agent's own exploits and 8 evasions of each, and replays legitimate traffic. A patch
+that blocks a single legitimate request is not shipped.
+
+**Does it work on CVEs it never saw?** We froze each agent version before it met a batch of CVEs. A separate
+process then replayed the real public exploit, which the agent never saw.
+
+| | |
+|---|---|
+| Fresh public exploits (180, first published Mar–Dec 2026) stopped by stock OWASP CRS v4 | 83 (46%) |
+| … stopped by CRS **or** a verified Tourniquet patch (agent v4.2) | **99 (55%)** |
+| CVEs that CRS misses, protected by the frozen agent v4.2 | **16 of 50** (95% CI 21–46%) |
+| A held-out patch (CVE-2026-34847, agent v4.3) served by our proxy, count mode then block mode (hot reload) | legitimate 16/16 → 200 both times; exploit + evasions 7/7 logged, then 7/7 → 403 |
+| Cost of each protecting patch in the engine (rule only) | p50 16–98 µs, p95 ≤ 155 µs |
+
+**Check it yourself.**
+
+1. Open the live site. Its evidence explorer shows every CVE, every agent's outcome and the rule it wrote. It
+   reads committed JSON and calls no model.
+2. Run `make judge && pip install -e ".[dev]" && make test` to build the Coraza judge and run 93 tests (Go and
+   Python, including integration tests against the real engine).
+3. Run `python -m tourniquet.cli report` to rebuild `docs/RESULTS.md` from committed files only. Run `make check`
+   to confirm the site's data matches the committed artifacts.
+4. Run `make demo` to replay real HTTP traffic through the `gate` proxy, first in count mode, then in block mode.
+
+**What it does not claim.**
+
+- A protected patch blocks the public exploit and its variants. It does not prove the flaw is fixed.
+- The samples are small; the intervals are wide.
+- The legitimate traffic is generated, not real.
+- 4 of the 16 are authentication gates, and they do not stop an attacker who forges a cookie.
+- 3 SSRF patches deny every URL in a parameter that legitimately carries URLs. This is why patches ship in count
+  mode first.
+
+All the limits are listed below and in [`docs/EVALUATION.md`](docs/EVALUATION.md).
+
+## How it works
+
 ```bash
 python -m tourniquet.cli patch CVE-2026-XXXXX
 ```
@@ -126,14 +171,16 @@ API keys are needed only for new model calls (cached responses are replayed): pu
 | Path | What |
 |---|---|
 | `tourniquet/patch.py` | `tourniquet patch <CVE>`: fetch, agent, verification, count/block patch files |
-| `tourniquet/agent_v42.py` | the current agent (v4.2); earlier agents kept unchanged for reproducibility |
+| `tourniquet/agent_v42.py`, `agent_v43.py` | the agents measured above: v4.2 (default, best measured) and v4.3 (`--agent v4.3`); earlier agents kept unchanged for reproducibility |
+| `tourniquet/agent_v44.py` | a four-member-ensemble variant written after pool F; never frozen or evaluated, used in no result |
 | `tourniquet/rules.py` | constrained rule IR, lint, deterministic SecLang compiler, plain-English explanation |
 | `tourniquet/evaluator.py`, `mutations.py`, `twins.py` | separate-process evaluator: hash check, hidden exploit, 8 mutations, legitimate twins |
 | `judge/` | Go: Coraza v3.8.1 + OWASP CRS v4.25.0 judge; `judge/gate` reverse proxy |
 | `tourniquet/sources/` | advisory and fix-diff fetching, scrubbing, leak checks, vendor repository snapshots |
 | `data/` | frozen CVE pools, inputs, twins, every candidate, verdict and transcript |
-| `docs/` | protocol and changelog, results, submission, video script |
+| `docs/` | protocol and changelog, results, Devpost text, gallery images, how to record the film |
 | `site/` | static judging site (reads committed JSON, calls no model) |
+| `site/film/` | the demo film: a self-playing page built from the same committed data, recordable to WebM |
 
 Apache-2.0. Not affiliated with OWASP, Coraza, ProjectDiscovery or Google. Third-party components:
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
