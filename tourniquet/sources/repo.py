@@ -78,15 +78,18 @@ def snapshot(cve: str, fix_urls: list[str], client: httpx.Client | None = None) 
     note = ""
     try:
         with tempfile.TemporaryFile() as tmp:
-            with c.stream("GET", url) as r:
-                if r.status_code != 200:
-                    return RepoIndex(cve, url, {}, 0, f"HTTP {r.status_code}")
-                size = 0
-                for chunk in r.iter_bytes():
-                    size += len(chunk)
-                    if size > MAX_DOWNLOAD:
-                        return RepoIndex(cve, url, {}, 0, "archive larger than 200 MB")
-                    tmp.write(chunk)
+            try:
+                with c.stream("GET", url) as r:
+                    if r.status_code != 200:
+                        return RepoIndex(cve, url, {}, 0, f"HTTP {r.status_code}")
+                    size = 0
+                    for chunk in r.iter_bytes():
+                        size += len(chunk)
+                        if size > MAX_DOWNLOAD:
+                            return RepoIndex(cve, url, {}, 0, "archive larger than 200 MB")
+                        tmp.write(chunk)
+            except httpx.HTTPError as e:  # e.g. GitHub closing a very large archive mid-stream: as for > 200 MB
+                return RepoIndex(cve, url, {}, 0, f"download failed: {type(e).__name__}")
             tmp.seek(0)
             with tarfile.open(fileobj=tmp, mode="r:gz") as tar:
                 for m in tar:
