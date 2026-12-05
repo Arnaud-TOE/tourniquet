@@ -33,6 +33,13 @@ It builds on the following third-party work, used unmodified.
 | Model | Provider | Used for |
 |---|---|---|
 | Gemini (exact model id and date recorded per run) | Google, Gemini API free tier | Drafting rule proposals. Free-tier inputs may be used by Google to improve its products; all inputs here are public data. |
+| `nvidia/nemotron-3-ultra-550b-a55b` | NVIDIA NIM (OpenAI-compatible API) | Drafting rule proposals for agent v4.3 |
+
+## Fonts
+
+| Font | License | Used for |
+|---|---|---|
+| [Geist, Geist Mono](https://github.com/vercel/geist-font) via Google Fonts | SIL OFL 1.1 | The site and the film |
 
 ## Prior work we acknowledge (not used as code)
 

@@ -435,13 +435,13 @@ body.clean, body.rec { cursor: none; }
 <div id="ui">
   <div class="card">
     <h1>Tourniquet — the film</h1>
-    <p>A 2:53 animated film, 1920×1080, with burned-in subtitles and a generated soundtrack. Every number comes from the committed data in <code>site/data/</code>. Read the subtitles aloud as your narration.</p>
+    <p>A <span id="ui-dur">2:53</span> animated film, 1920×1080, with narration, burned-in subtitles and a generated soundtrack. Every number comes from the committed data in <code>site/data/</code>.</p>
     <div class="row">
       <button class="ub pri" id="go">▶ Play</button>
-      <button class="ub rec" id="rec-mic">● Record WebM with my microphone</button>
-      <button class="ub rec" id="rec-nomic">● Record WebM (music only)</button>
+      <button class="ub rec" id="rec-nomic">● Record WebM</button>
+      <button class="ub rec" id="rec-mic">● Record with my microphone instead</button>
     </div>
-    <div class="row"><label><input type="checkbox" id="o-subs" checked> subtitles</label><label><input type="checkbox" id="o-snd" checked> music &amp; sound</label><label><input type="checkbox" id="o-tts"> robot voice (rehearsal)</label></div>
+    <div class="row"><label><input type="checkbox" id="o-subs" checked> subtitles</label><label><input type="checkbox" id="o-snd" checked> music &amp; sound</label><label><input type="checkbox" id="o-voice" checked> narration</label></div>
     <div class="keys"><b>space</b> pause · <b>←</b> <b>→</b> scene · <b>F</b> fullscreen · <b>S</b> subtitles · <b>M</b> sound · <b>H</b> hide controls · <b>R</b> restart<br>Recording: press <b>F</b> first for a clean 16:9 frame, then choose “this tab” in the share prompt. The file downloads when the film ends.</div>
   </div>
 </div>
@@ -515,38 +515,80 @@ body.clean, body.rec { cursor: none; }
   // ───────── scenes: duration, chapter, narration (= subtitles), aurora colours ─────────
   const S = [
     { id: "s1", dur: 12, chap: "", col: ["#7f1d1d", "#1e293b", "#4c1d95"],
+      cue: [0.7, 0],
       say: ["A CVE is published. The exploit is already public.", "The vendor fix is still days — often weeks — from production."] },
     { id: "s2", dur: 14, chap: "01 · THE GAP", col: ["#9f1239", "#0f172a", "#b45309"],
+      cue: [0.6, 6.4],
       say: ["We replayed 180 fresh public exploits through the standard open-source WAF rules, OWASP CRS.", "They blocked 46 percent. The rest got straight through."] },
     { id: "s3", dur: 10, chap: "", col: ["#10b981", "#0891b2", "#7c3aed"],
+      cue: [1.0, 0],
       say: ["This is Tourniquet.", "An AI agent writes the virtual patch now — and a real WAF engine decides if it ships."] },
     { id: "s4", dur: 34, chap: "02 · ONE COMMAND", col: ["#047857", "#0e7490", "#312e81"],
+      cue: [0.4, 1.4, 6.3, 13.3, 20.6, 27.4],
       say: ["One command.", "The agent reads the advisory, the fix and the vendor code.", "It writes a security spec first: what the attacker sends, where, and on which methods.",
             "It never writes WAF syntax. It fills a typed rule format; our compiler writes the rule.", "Then it attacks its own patch in Coraza: 48 attacks and 316 evasions — all blocked.",
             "406 legitimate requests — apostrophes, accents, e-mails — all pass."] },
     { id: "s5", dur: 18, chap: "03 · ARCHITECTURE", col: ["#065f46", "#155e75", "#5b21b6"],
+      cue: [0.5, 3.4, 9.6],
       say: ["The model only proposes.", "Deterministic code compiles. A real WAF judges.", "A failed check goes back to the agent once. If it still isn't safe, nothing ships."] },
     { id: "s6", dur: 24, chap: "04 · LIVE REPLAY", col: ["#92400e", "#0f172a", "#9f1239"],
+      cue: [0.5, 1.6, 10.0, 13.0],
       say: ["It ships like a real patch.", "Count mode first: nothing is blocked, every hit is logged.", "Then flip to block mode. Hot reload, no restart.",
             "The exploit and its evasions get 403. Every legitimate user still gets 200."] },
     { id: "s7", dur: 28, chap: "05 · THE PROOF", col: ["#047857", "#0e7490", "#1e3a8a"],
+      cue: [0.5, 4.6, 15.0, 20.2],
       say: ["But does it work on CVEs it has never seen?", "We froze the agent before each batch. A separate process replayed the public exploit — which the agent never saw.",
             "On 50 fresh CVEs that stock rules miss, it protected 16.", "Together with CRS, coverage of fresh exploits went from 46 to 55 percent."] },
     { id: "s8", dur: 12, chap: "06 · A SURPRISE", col: ["#5b21b6", "#0f172a", "#0e7490"],
+      cue: [0.6, 0],
       say: ["And a surprise: a 550-billion-parameter model did not beat our small free one.", "The system around the model is what works."] },
     { id: "s9", dur: 12, chap: "07 · LIMITS", col: ["#78350f", "#0f172a", "#334155"],
+      cue: [0.6, 0],
       say: ["We publish the limits too.", "A stopgap, not a fix. Generated test traffic. Small samples, wide intervals."] },
     { id: "s10", dur: 9, chap: "", col: ["#10b981", "#0891b2", "#7c3aed"],
+      cue: [1.0, 0],
       say: ["Tourniquet.", "The AI proposes. The WAF decides."] },
   ];
-  let acc = 0;
-  S.forEach((s) => { s.t0 = acc; acc += s.dur; s.el = document.getElementById(s.id);
-    // subtitles: each sentence gets screen time in proportion to its length
-    const total = s.say.reduce((a, x) => a + x.length, 0), span = s.dur - 1.0; let c = s.t0 + 0.4;
-    s.subs = s.say.map((x) => { const d = (x.length / total) * span; const o = { a: c, b: c + d - 0.15, x }; c += d; return o; });
-  });
-  const TOTAL = acc;
-  const SUBS = S.flatMap((s) => s.subs);
+  // ───────── narration: one file per scene, line timings in voice/manifest.json ─────────
+  const V = { man: null, buf: {}, ready: false, on: !Q.has("novoice"), live: new Map(), speaking: false };
+  async function loadVoice() {
+    const man = await json("voice/manifest.json");
+    if (!man || !man.scenes) return;
+    const files = [...new Set(Object.values(man.scenes).map((s) => s.file))];
+    const oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, man.sample_rate || 24000);
+    const bufs = await Promise.all(files.map((f) => fetch(`voice/${f}?g=${encodeURIComponent(man.generated || "")}`).then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => (ab ? oc.decodeAudioData(ab) : null)).catch(() => null)));
+    if (bufs.some((b) => !b)) return;
+    files.forEach((f, i) => { V.buf[f] = bufs[i]; });
+    V.man = man; V.ready = true;
+  }
+
+  // ───────── timeline: with the voice, each line starts at max(its visual cue, end of the previous line + the natural pause);
+  //            a scene lasts at least its planned length and always lets its last line finish ─────────
+  let TOTAL = 0, SUBS = [];
+  function layout() {
+    let acc = 0;
+    S.forEach((s, i) => {
+      s.t0 = acc; s.el = document.getElementById(s.id);
+      const vs = V.ready && V.on ? V.man.scenes[s.id] : null;
+      if (vs && vs.lines.length === s.say.length) {
+        let t = 0;
+        s.lines = vs.lines.map((ln, k) => { const d = ln.b - ln.a, a = Math.max(s.cue[k] || 0, t); t = a + d + ln.gap; return { a, d, off: ln.a, file: vs.file }; });
+        const last = s.lines[s.lines.length - 1];
+        s.len = Math.max(s.dur, last.a + last.d + (i === S.length - 1 ? 2.8 : 1.4));
+        s.subs = s.lines.map((ln, k) => ({ a: s.t0 + ln.a - .12, b: s.t0 + Math.min(ln.a + ln.d + .5, k + 1 < s.lines.length ? s.lines[k + 1].a - .14 : s.len - .25), x: s.say[k] }));
+      } else {
+        // no voice: each sentence gets screen time in proportion to its length
+        s.lines = []; s.len = s.dur;
+        const total = s.say.reduce((a, x) => a + x.length, 0), span = s.len - 1.0; let c = s.t0 + 0.4;
+        s.subs = s.say.map((x) => { const d = (x.length / total) * span; const o = { a: c, b: c + d - 0.15, x }; c += d; return o; });
+      }
+      acc += s.len;
+    });
+    TOTAL = acc; SUBS = S.flatMap((s) => s.subs);
+    const d = $("#ui-dur"); if (d) d.textContent = `${Math.floor(TOTAL / 60)}:${String(Math.floor(TOTAL % 60)).padStart(2, "0")}`;
+  }
+  layout();
 
   // ───────── sound: a generated pad + effects (WebAudio), also routed to the recorder ─────────
   const CH = [[110, 164.81, 220, 261.63], [87.31, 130.81, 220, 329.63], [130.81, 196, 329.63, 493.88], [110, 164.81, 246.94, 261.63], [87.31, 130.81, 220, 392],
@@ -565,6 +607,11 @@ body.clean, body.rec { cursor: none; }
       const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 760; f.Q.value = .5;
       this.padG = ctx.createGain(); this.padG.gain.value = .55; f.connect(this.padG); this.padG.connect(this.bus);
       const lfo = ctx.createOscillator(); lfo.frequency.value = .06; const lg = ctx.createGain(); lg.gain.value = 320; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+      this.vIn = ctx.createGain();
+      const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 70;
+      const cp = ctx.createDynamicsCompressor(); cp.threshold.value = -22; cp.knee.value = 8; cp.ratio.value = 2.5; cp.attack.value = .006; cp.release.value = .22;
+      this.vOut = ctx.createGain(); this.vOut.gain.value = .95;
+      this.vIn.connect(hp); hp.connect(cp); cp.connect(this.vOut); this.vOut.connect(ctx.destination); this.vOut.connect(this.rec);
       this.osc = [];
       for (let v = 0; v < 4; v++) for (const det of [-7, 7]) {
         const o = ctx.createOscillator(); o.type = v === 0 ? "triangle" : "sawtooth"; o.detune.value = det; o.frequency.value = CH[0][v];
@@ -573,6 +620,7 @@ body.clean, body.rec { cursor: none; }
     },
     ir(sec) { const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate);
       for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.6); } return b; },
+    duck(on) { if (!this.ctx) return; this.padG.gain.setTargetAtTime(on ? .24 : .55, this.ctx.currentTime, on ? .12 : .6); },
     level(v) { if (!this.ctx) return; const t = this.ctx.currentTime; this.master.gain.cancelScheduledValues(t); this.master.gain.setTargetAtTime(this.on ? v : 0, t, .5); },
     chord(i) { if (!this.ctx) return; const t = this.ctx.currentTime, c = CH[i % CH.length]; this.osc.forEach((o, k) => o.frequency.setTargetAtTime(c[Math.floor(k / 2)], t, .7)); },
     noise(d) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * d, c.sampleRate), x = b.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; },
@@ -590,11 +638,21 @@ body.clean, body.rec { cursor: none; }
         o.connect(g); g.connect(this.bus); o.start(t + i * .07); o.stop(t + 3.5); }); },
   };
 
-  // ───────── optional rehearsal voice (system speech; not captured by the WebM recorder) ─────────
-  let tts = false;
-  const voice = () => { const vs = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
-    return vs.find((v) => /natural|online/i.test(v.name) && /aria|jenny|guy|ava|andrew|emma/i.test(v.name)) || vs.find((v) => /google us/i.test(v.name)) || vs[0]; };
-  const speak = (x) => { if (!tts || !("speechSynthesis" in window)) return; const u = new SpeechSynthesisUtterance(x); const v = voice(); if (v) u.voice = v; u.rate = 1.02; speechSynthesis.speak(u); };
+  // ───────── narration playback: each line is its own buffer source, started when the clock reaches it ─────────
+  function voiceTick(t, live) {
+    if (!live || !V.ready || !V.on || !A.ctx) return;
+    const s = S[cur]; let speaking = false;
+    s.lines.forEach((ln, k) => {
+      const key = `${s.id}:${k}`, lt = t - (s.t0 + ln.a);
+      if (lt >= -.3 && lt < ln.d) speaking = true;
+      if (lt >= 0 && lt < ln.d - .06 && !V.live.has(key)) {
+        const src = A.ctx.createBufferSource(); src.buffer = V.buf[ln.file]; src.connect(A.vIn);
+        src.start(0, ln.off + lt, ln.d - lt); V.live.set(key, src);
+      }
+    });
+    if (speaking !== V.speaking) { V.speaking = speaking; A.duck(speaking); }
+  }
+  function voiceStop() { V.live.forEach((s) => { try { s.stop(); } catch (e) { /* already ended */ } }); V.live.clear(); if (V.speaking) { V.speaking = false; A.duck(false); } }
 
   // ───────── scene renderers: everything that moves is a function of the scene's local time ─────────
   const ringC = 2 * Math.PI * 285;
@@ -703,18 +761,19 @@ body.clean, body.rec { cursor: none; }
     const s = S[i], lt = t - s.t0;
     if (R[s.id] && D.rep) R[s.id](lt, live);
     const k = SUBS.findIndex((x) => t >= x.a && t < x.b);
-    if (k !== subOn) { subOn = k; const el = $("#subs"); if (k >= 0) { el.textContent = SUBS[k].x; el.classList.add("show"); if (live) speak(SUBS[k].x); } else el.classList.remove("show"); }
+    if (k !== subOn) { subOn = k; const el = $("#subs"); if (k >= 0) { el.textContent = SUBS[k].x; el.classList.add("show"); } else el.classList.remove("show"); }
+    voiceTick(t, live);
     $("#bar").style.width = `${(t / TOTAL) * 100}%`;
     $("#tc").textContent = `${fmt(t)} / ${fmt(TOTAL)}`; $("#ctl-t").textContent = `${fmt(t)} / ${fmt(TOTAL)}`;
   }
   function loop(now) {
-    if (playing) { T += Math.min(.5, (now - last) / 1000); if (T >= TOTAL) { T = TOTAL - .001; playing = false; ended = true; A.level(0); onEnd(); } frame(T, true); }
+    if (playing) { T += Math.min(.5, (now - last) / 1000); if (T >= TOTAL) { T = TOTAL - .001; playing = false; ended = true; A.level(0); voiceStop(); onEnd(); } frame(T, true); }
     last = now; requestAnimationFrame(loop);
   }
   function play() { A.init(); if (A.ctx.state === "suspended") A.ctx.resume(); if (ended) seek(0); playing = true; ended = false; document.body.classList.remove("paused"); stage.classList.remove("paused"); A.level(.55);
-    if (tts) speechSynthesis.resume(); $("#b-play").textContent = "❚❚"; }
-  function pause() { playing = false; stage.classList.add("paused"); A.level(0); if (tts) speechSynthesis.pause(); $("#b-play").textContent = "▶"; }
-  function seek(t) { T = clamp(t, 0, TOTAL - .01); cur = -1; subOn = -1; if (tts) speechSynthesis.cancel(); frame(T, playing); }
+    $("#b-play").textContent = "❚❚"; }
+  function pause() { playing = false; stage.classList.add("paused"); A.level(0); voiceStop(); $("#b-play").textContent = "▶"; }
+  function seek(t) { T = clamp(t, 0, TOTAL - .01); cur = -1; subOn = -1; voiceStop(); frame(T, playing); }
   let onEnd = () => {};
 
   // ───────── recording to WebM (tab capture + generated sound + optional microphone) ─────────
@@ -741,11 +800,12 @@ body.clean, body.rec { cursor: none; }
   }
 
   // ───────── controls ─────────
-  const opt = () => { document.body.classList.toggle("nosubs", !$("#o-subs").checked); stage.classList.toggle("nosubs", !$("#o-subs").checked); A.on = $("#o-snd").checked; tts = $("#o-tts").checked; };
+  const opt = () => { document.body.classList.toggle("nosubs", !$("#o-subs").checked); stage.classList.toggle("nosubs", !$("#o-subs").checked); A.on = $("#o-snd").checked;
+    const v = $("#o-voice").checked; if (v !== V.on) { V.on = v; voiceStop(); layout(); seek(T); } };
   $("#dots").innerHTML = S.map((s, i) => `<button title="${esc(s.chap || s.id)}">${i + 1}</button>`).join("");
   $$("#dots button").forEach((b, i) => b.addEventListener("click", () => seek(S[i].t0 + .01)));
   $("#go").addEventListener("click", () => { opt(); $("#ui").classList.add("hide"); seek(0); play(); });
-  $("#rec-mic").addEventListener("click", () => { opt(); record(true); });
+  $("#rec-mic").addEventListener("click", () => { $("#o-voice").checked = false; opt(); record(true); });
   $("#rec-nomic").addEventListener("click", () => { opt(); record(false); });
   $("#b-play").addEventListener("click", () => (playing ? pause() : play()));
   $("#b-subs").addEventListener("click", () => { $("#o-subs").checked = !$("#o-subs").checked; opt(); });
@@ -765,7 +825,13 @@ body.clean, body.rec { cursor: none; }
     else if (k === "r") { seek(0); if (!playing) play(); }
   });
 
-  load().then(() => {
+  // ?debug exposes the timeline for automated checks (no effect otherwise)
+  if (Q.has("debug")) window.__film = { S, V, A, frame, seek, layout, get T() { return T; }, get TOTAL() { return TOTAL; }, get SUBS() { return SUBS; } };
+
+  Promise.all([load(), loadVoice()]).then(() => {
+    if (!V.ready) { V.on = false; $("#o-voice").checked = false; $("#o-voice").disabled = true; }
+    else $("#o-voice").checked = V.on;
+    layout();
     requestAnimationFrame((n) => { last = n; requestAnimationFrame(loop); });
     // ?at=SECONDS renders one still frame (posters, thumbnails, checks); ?clean hides the controls
     if (Q.has("at")) { $("#ui").classList.add("hide"); stage.classList.add("still"); document.body.classList.add("clean"); seek(Number(Q.get("at")) || 0); }

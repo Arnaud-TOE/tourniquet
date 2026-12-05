@@ -1,9 +1,13 @@
 # The demo video — record it from the film page
 
-The video is a page that plays itself: `site/film/` (2:53, 1920×1080, 10 scenes). Animation, music, sound effects and
-subtitles are all generated in the browser. Every number on screen is computed when the page loads, from the same files
-as the site: `data/example/report.json`, `block.conf`, `gate-demo.json` (recorded gate traffic) and the ledgers
+The video is a page that plays itself: `site/film/` (1920×1080, 10 scenes). Animation, narration, music, sound effects
+and subtitles all play in the browser. Every number on screen is computed when the page loads, from the same files as the
+site: `data/example/report.json`, `block.conf`, `gate-demo.json` (recorded gate traffic) and the ledgers
 (`docs/RESULTS.md` gives the same numbers).
+
+The narration is in `site/film/voice/`, one file per scene; `manifest.json` there gives the start and end of every line.
+In the film each line starts with its subtitle and on its visual cue (for example "Then flip to block mode" lands on the
+switch), and the music ducks under the voice.
 
 ## 1. Open it
 
@@ -28,19 +32,14 @@ Optional URL parameters:
 Keys: <kbd>Space</kbd> play/pause · <kbd>←</kbd>/<kbd>→</kbd> previous/next scene · <kbd>F</kbd> fullscreen ·
 <kbd>S</kbd> subtitles · <kbd>M</kbd> sound · <kbd>H</kbd> hide the controls · <kbd>R</kbd> restart.
 
-## 2. Record it — pick one
+## 2. Record it
 
-**A. With your voice (recommended).** Click **● Record WebM with my microphone**. Chrome asks what to share: choose
-**this tab**, then allow the microphone. After a 3-2-1 countdown the film plays from the start; read each subtitle as it
-appears. At the end the browser downloads `tourniquet-film.webm` (VP9 + Opus, 16 Mbit/s) with the music, the effects and
-your voice mixed in. Use a headset so the music is not picked up twice.
+Click **● Record WebM**. Chrome or Edge asks what to share: choose **this tab**. After a 3-2-1 countdown the film plays
+from the start, and at the end the browser downloads `tourniquet-film.webm` (VP9 + Opus, 16 Mbit/s) with the narration,
+the music and the effects mixed in. Nothing else to do.
 
-**B. Music and subtitles only.** Click **● Record WebM (music only)**. Same steps, no microphone. The subtitles carry the story,
-which also suits judges who watch with the sound off.
-
-**C. Rehearsal voice.** Tick **robot voice (rehearsal)** on the start screen (the browser's built-in speech voice reads the subtitles), press
-<kbd>F</kbd>, then record the screen with Xbox Game Bar (<kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd> to start and stop),
-which captures system sound. Good for a draft; a human voice sounds better.
+To narrate it yourself instead, click **● Record with my microphone instead** (the built-in narration is switched off;
+read each subtitle as it appears; use a headset). Untick **narration** for a music-and-subtitles version.
 
 Before recording: close other tabs and notifications, set the window to 1920×1080 or go fullscreen, and do not show the
 `.env` file, the browser's account menu or any personal information.
