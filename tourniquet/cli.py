@@ -204,7 +204,7 @@ def cmd_patch(a: argparse.Namespace) -> None:
 
 
 def cmd_agent_hash(a: argparse.Namespace) -> None:
-    from . import agent, agent_v3, agent_v4, agent_v42, agent_v43
+    from . import agent, agent_v3, agent_v4, agent_v42, agent_v43, agent_v44
 
     model = a.model or "gemini-3.5-flash-lite"
     if a.version == "v3":
@@ -216,6 +216,9 @@ def cmd_agent_hash(a: argparse.Namespace) -> None:
     elif a.version == "v4.3":  # thinking level applies to Gemini models only (the NIM client sends none)
         m43 = a.model or agent_v43.DEFAULT_MODEL
         print(agent_v43.config_sha256(m43, a.thinking_level if m43.startswith("gemini") else None))
+    elif a.version == "v4.4":
+        m44 = a.model or agent_v44.DEFAULT_MODEL
+        print(agent_v44.config_sha256(m44, a.thinking_level if m44.startswith("gemini") else None))
     else:
         print(agent.config_sha256(model, a.thinking_level))
 
@@ -281,7 +284,7 @@ def main(argv: list[str] | None = None) -> None:
 
     rn = sub.add_parser("run", help="propose (probe withheld), freeze, then evaluate in a separate process")
     rn.add_argument("--pool", default="pool")
-    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"])
+    rn.add_argument("--condition", required=True, choices=["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9"])
     rn.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite")
     rn.add_argument("--cve", action="append", help="restrict to this CVE (repeatable)")
     rn.add_argument("--limit", type=int)
@@ -297,7 +300,7 @@ def main(argv: list[str] | None = None) -> None:
     pa.set_defaults(func=cmd_patch)
 
     ah = sub.add_parser("agent-hash", help="print the SHA-256 of the frozen agent configuration")
-    ah.add_argument("--version", default="v2", choices=["v2", "v3", "v4.1", "v4.2", "v4.3"])
+    ah.add_argument("--version", default="v2", choices=["v2", "v3", "v4.1", "v4.2", "v4.3", "v4.4"])
     ah.add_argument("--model", default=None)
     ah.add_argument("--thinking-level", default="high")
     ah.set_defaults(func=cmd_agent_hash)

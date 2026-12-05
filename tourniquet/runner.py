@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
 
-from . import agent, agent_v3, agent_v4, agent_v42, agent_v43, heuristic, memo
+from . import agent, agent_v3, agent_v4, agent_v42, agent_v43, agent_v44, heuristic, memo
 from .classes import is_auth_class, template_info
 from .evaluator import Candidate
 from .judge_client import Judge
@@ -25,9 +25,9 @@ from .sources.repo import snapshot
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-CONDITIONS = ("E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8")
-V4_FAMILY = ("E6", "E7", "E8")  # twins v3, auth-class rows, leak rows skipped
-DEFAULT_MODEL = {"E5": agent_v3.DEFAULT_MODEL, "E8": agent_v43.DEFAULT_MODEL}
+CONDITIONS = ("E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9")
+V4_FAMILY = ("E6", "E7", "E8", "E9")  # twins v3, auth-class rows, leak rows skipped
+DEFAULT_MODEL = {"E5": agent_v3.DEFAULT_MODEL, "E8": agent_v43.DEFAULT_MODEL, "E9": agent_v44.DEFAULT_MODEL}
 HEADLINE = "E3"
 
 
@@ -73,10 +73,12 @@ def _propose(pool: str, row: dict[str, Any], condition: str, client: Client | No
             p.seclang_sha256 = rule_sha256(p.seclang)
         return p
     assert client is not None
-    if condition in ("E5", "E6", "E7", "E8"):
+    if condition in ("E5", "E6", "E7", "E8", "E9"):
         if not (DATA / "inputs" / cve / "repo_index.json").exists():
             fixm = json.loads((DATA / "inputs" / cve / "fix_meta.json").read_text(encoding="utf-8"))
             snapshot(cve, fixm.get("urls", []))
+        if condition == "E9":
+            return agent_v44.propose(cve, client, judge, condition)
         if condition == "E8":
             return agent_v43.propose(cve, client, judge, condition)
         client = cast(Gemini, client)  # frozen agents v3-v4.2 were run on Gemini only
@@ -114,6 +116,8 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
         cfg = agent_v42.config_sha256(model, client.thinking_level)
     elif condition == "E8":
         cfg = agent_v43.config_sha256(model, client.thinking_level)
+    elif condition == "E9":
+        cfg = agent_v44.config_sha256(model, client.thinking_level)
     else:
         cfg = agent.config_sha256(model, client.thinking_level)
     summaries = []
@@ -139,7 +143,7 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
                 cand = Candidate(pool=pool, cve=cve, condition=condition, decision=p.decision,
                                  abstain_reason=p.abstain_reason, ir=p.ir, seclang=p.seclang,
                                  seclang_sha256=p.seclang_sha256, explanation=p.explanation,
-                                 twins_version={"E6": 3, "E7": 4, "E8": 4}.get(condition, 2))
+                                 twins_version={"E6": 3, "E7": 4, "E8": 4, "E9": 4}.get(condition, 2))
                 cand_path.write_text(cand.model_dump_json(indent=2), encoding="utf-8")
                 frozen_at = _now()
                 with (runs / "freeze.log").open("a", encoding="utf-8") as f:
@@ -157,8 +161,8 @@ def run(pool: str, condition: str, model: str | None, cves: list[str] | None = N
                 gates = json.loads((cdir / f"{condition}.gates.json").read_text(encoding="utf-8"))
                 lk = leaks.get(cve, {})
                 leak_key = {"E2": "advisory_only", "E3": "advisory_plus_fix"}.get(condition)
-                leak_key = "advisory_plus_fix" if condition in ("E5", "E6", "E7", "E8") else leak_key
-                withheld = condition in ("E1", "E2", "E3", "E5", "E6", "E7", "E8") and not (
+                leak_key = "advisory_plus_fix" if condition in ("E5", "E6", "E7", "E8", "E9") else leak_key
+                withheld = condition in ("E1", "E2", "E3", "E5", "E6", "E7", "E8", "E9") and not (
                     leak_key and (lk.get(leak_key) or {}).get("leaked")) and not (
                     (gates.get("transcript_leak") or {}).get("leaked"))
                 s = {
