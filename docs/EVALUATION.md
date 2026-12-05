@@ -391,3 +391,18 @@ pools.
   Disjoint from every other pool (different CVE year) and from the 90 design CVEs. Older advisories raise the
   memorization risk; the per-row memorization control is reported. `freeze-pool` gained `--subdir`. Pool F
   remains the held-out record of v4.3 (7 of 23 protected); it becomes development data only for a later agent.
+- 2026-12-05 01:14–01:46 UTC — **v4.3 held-out run, pool F**: **7 of 23 protected** (4 surgical: 33057, 34847,
+  42208, 48710; 3 auth gates: 21445, 30824, 44338); 4 benign hits (auth gates on proxy/webhook routes of SSRF
+  CVEs), 5 probes not blocked, 1 mutation bypass, 1 lockdown, 4 not patchable, 1 abstention after the agent's own
+  checks. No leak, no memorization flag. The PC slept on battery 03:27–14:32 UTC and later froze and was rebooted
+  (16:39 UTC); every run resumed from its committed rows and the response cache (no result changed).
+- 2026-12-05 14:32–17:04 UTC — **v4.2 (frozen 2026-12-04 11:12, before pool F existed) on pool F**, the paired
+  baseline: **10 of 23 protected** (6 surgical, 4 auth gates). Paired with v4.3 on the same rows: v4.2 only 4
+  (33626, 35037, 39339, 40242), v4.3 only 1 (33057), both 6. The larger model did not beat the smaller one here.
+  Three of v4.2's extra rows are SSRF CVEs where its patch denies every absolute URL in a parameter that
+  legitimately carries URLs (an image URL, a web-site URL, a template URL): the nuclei templates call an external
+  detection host, which only such a rule blocks, and our legitimate twins carry no URL, so the check passes. In
+  production that rule would disable the feature; we report these rows as measured and flag them here.
+- 2026-12-05 — the CVE-2026-100885 run of v4.3 on live is **excluded** (transcript leak: while reading the vendor
+  code, the agent saw the exploit's attacker value). v4.3 on pool G (13 rows) and on the remaining live rows is
+  running; v4.2 on pool G and live is scheduled after the Gemini quota reset (2026-12-06 08:10 UTC).
