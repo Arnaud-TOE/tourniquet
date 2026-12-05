@@ -1,0 +1,87 @@
+{
+ "request_sha256": "34b41046cf6a4c0e1495c35b872d8a465ffdcb63d462f189e2d8402b23b37ccc",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "Attacker injects ldap://, ldaps://, and other JNDI/LDAP-related parameters (java.naming.factory.initial, java.naming.provider.url, java.naming.factory.object, java.naming.factory.state, autoDeserialize, connectionProperties, initSQL, krbJAASFile, krb5.conf, jndi, etc.) into DB2/Impala datasource JDBC URL or extraParams fields, causing server-side LDAP requests to attacker-controlled hosts (SSRF).",
+          "invariant": "Any datasource creation/update/test request containing blacklisted parameter strings in jdbcUrl or extraParams fields must be rejected before the JDBC driver processes them.",
+          "attacker_inputs": "POST/PUT requests to datasource API endpoints with JSON body fields jdbcUrl and extraParams containing ldap://, ldaps://, java.naming.factory.initial, java.naming.provider.url, java.naming.factory.object, java.naming.factory.state, autoDeserialize, connectionProperties, initSQL, krbJAASFile, krb5.conf, jndi (case-insensitive, URL-encoded or double-encoded).",
+          "legitimate_traffic": "Authenticated users creating/updating/testing legitimate DB2 or Impala datasources with valid JDBC URLs (e.g., jdbc:db2://host:port/db;param=value) and extra parameters that do not contain the blacklisted strings.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "PUT"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block any request where jdbcUrl parameter contains blacklisted SSRF/JNDI strings. The fix in Db2.java and Impala.java validates getJdbcUrl() after URL decoding, case-insensitive. Using path_match='any' since exact routes are not in the fix/advisory; condition on jdbcUrl field name limits scope.",
+           "methods": [
+            "POST",
+            "PUT"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:jdbcUrl",
+             "operator": "rx",
+             "value": "(?i)(ldap://|ldaps://|java\\.naming\\.factory\\.(initial|provider\\.url|object|state)|autoDeserialize|connectionProperties|initSQL|krbJAASFile|krb5\\.conf|jndi)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          },
+          {
+           "rationale": "Block any request where extraParams parameter contains blacklisted SSRF/JNDI strings. The fix checks getExtraParams() with URL decoding and case-insensitive matching.",
+           "methods": [
+            "POST",
+            "PUT"
+           ],
+           "path_match": "any",
+           "path": "/",
+           "conditions": [
+            {
+             "target": "ARGS:extraParams",
+             "operator": "rx",
+             "value": "(?i)(ldap://|ldaps://|java\\.naming\\.factory\\.(initial|provider\\.url|object|state)|autoDeserialize|connectionProperties|initSQL|krbJAASFile|krb5\\.conf|jndi)",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-66d6abe5-c2af-4484-9980-7c4d30fc378b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16367,
+   "candidatesTokenCount": 810,
+   "thoughtsTokenCount": 88
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

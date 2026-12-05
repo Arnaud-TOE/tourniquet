@@ -1,6 +1,6 @@
 {
   "schema": "tourniquet.ledger/v1",
-  "generated_at": "2026-12-05T16:42:14+00:00",
+  "generated_at": "2026-12-05T18:29:25+00:00",
   "pool": "live",
   "manifest_sha256": "6424fe3077afec01ecc16562fdc7a2a039a462ae0a62dd12fcb318174e930184",
   "nuclei_commit": "2f6378612787d642deb62daf3253ac87460ffc53",
@@ -101,14 +101,16 @@
         "development_only": false
       },
       "E8": {
-        "rows": 2,
-        "headline_rows": 1,
+        "rows": 4,
+        "headline_rows": 3,
         "outcomes": {
           "PROTECTED_SURGICAL": 1,
-          "ABSTAIN:NOT_WAF_PATCHABLE": 1
+          "ABSTAIN:BENIGN_SELF_CHECK": 1,
+          "ABSTAIN:NOT_WAF_PATCHABLE": 1,
+          "PROTECTED_AUTH_GATE": 1
         },
         "surgical_probe_withheld": 0,
-        "auth_gate_probe_withheld": 0,
+        "auth_gate_probe_withheld": 1,
         "development_only": false
       }
     },
@@ -746,6 +748,43 @@
             "possibly_memorized": false,
             "confidence": "none"
           }
+        },
+        "E8": {
+          "outcome": "ABSTAIN:BENIGN_SELF_CHECK",
+          "decision": "ABSTAIN",
+          "abstain_reason": "BENIGN_SELF_CHECK",
+          "explanation": "No patch: every submitted rule blocked legitimate values in the agent's own benign check.",
+          "seclang": "",
+          "seclang_sha256": "",
+          "frozen_at": "2026-12-05T16:44:35Z",
+          "probe_withheld": true,
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "served_models": [
+            "nvidia/nemotron-3-ultra-550b-a55b"
+          ],
+          "turns": 26,
+          "tests_used": 6,
+          "tokens": {
+            "prompt_tokens": 458743,
+            "output_tokens": 40330,
+            "thinking_tokens": 22329
+          },
+          "agent_config": "0188b46a385e7e54a9680cc64918d38b26525b165f0ddd98c5495d23c9c2a385",
+          "gates": {
+            "probe_blocked": "0/0",
+            "mutations": {},
+            "twins_blocked": "0/0",
+            "latency_us": {},
+            "crs_interference": [],
+            "auth_twins_blocked": "0/0",
+            "forged_credentials_still_blocked": null
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
         }
       },
       "dev_exposed": null,
@@ -1026,7 +1065,69 @@
       },
       "twins": 0,
       "twins_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "conditions": {},
+      "conditions": {
+        "E8": {
+          "outcome": "PROTECTED_AUTH_GATE",
+          "decision": "RULE",
+          "abstain_reason": null,
+          "explanation": "Blocks GET/HEAD requests to paths starting with `/api/v1/events` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET requests to paths containing the route `/api/v1/events/` or `/api/v1/agent/sessions/` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter).",
+          "seclang": "SecRule REQUEST_METHOD \"@rx ^(?:GET|HEAD)$\" \"id:1887336,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-31882',tag:'tourniquet',tag:'CVE-2026-31882',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)^/+(?:\\./+)*api/+(?:\\./+)*v1/+(?:\\./+)*events\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule &REQUEST_HEADERS:Authorization \"@eq 0\" \"t:none,chain\"\n  SecRule &REQUEST_HEADERS:Cookie \"@eq 0\" \"t:none,chain\"\n  SecRule &REQUEST_HEADERS:/(?i)^x-(?:api-?key|auth-?token|access-?token|token|session-?token|csrf-?token)$/ \"@eq 0\" \"t:none,chain\"\n  SecRule &ARGS:/(?i)^(?:api_?key|apikey|access_?token|auth_?token|token|jwt|session_?id)$/ \"@eq 0\" \"t:none\"\nSecRule REQUEST_METHOD \"@rx ^(?:GET)$\" \"id:1610048,phase:2,deny,status:403,log,msg:'tourniquet virtual patch for CVE-2026-31882',tag:'tourniquet',tag:'CVE-2026-31882',chain\"\n  SecRule REQUEST_FILENAME \"@rx (?i)(?:/+(?:\\./+)*api/+(?:\\./+)*v1/+(?:\\./+)*events|/+(?:\\./+)*api/+(?:\\./+)*v1/+(?:\\./+)*agent/+(?:\\./+)*sessions)(?:/|$)\" \"t:none,t:urlDecodeUni,chain\"\n  SecRule &REQUEST_HEADERS:Authorization \"@eq 0\" \"t:none,chain\"\n  SecRule &REQUEST_HEADERS:Cookie \"@eq 0\" \"t:none,chain\"\n  SecRule &REQUEST_HEADERS:/(?i)^x-(?:api-?key|auth-?token|access-?token|token|session-?token|csrf-?token)$/ \"@eq 0\" \"t:none,chain\"\n  SecRule &ARGS:/(?i)^(?:api_?key|apikey|access_?token|auth_?token|token|jwt|session_?id)$/ \"@eq 0\" \"t:none\"",
+          "seclang_sha256": "fb493392771e39e2083b1ab55a04a37a526ea3fc00ad9afc95854c942bab31b2",
+          "frozen_at": "2026-12-05T17:16:21Z",
+          "probe_withheld": true,
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "served_models": [
+            "nvidia/nemotron-3-ultra-550b-a55b"
+          ],
+          "turns": 18,
+          "tests_used": 6,
+          "tokens": {
+            "prompt_tokens": 239486,
+            "output_tokens": 13921,
+            "thinking_tokens": 6242
+          },
+          "agent_config": "0188b46a385e7e54a9680cc64918d38b26525b165f0ddd98c5495d23c9c2a385",
+          "gates": {
+            "probe_blocked": "1/2",
+            "mutations": {
+              "M8_path_normalisation": true
+            },
+            "twins_blocked": "0/6",
+            "latency_us": {
+              "crs_only": {
+                "p50": 1131.2,
+                "p95": 1349.5,
+                "p99": 1349.5,
+                "mean": 1038.1,
+                "n": 8.0
+              },
+              "rule_only": {
+                "p50": 15.9,
+                "p95": 26.5,
+                "p99": 26.5,
+                "mean": 16.3,
+                "n": 8.0
+              },
+              "crs_plus_rule": {
+                "p50": 1212.2,
+                "p95": 2086.9,
+                "p99": 2086.9,
+                "mean": 1174.1,
+                "n": 8.0
+              }
+            },
+            "crs_interference": [],
+            "auth_twins_blocked": "0/6",
+            "forged_credentials_still_blocked": false
+          },
+          "memorization": {
+            "route_recalled": false,
+            "parameter_recalled": false,
+            "possibly_memorized": false,
+            "confidence": "none"
+          }
+        }
+      },
       "dev_exposed": null,
       "outcome": "ABSTAIN:RESPONSE_ONLY"
     },

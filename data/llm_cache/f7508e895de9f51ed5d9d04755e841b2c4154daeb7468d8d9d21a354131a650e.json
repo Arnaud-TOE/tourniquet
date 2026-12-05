@@ -1,0 +1,90 @@
+{
+ "request_sha256": "f7508e895de9f51ed5d9d04755e841b2c4154daeb7468d8d9d21a354131a650e",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "invariant": "The application rejects non-http protocols, local paths, and executable/shell commands in the url parameter.",
+          "vuln_class": "command_injection",
+          "capability": "Execute arbitrary OS commands or executables by passing non-http protocols or command strings to the openURL endpoint.",
+          "surface_scope": "one_route",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body",
+           "query"
+          ],
+          "legitimate_traffic": "Developers launching http/https development URLs or documentation via POST /open-url.",
+          "attacker_inputs": "JSON body parameter 'url' passed to POST /open-url"
+         },
+         "rules": [
+          {
+           "rationale": "The fix in openURLMiddleware and throwIfNonHttpProtocol enforces http/https protocols for URLs passed to open(). This WAF rule targets routes containing '/open' where the 'url' parameter contains attack syntax such as non-http protocols (file://, etc.), local paths, or executable command names, preventing command injection without blocking legitimate URLs or arbitrary text inputs.",
+           "path": "/open",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "conditions": [
+            {
+             "operator": "present",
+             "target": "ARGS:url"
+            },
+            {
+             "target": "ARGS:url",
+             "value": "(?:^(?:file|ftp|gopher|data|javascript|vbscript):|^[a-zA-Z]:|^/|^\\\\\\\\|\\\\.(?:exe|bat|cmd|sh|ps1|vbs)\\\\b|\\\\b(?:cmd|powershell|bash|sh|calc|notepad)\\\\b)",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ],
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_13346122449023125632"
+       },
+       "thoughtSignature": "EvIKCu8KAVjVB3vU5kayZlH4jd4RNvvlavvzCIBSRuBEOxYQrxJvLpkxJvJehrdC0/R/7Fi0tQlQGESVrqhj7lgnXPix6GswLODORU8zr3u5ZWyoDJ9s6rtmey4OFy54HoeGWW6Ry5AtsiGcP/H3JT7Y/+EK770npVbyk8XVisfV5SRD1DGb3jPgi56YZmTAW99sRtU5QPD2gRarCR6CDJQf0DHudTtK7pxuivDe5zuduAxwer6kXTZL1uvWL2AFpN990Pd3jXIK2uVe9uw5zep6rBjV4T/KQNsg6jd9n3zZP7I9tx/FjXbj1qNR16lC7jFNjUNFFpQJXu9d+QE8redCsXJF/2WjHd8S/mMS7F7mG5wrpJ4ImPA2MuDke8+PzpkUma6susPlYtUCUNi5TVuekII3VjvgoBfypaL5hzoWa74Ej6eLzrxO9EzafNPqlwdxPRhqmRKbqz47Tr6Ra8/IVZyrQXvdOXTOzbigKOmwPErdZnNaJQCb+xH84tdtHIlddY3+VplIb7F+rgMiWltzjR7LJlDwMM9pcIDPGproWSV93Vh7+Emrp8ls49spzeapGwZR9v9RrG/LOX4gVRllBN6D2HhTgRsxxyuTs3rCQU7pMERSLj4+iy4Kz7xsGfJ9svynEa5rXXWH/8S/vJSy+cit2lqitslF0Key7cR5KFQsJYujJ94MZXeDOCvvOxpxC25Au7qe2QOwg6aD6ghKOPxrP5sv1U3D8Oxdee2fIMHz/V+n6NY6l31kO1SYk4H/jsCnEHuBLG3jK5ySCDMTCb+eZR4y1S5T4jBN9hGYH5tnP5w3AqcBiS4CUlHQ2jpLJqw8PbquE62NwB9fohDo915NmJx2HTbYrFmU1jvuXWY1qgf5ja+yMO1bkLAowVR0lgRmwlYODvWzP+w5jTfc6IirKIAp1m64VvKW1fASsXl1liejmTlASKQRFJ5Fa7EScEGi3Mojo1xmZEiW6tPzvo4nucG3/S+vmOwRN2Bcs41xJjUHgmlw6Ybevd3AsfHKlPp1UMUXxp3R5Qg4b4d1QOkAU4h4n/b+CpxAbnszRg3AS/vwSSP0z5l6MOREEI3upngWKuWtakePZcseB9DyZK3HP0fuINLF5MwRSWnl6iQ6umv1+4MPbeFRQuMnGs4YsHeU/UYlUjPUi3tmWuK9INDlhVGJzfDYzx9aUa9fGgHj7Z2h3x6FIEZ5iFAr3/QhpnI4K/JReT3CdqtSUujrHDnFAj9DTHo8qK6BBghMpJFu7wIlyXzGmC5m4cgojUCsiFJ1Knx+KlSotL+NehYZnbI9lPVTsT8ZZFC5ktJpZQSLoJEGQq2aBWW/pS1ZlvTkOOb8s2gepYmRJaDRXa/m4KvobOJ8mfRrWLwCQU3SYfLKjPsZCbicTYtijBTvempgt9hxWkyjO9WaEolBCh8YL6CIbvXjCT1dYa1GBKKmLCEuxQHXDQ7dFR/d6XDFBlBAAqZYhSFyoCRMOUn6EySAdEvx0WRo0adm31ODe3FHTWQhP8NksxGMMYUJ3cjTJf2ai0dQsQsXTOZzMJrli/ezoKDEwmOFAweZI7WOwyZgftoK65c9aYdqlQ9PKx9+eA3eNw0rXAVTRBxUbO1t7X3TzLVUom6VD0z4VFe50qI1wZ7e2V6DpiLw4r6qjsGvlBU1b1IbAzIb4PXO3pKETNITCxTFaLInCz2U2yN6YOZ7eT2B7Mfi2DzkFL6UP1Pw+lBy7Ul5Je0LI3zuJ0NhM4YkDiFKDW8wGWFL6+MIAa8/qJT+PtH9SoC8rAgOhwKZxHwqVDeJBkinu/pxotxrt7BRgYYicMSeJUrtEq+tGkp/HMdPUTWE0frQ5KwPe/C2qXyQeq8="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 22313,
+   "candidatesTokenCount": 372,
+   "totalTokenCount": 23023,
+   "cachedContentTokenCount": 17791,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 22313
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 17791
+    }
+   ],
+   "thoughtsTokenCount": 338,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "REwUa8PDA8OwkdUP4_ydgQQ"
+ }
+}

@@ -1,0 +1,131 @@
+{
+ "request_sha256": "a57d43cccbe81abb698f86692b623eca67425984e40bdb17ec0122e425584376",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "rationale": "Block unauthenticated requests carrying option_page=varnish_caching_download to prevent unauthorized retrieval of sensitive configuration data.",
+           "conditions": [
+            {
+             "operator": "streq",
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "varnish_caching_download",
+             "target": "ARGS:option_page"
+            },
+            {
+             "operator": "absent",
+             "target": "CREDENTIALS"
+            }
+           ],
+           "path_match": "any",
+           "path": ""
+          }
+         ],
+         "spec": {
+          "input_locations": [
+           "form_body",
+           "query"
+          ],
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "attacker_inputs": "POST /wp-admin/admin.php with option_page=varnish_caching_download without authentication credentials.",
+          "capability": "Retrieve embedded sensitive data (backend IPs, ACLs, purge keys, internal configuration) via unauthenticated download.",
+          "legitimate_traffic": "Authenticated administrators accessing the settings page or downloading config packages with valid session cookies.",
+          "vuln_class": "missing_authentication",
+          "invariant": "Administrative actions and file/config downloads must require valid authentication credentials.",
+          "surface_scope": "one_route"
+         },
+         "benign_examples": [
+          {
+           "target": "/wp-admin/admin.php?page=varnish_caching-plugin",
+           "content_type": "application/x-www-form-urlencoded",
+           "body": "option_page=varnish_caching_download&varnish_caching_varnish_version=3",
+           "headers": [
+            {
+             "value": "wordpress_logged_in_abc=123; wordpress_sec_abc=456",
+             "name": "Cookie"
+            },
+            {
+             "name": "Referer",
+             "value": "http://localhost/wp-admin/admin.php?page=varnish_caching-plugin"
+            }
+           ],
+           "method": "POST"
+          },
+          {
+           "method": "GET",
+           "target": "/wp-admin/admin.php?page=varnish_caching-plugin"
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/wp-admin/admin.php?page=varnish_caching-plugin",
+           "headers": [
+            {
+             "value": "http://localhost/wp-admin/admin.php?page=varnish_caching-plugin",
+             "name": "Referer"
+            }
+           ],
+           "method": "POST",
+           "body": "option_page=VARNISH_CACHING_DOWNLOAD&varnish_caching_varnish_version=3",
+           "content_type": "application/x-www-form-urlencoded"
+          },
+          {
+           "target": "/wp-admin/admin.php?page=varnish_caching-plugin",
+           "body": "option_page=varnish_caching_download&varnish_caching_varnish_version=3",
+           "content_type": "application/x-www-form-urlencoded",
+           "method": "POST",
+           "headers": [
+            {
+             "value": "http://localhost/wp-admin/admin.php?page=varnish_caching-plugin",
+             "name": "Referer"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_9526535699418884277"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20965,
+   "candidatesTokenCount": 671,
+   "totalTokenCount": 22442,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20965
+    }
+   ],
+   "thoughtsTokenCount": 806,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "3kcUa-aFNLignsEPuLz62AM"
+ }
+}

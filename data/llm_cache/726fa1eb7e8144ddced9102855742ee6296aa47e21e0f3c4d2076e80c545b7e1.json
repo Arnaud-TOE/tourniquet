@@ -1,0 +1,75 @@
+{
+ "request_sha256": "726fa1eb7e8144ddced9102855742ee6296aa47e21e0f3c4d2076e80c545b7e1",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "ssrf",
+          "capability": "An attacker who can create or update a DB2 or Impala datasource can inject LDAP/JNDI parameters (ldap://, ldaps://, java.naming.factory.initial, java.naming.provider.url, krbJAASFile, jndi, autoDeserialize, etc.) into the JDBC connection string or extraParams, causing the server to make arbitrary outbound connections when the datasource is validated or used.",
+          "invariant": "The DB2 and Impala datasource configuration must not contain any of the blacklisted dangerous parameters (ldap://, ldaps://, java.naming.factory.initial, java.naming.provider.url, rmi, krbJAASFile, jndi, autoDeserialize, connectionProperties, initSQL, etc.) in either the jdbcUrl or extraParams fields, as these enable SSRF via JDBC driver behavior.",
+          "attacker_inputs": "POST /datasource (create) and PUT /datasource (update) with JSON body containing type=db2 or type=impala and a configuration object with jdbcUrl and/or extraParams fields containing blacklisted parameter strings (e.g., ldap://attacker.com, java.naming.provider.url=ldap://attacker.com). The configuration is base64-encoded in the request.",
+          "legitimate_traffic": "Authenticated users creating/updating legitimate DB2 or Impala datasources with normal connection parameters (host, port, database, schema, standard JDBC properties). The configuration is base64-encoded JSON.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "PUT"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "Block datasource create/update requests for DB2 and Impala types when the base64-decoded configuration contains any of the blacklisted dangerous parameter strings in jdbcUrl or extraParams. The fix adds these parameters to illegalParameters lists and validates them in getJdbc(). We catch the attack at the HTTP edge by decoding the base64 configuration and scanning for the dangerous strings (case-insensitive).",
+           "methods": [
+            "POST",
+            "PUT"
+           ],
+           "path_match": "route",
+           "path": "/datasource",
+           "conditions": [
+            {
+             "target": "ARGS:type",
+             "operator": "rx",
+             "value": "^(db2|impala)$",
+             "transforms": [
+              "lowercase"
+             ]
+            },
+            {
+             "target": "ARGS:configuration",
+             "operator": "rx",
+             "value": "(ldap://|ldaps://|java\\.naming\\.factory\\.(initial|object|state)|java\\.naming\\.provider\\.url|rmi|krbbjaasfile|krb5\\.conf|krb5conf|jndi|autodeserialize|connectionproperties|initsql)",
+             "transforms": [
+              "base64Decode",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-8668d727-8cce-4694-a063-11af7622f5fb"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 29168,
+   "candidatesTokenCount": 2126,
+   "thoughtsTokenCount": 1474
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

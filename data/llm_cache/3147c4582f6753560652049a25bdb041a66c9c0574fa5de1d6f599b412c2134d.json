@@ -1,0 +1,109 @@
+{
+ "request_sha256": "3147c4582f6753560652049a25bdb041a66c9c0574fa5de1d6f599b412c2134d",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "surface_scope": "several_routes",
+          "attacker_inputs": "ARGS:urlInput on /api/v1/convert/url/pdf and multipart body containing HTML with absolute URLs in attributes on /api/v1/convert/html/pdf and related routes.",
+          "input_locations": [
+           "form_body",
+           "multipart"
+          ],
+          "capability": "Perform Server-Side Request Forgery (SSRF) by supplying absolute URLs via urlInput on /api/v1/convert/url/pdf or embedding absolute URLs in HTML resource attributes on HTML conversion endpoints.",
+          "vuln_class": "ssrf",
+          "legitimate_traffic": "Users converting local files or relative paths without external URL fetching.",
+          "invariant": "Conversion endpoints must not accept absolute URLs or process absolute URL references in content attributes.",
+          "methods": [
+           "POST"
+          ]
+         },
+         "rules": [
+          {
+           "path_match": "route",
+           "path": "/api/v1/convert/url/pdf",
+           "conditions": [
+            {
+             "target": "ARGS:urlInput",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "operator": "rx",
+             "value": "^(?:[a-z][a-z0-9+.-]*:|//)"
+            }
+           ],
+           "rationale": "Block absolute URLs in urlInput parameter on /api/v1/convert/url/pdf to prevent SSRF.",
+           "methods": [
+            "POST"
+           ]
+          },
+          {
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "value": "(?:src|href|data|action|url)\\\\s*[:=]\\\\s*(?:[a-z][a-z0-9+.-]*:|//)",
+             "target": "REQUEST_BODY",
+             "operator": "rx"
+            }
+           ],
+           "more_paths": [
+            "/api/v1/convert/eml/pdf",
+            "/api/v1/convert/markdown/pdf",
+            "/api/v1/convert/file/pdf"
+           ],
+           "path_match": "route",
+           "rationale": "Block absolute URLs in HTML resource attributes submitted to HTML conversion endpoints to prevent HTML-to-PDF SSRF.",
+           "path": "/api/v1/convert/html/pdf",
+           "methods": [
+            "POST"
+           ]
+          }
+         ]
+        },
+        "id": "call_217509539085384247"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 49944,
+   "candidatesTokenCount": 482,
+   "totalTokenCount": 51145,
+   "cachedContentTokenCount": 46588,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 49944
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 46588
+    }
+   ],
+   "thoughtsTokenCount": 719,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "CEoUa8bnMtmWvdIPxdjKCQ"
+ }
+}

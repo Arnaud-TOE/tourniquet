@@ -1,0 +1,115 @@
+{
+ "request_sha256": "606ec945826849819389d8bda2b5ad7a7560f1e609484495123eb13b1eb9137a",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "target": "/api/datasource/validate",
+           "method": "POST",
+           "body": "{\"url\":\"jdbc:h2:mem:testdb;TRACE_LEVEL_SYSTEM_OUT=3;init=RUnSCRIPT FROM 'http://127.0.0.1/poc.sql'\",\"name\":\"test\"}"
+          },
+          {
+           "target": "/api/datasource/save",
+           "method": "POST",
+           "content_type": "application/json",
+           "body": "{\"datasource\":{\"url\":\"jdbc:h2:file:./test;INIT=RUNSCRIPT FROM 'http://127.0.0.1/poc.sql'\"}}"
+          }
+         ],
+         "spec": {
+          "vuln_class": "sql_injection",
+          "capability": "Execute arbitrary code via H2 database init/runscript parameters in JDBC connection strings",
+          "methods": [
+           "POST",
+           "PUT",
+           "GET"
+          ],
+          "surface_scope": "shared_prefix",
+          "input_locations": [
+           "json_body"
+          ],
+          "attacker_inputs": "POST requests with url containing jdbc:h2 and init=RUnSCRIPT",
+          "legitimate_traffic": "Legitimate database connection configurations (MySQL, PostgreSQL, etc.)",
+          "invariant": "JDBC connection strings must not contain H2 initialization directives like init or runscript"
+         },
+         "benign_examples": [
+          {
+           "target": "/api/datasource/validate",
+           "method": "POST",
+           "body": "{\"url\":\"jdbc:mysql://localhost:3306/mydb\",\"name\":\"my_mysql\"}",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"datasource\":{\"url\":\"jdbc:postgresql://localhost:5432/mydb\"}}",
+           "method": "POST",
+           "target": "/api/datasource/save",
+           "content_type": "application/json"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ],
+           "rationale": "Block H2 database init/runscript parameters in URL arguments across datasource routes to prevent RCE CVE-2025-49002.",
+           "path": "datasource",
+           "path_match": "route",
+           "conditions": [
+            {
+             "value": "(?:init|runscript)",
+             "target": "ARGS:url",
+             "transforms": [
+              "lowercase"
+             ],
+             "operator": "rx"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_162991375632762162"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 8613,
+   "candidatesTokenCount": 511,
+   "totalTokenCount": 9568,
+   "cachedContentTokenCount": 4068,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8613
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 4068
+    }
+   ],
+   "thoughtsTokenCount": 444,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "ykgUa9OwBNmOvdIP-6aiiAE"
+ }
+}

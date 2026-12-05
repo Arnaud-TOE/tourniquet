@@ -1,0 +1,124 @@
+{
+ "request_sha256": "d437125ed3798dcbfda1e956fccb68fdbbaa5fc5e91a95dd82dc8d0af7621ff6",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "benign_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"url\": \"https://reactnative.dev\"}",
+           "method": "POST",
+           "target": "/open-url"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "content_type": "application/json",
+           "body": "{\"url\": \"http://localhost:8081/foo\"}"
+          }
+         ],
+         "attack_examples": [
+          {
+           "body": "{\"url\": \"file:///etc/passwd\"}",
+           "target": "/open-url",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "target": "/open-url",
+           "body": "{\"url\": \"calc.exe\"}",
+           "content_type": "application/json"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"url\": \"notepad.exe\"}",
+           "target": "/open-url",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "JSON body parameter 'url' passed to POST /open-url",
+          "input_locations": [
+           "json_body"
+          ],
+          "invariant": "The url parameter must use http:// or https:// protocol.",
+          "methods": [
+           "POST"
+          ],
+          "vuln_class": "command_injection",
+          "surface_scope": "one_route",
+          "capability": "Execute arbitrary OS commands or executables by passing non-http protocols or command strings to the openURL endpoint.",
+          "legitimate_traffic": "Developers launching http/https development URLs or documentation via POST /open-url."
+         },
+         "rules": [
+          {
+           "path_match": "any",
+           "rationale": "Block requests across any path where the url parameter is present and does not start with http:// or https://, preventing command injection via arbitrary protocols or executables.",
+           "methods": [
+            "POST",
+            "GET"
+           ],
+           "conditions": [
+            {
+             "target": "ARGS:url",
+             "operator": "present"
+            },
+            {
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "^https?://",
+             "negate": true,
+             "target": "ARGS:url"
+            }
+           ],
+           "path": "/"
+          }
+         ]
+        },
+        "id": "call_13656397203376207955"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14075,
+   "candidatesTokenCount": 472,
+   "totalTokenCount": 15024,
+   "cachedContentTokenCount": 10182,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14075
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10182
+    }
+   ],
+   "thoughtsTokenCount": 477,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "HUwUa9SLK8mIxN8P-KWDoAU"
+ }
+}

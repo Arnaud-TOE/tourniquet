@@ -1,0 +1,140 @@
+{
+ "request_sha256": "66e861c0b1cecf74812c71e4b04754eca17ca1966c8592cf398b007f10816056",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "attack_examples": [
+          {
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----------------------boundary"
+            }
+           ],
+           "method": "POST",
+           "target": "/api/v1/convert/html/pdf",
+           "content_type": "multipart/form-data; boundary=----------------------boundary",
+           "body": "------------------------boundary\\r\\nContent-Disposition: form-data; name=\"fileInput\"; filename=\"test.html\"\\r\\nContent-Type: text/html\\r\\n\\r\\n<html><body><img src=\"http://169.254.169.254/latest/meta-data/\"></body></html>\\r\\n------------------------boundary--\\r\\n"
+          },
+          {
+           "method": "POST",
+           "content_type": "multipart/form-data; boundary=----------------------boundary",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----------------------boundary"
+            }
+           ],
+           "target": "/api/v1/convert/html/pdf",
+           "body": "------------------------boundary\\r\\nContent-Disposition: form-data; name=\"fileInput\"; filename=\"test.html\"\\r\\nContent-Type: text/html\\r\\n\\r\\n<html><body><img src=\"file:///etc/passwd\"></body></html>\\r\\n------------------------boundary--\\r\\n"
+          }
+         ],
+         "rules": [
+          {
+           "more_paths": [
+            "/eml/pdf",
+            "/markdown/pdf"
+           ],
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "(?:src|href|action)\\s*=\\s*[\"']?\\s*(?:169\\.254\\.169\\.254|127\\.0\\.0\\.1|localhost|file://|gopher://)",
+             "target": "REQUEST_BODY",
+             "transforms": [
+              "lowercase"
+             ]
+            }
+           ],
+           "path_match": "route",
+           "path": "/html/pdf",
+           "rationale": "Block SSRF attempts in HTML conversion endpoints where src, href, or action attributes point to internal IP addresses, metadata endpoints, or file/gopher schemes.",
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "spec": {
+          "capability": "Perform SSRF via HTML-to-PDF conversion by referencing internal networks, localhost, cloud metadata, or file schemes in HTML attributes.",
+          "input_locations": [
+           "form_body",
+           "multipart"
+          ],
+          "attacker_inputs": "HTML file upload sent via multipart/form-data containing malicious src/href attributes pointing to metadata service or local files in /api/v1/convert/html/pdf",
+          "methods": [
+           "POST"
+          ],
+          "surface_scope": "several_routes",
+          "legitimate_traffic": "Users uploading standard HTML documents with safe external URLs or text mentioning technical terms without attribute assignment.",
+          "invariant": "Requests to conversion endpoints do not use internal networks, private IP ranges, loopback addresses, cloud metadata endpoints, or local file schemes in HTML attributes.",
+          "vuln_class": "ssrf"
+         },
+         "benign_examples": [
+          {
+           "body": "------------------------boundary\\r\\nContent-Disposition: form-data; name=\"fileInput\"; filename=\"test.html\"\\r\\nContent-Type: text/html\\r\\n\\r\\n<html><body><h1>Hello World</h1><p>This is a normal document mentioning localhost in text.</p></body></html>\\r\\n------------------------boundary--\\r\\n",
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----------------------boundary"
+            }
+           ],
+           "target": "/api/v1/convert/html/pdf",
+           "content_type": "multipart/form-data; boundary=----------------------boundary"
+          },
+          {
+           "target": "/api/v1/convert/html/pdf",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "multipart/form-data; boundary=----------------------boundary"
+            }
+           ],
+           "content_type": "multipart/form-data; boundary=----------------------boundary",
+           "body": "------------------------boundary\\r\\nContent-Disposition: form-data; name=\"fileInput\"; filename=\"test.html\"\\r\\nContent-Type: text/html\\r\\n\\r\\n<html><body><img src=\"https://example.com/image.png\"></body></html>\\r\\n------------------------boundary--\\r\\n",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_2133010578762736278"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20092,
+   "candidatesTokenCount": 961,
+   "totalTokenCount": 21845,
+   "cachedContentTokenCount": 16327,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20092
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16327
+    }
+   ],
+   "thoughtsTokenCount": 792,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "0UgUa9nqCpjGkdUPxbPvgQQ"
+ }
+}

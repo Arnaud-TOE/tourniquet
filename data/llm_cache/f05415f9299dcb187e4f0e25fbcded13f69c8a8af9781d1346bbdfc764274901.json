@@ -1,0 +1,132 @@
+{
+ "request_sha256": "f05415f9299dcb187e4f0e25fbcded13f69c8a8af9781d1346bbdfc764274901",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "sql_injection",
+          "legitimate_traffic": "Legitimate database connections to MySQL, PostgreSQL, Oracle, etc., without H2 RCE parameters.",
+          "attacker_inputs": "Datasource connection parameters (url, datasourceUrl, connectionUrl) sent to datasource endpoints containing H2 database RCE payloads with case-variant init/runscript commands.",
+          "capability": "Execute arbitrary SQL and RCE via H2 database connection strings using case-bypassed init and runscript parameters.",
+          "surface_scope": "global_middleware",
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "invariant": "JDBC connection strings must not contain H2 initialization or runscript parameters.",
+          "methods": [
+           "POST",
+           "PUT",
+           "GET"
+          ]
+         },
+         "rules": [
+          {
+           "path": "/",
+           "rationale": "Block H2 database RCE via init/runscript in url parameter.",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ],
+           "conditions": [
+            {
+             "operator": "rx",
+             "value": "(?:init|runscript|trace_level_system_out)\\s*=",
+             "target": "ARGS:url",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ],
+           "path_match": "any"
+          },
+          {
+           "path_match": "any",
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "target": "ARGS:datasourceUrl",
+             "value": "(?:init|runscript|trace_level_system_out)\\s*=",
+             "operator": "rx"
+            }
+           ],
+           "rationale": "Block H2 database RCE via init/runscript in datasourceUrl parameter.",
+           "path": "/",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ]
+          },
+          {
+           "path_match": "any",
+           "rationale": "Block H2 database RCE via init/runscript in connectionUrl parameter.",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ],
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "operator": "rx",
+             "target": "ARGS:connectionUrl",
+             "value": "(?:init|runscript|trace_level_system_out)\\s*="
+            }
+           ],
+           "path": "/"
+          }
+         ]
+        },
+        "id": "call_2242103371824942403"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 16601,
+   "candidatesTokenCount": 490,
+   "totalTokenCount": 17498,
+   "cachedContentTokenCount": 13749,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16601
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 13749
+    }
+   ],
+   "thoughtsTokenCount": 407,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "XEkUa6SrENb_vdIPoJfo2AQ"
+ }
+}

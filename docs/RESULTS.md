@@ -20,8 +20,8 @@ and development rows are excluded. Batches overlap across agents only where both
 | v2 | gemini-3.5-flash-lite | C + live | 13 | **2** | 4–42% | 2 | 0 |
 | v3 (+ vendor code) | gemini-3.5-flash-lite | C + live | 13 | **2** | 4–42% | 2 | 0 |
 | v4.1 | gemini-3.5-flash-lite | D + live | 22 | **4** | 7–39% | 4 | 0 |
-| v4.2 | gemini-3.5-flash-lite | E + F + live | 38 | **15** | 26–55% | 11 | 4 |
-| v4.3 | nemotron-3-ultra-550b (NVIDIA NIM) | F + G + live | 33 | **7** | 11–38% | 4 | 3 |
+| v4.2 | gemini-3.5-flash-lite | E + F + G + live | 50 | **16** | 21–46% | 12 | 4 |
+| v4.3 | nemotron-3-ultra-550b (NVIDIA NIM) | F + G + live | 39 | **11** | 17–44% | 7 | 4 |
 
 ## Agent v4.3 — held-out pools F + G + live (headline)
 
@@ -32,12 +32,12 @@ on pool E, then frozen before it touched pool F (frozen, untouched, before that 
 | Condition | rows | **surgical** | **auth gate** | protected 95% CI | probe blocked (G2) | mutation bypass | benign hit | lockdown | no twin | abstain: not patchable | abstain: too thin | missed probe |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | E1 | 22 | **0** | **0** | 0–15% | 0 | 0 | 0 | 0 | 0 | 0 | 21 | 1 |
-| E7 | 24 | **7** | **3** | 24–61% | 15 | 0 | 2 | 3 | 0 | 4 | 0 | 5 |
-| E8 | 33 | **4** | **3** | 11–38% | 13 | 1 | 4 | 1 | 0 | 9 | 1 | 7 |
+| E7 | 36 | **8** | **3** | 18–47% | 17 | 0 | 2 | 4 | 0 | 6 | 0 | 13 |
+| E8 | 39 | **7** | **4** | 17–44% | 17 | 1 | 4 | 1 | 0 | 10 | 1 | 8 |
 
-Paired on the same 23 rows: E8 protects where E7 does not: **1** (CVE-2026-33057); the reverse: **4** (CVE-2026-40242, CVE-2026-39339, CVE-2026-33626, CVE-2026-35037); unchanged: 18. Exact sign test on discordant pairs: p = 0.38.
+Paired on the same 35 rows: E8 protects where E7 does not: **3** (CVE-2026-33057, CVE-2025-57773, CVE-2025-58045); the reverse: **4** (CVE-2026-40242, CVE-2026-39339, CVE-2026-33626, CVE-2026-35037); unchanged: 28. Exact sign test on discordant pairs: p = 1.00.
 
-Auth gates and forged credentials: 0 of 3 gates still block the probe when a fake session cookie and bearer token are added. A WAF cannot validate credentials: auth gates stop unauthenticated mass exploitation, not a targeted attacker who forges a cookie.
+Auth gates and forged credentials: 0 of 4 gates still block the probe when a fake session cookie and bearer token are added. A WAF cannot validate credentials: auth gates stop unauthenticated mass exploitation, not a targeted attacker who forges a cookie.
 
 Development (not a result): 15 development rows of pool E run with the final agent before its freeze (`data/pool-e/dev_v43_nemotron.json`): protected surgical 7, benign hit 2, probe not blocked 2, not waf patchable 1, benign self check 1, protected auth gate 1, advisory too thin 1. These rows were analysed to write the agent, so they show that the fixes work as intended, not how well the agent generalises.
 
@@ -51,7 +51,7 @@ pool E (frozen, untouched, before that post-mortem) or the live rows. Judged on 
 | E1 | 38 | **0** | **0** | 0–9% | 0 | 0 | 0 | 0 | 0 | 0 | 37 | 1 |
 | E3 | 2 | **0** | **0** | 0–66% | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 |
 | E6 | 3 | **0** | **0** | 0–56% | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 |
-| E7 | 38 | **11** | **4** | 26–55% | 24 | 0 | 5 | 4 | 0 | 5 | 0 | 9 |
+| E7 | 50 | **12** | **4** | 21–46% | 26 | 0 | 5 | 5 | 0 | 7 | 0 | 17 |
 
 Paired on the same 1 rows: E7 protects where E3 does not: **0** (—); the reverse: **0** (—); unchanged: 1. Exact sign test on discordant pairs: p = 1.00.
 
@@ -113,6 +113,7 @@ on them are development data and are not reported here.
 | C | CVE-2026-39938 | E5 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/graph_image.php` or `/graph_json.php` or `/remote_agent.php` when parameter `graph_theme` matches the pattern `(\.\./[/\\])`. | 9/9 | 7/7 | 33.2 / 60.2 |
 | C | CVE-2026-133469 | E3 | Blocks GET/POST/PUT/DELETE/PATCH requests to paths starting with `/rest/` when cookie `authenticationToken` matches the pattern `^j:/^\{/^\[`. | 2/2 | 1/1 | 54.9 / 76.5 |
 | C | CVE-2026-53998 | E3 | Blocks POST/GET requests to paths ending with `/graphql` when the body (raw, or any parsed field or field name) contains `applyChatTemplate` and the body (raw, or any parsed field or field name) matches the pattern `(\.__/\[\s*['"]?_)`. | 9/9 | 1/1 | 42.1 / 144.6 |
+| live | CVE-2026-31882 | E8 **(auth gate)** | Blocks GET/HEAD requests to paths starting with `/api/v1/events` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter) OR Blocks GET requests to paths containing the route `/api/v1/events/` or `/api/v1/agent/sessions/` when no credential is sent (no Authorization or Cookie header, no API-key or token header or parameter). | 6/6 | 1/1 | 15.9 / 26.5 |
 | D | CVE-2026-89013 | E6 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/document.php` or `/viewimage.php` or `/website/samples/wrapper.php` when parameter `hashp` matches the pattern `^shared$` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/document.php` when parameter `hashp` matches the pattern `^shared$` OR Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/viewimage.php` when parameter `hashp` matches the pattern `^shared$` OR Blocks GET/POST/PATCH/PUT/DELETE requests to paths containing the route `/wrapper.php` when parameter `hashp` matches the pattern `^shared$`. | 19/19 | 6/6 | 24.7 / 39.9 |
 | D | CVE-2026-56681 | E6 | Blocks GET/POST/PUT/PATCH/DELETE requests to paths containing the route `/api/v1` when header `X-9r-Real-Ip` is present OR Blocks GET/POST/PUT/PATCH/DELETE/OPTIONS/HEAD requests to any path when header `X-9r-Real-Ip` is present. | 4/4 | 1/1 | 19.6 / 20.5 |
 | D | CVE-2026-86242 | E6 | Blocks POST/PUT/PATCH requests to paths containing the route `/api/plugins` when parameter `json.path` matches the pattern `^https?://` OR Blocks POST/PUT/PATCH requests to paths containing the route `/api/plugins` when parameter `json.path` matches the pattern `(?i)^https?://`. | 16/16 | 1/1 | 81.8 / 154.4 |
@@ -139,8 +140,12 @@ on them are development data and are not reported here.
 | F | CVE-2026-42208 | E8 | Blocks GET/POST/PUT/PATCH/DELETE/HEAD requests to any path when header `Authorization` matches the pattern `(?i)(\b(union/select/insert/update/delete/drop/alter/create/exec/execute/declare/xp_/sp_)\b/[';]/--//\*/\*//\bor\b\s*\d+\s*=\s*\d+/\band\b\s*\d+\s*=\s*\d+/\bwaitfor\b\s+delay/benchmark\s*\(/sleep\s*\(/pg_sleep\s*\(/dbms_pipe\./utl_inaddr\./utl_http\./load_file\s*\(/into\s+outfile/into\s+dumpfile)` OR Blocks POST/GET/PUT/PATCH/DELETE/HEAD requests to any path when header `Authorization` matches the pattern `(?i)Bearer\s+[^\s]*(?:'\s*(?:OR/AND/UNION/SELECT/INSERT/UPDATE/DELETE/DROP/EXEC/--//\*/;)/;\s*(?:SELECT/INSERT/UPDATE/DELETE/DROP/EXEC)/'\s*=\s*')`. | 4/4 | 1/1 | 75.5 / 130.2 |
 | F | CVE-2026-48710 | E7 | Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when header `Host` matches the pattern `[/?#@ \t\\]` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when header `Host` matches the pattern `[/?#@\\]`. | 32/32 | 1/1 | 76.8 / 103.7 |
 | F | CVE-2026-48710 | E8 | Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to any path when header `Host` matches the pattern `[/?#@\s]`. | 32/32 | 1/1 | 58.7 / 68.3 |
+| G | CVE-2025-68155 | E7 | Blocks GET/HEAD/POST requests to paths containing the route `/__vite_rsc_findSourceMapURL` when parameter `filename` matches the pattern `^file://` OR Blocks GET/HEAD/POST/PUT/PATCH/DELETE/OPTIONS requests to paths containing the route `/__vite_rsc_findSourceMapURL` when parameter `filename` matches the pattern `^file://.*(?:etc//root//home/[^/]+/\.env/proc//sys//\.\.)`. | 16/16 | 7/7 | 59.2 / 81.6 |
+| G | CVE-2025-68155 | E8 | Blocks GET/POST requests to paths containing the route `/__vite_rsc_findSourceMapURL` when parameter `filename` matches the pattern `^file://`. | 16/16 | 7/7 | 49.1 / 92.2 |
+| G | CVE-2025-57773 | E8 | Blocks POST/PUT/PATCH requests to any path when parameter `extraParams` matches the pattern `(?i)(rmi/ldap/ldaps/iiop/corba)\s*:` OR Blocks POST/PUT/PATCH requests to any path when a parameter name matches the pattern `(?i)jndi` and any parameter matches the pattern `(?i)(rmi/ldap/ldaps/iiop/corba)\s*:` OR Blocks POST/PUT/PATCH requests to paths containing the route `/datasource/save` or `/datasource/update` or `/datasource/validate` when parameter `configuration` matches the pattern `rmi` OR Blocks POST/PUT/PATCH requests to paths containing the route `/datasource/save` or `/datasource/update` or `/datasource/validate` when parameter `configuration` matches the pattern `(?i)(cm1p/cm1j/ck1p/ck1j/um1p/um1j/uk1p/uk1j)` OR Blocks POST/PUT/PATCH requests to paths containing the route `/datasource/save` or `/datasource/update` or `/datasource/validate` when parameter `configuration` matches the pattern `(?i)rmi`. | 16/16 | 3/3 | 95.7 / 122.3 |
+| G | CVE-2025-58045 | E8 | Blocks POST/PUT/PATCH requests to any path when parameter `jdbcUrl` matches the pattern `(?i)(ldap:///ldaps:///java\.naming\.factory\.(initial/provider\.url/object/state)/autoDeserialize/connectionProperties/initSQL/krbJAASFile/krb5\.conf/jndi)` OR Blocks POST/PUT/PATCH requests to any path when parameter `extraParams` matches the pattern `(?i)(ldap:///ldaps:///java\.naming\.factory\.(initial/provider\.url/object/state)/autoDeserialize/connectionProperties/initSQL/krbJAASFile/krb5\.conf/jndi)` OR Blocks POST/PUT requests to paths containing the route `/datasource` when parameter `type` matches the pattern `^(db2/impala)$` and parameter `configuration` matches the pattern `(ldap:///ldaps:///java\.naming\.factory\.(initial/object/state)/java\.naming\.provider\.url/rmi/krbjaasfile/krb5\.conf/krb5conf/jndi/autodeserialize/connectionproperties/initsql/https?://///)`. | 16/16 | 1/1 | 84.8 / 109.7 |
 
 ## Controls
 
-- Memorization control: the model recalled the vulnerable route from memory (no document) in **0** of 137 condition-rows.
-- Rows not counted as probe-withheld (advisory/diff/transcript leak): **6** of 137.
+- Memorization control: the model recalled the vulnerable route from memory (no document) in **2** of 156 condition-rows.
+- Rows not counted as probe-withheld (advisory/diff/transcript leak): **7** of 156.

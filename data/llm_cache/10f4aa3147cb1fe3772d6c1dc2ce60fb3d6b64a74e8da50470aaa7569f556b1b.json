@@ -1,0 +1,144 @@
+{
+ "request_sha256": "10f4aa3147cb1fe3772d6c1dc2ce60fb3d6b64a74e8da50470aaa7569f556b1b",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "legitimate_traffic": "Legitimate requests querying source map URLs for application source files.",
+          "input_locations": [
+           "query"
+          ],
+          "attacker_inputs": "/__vite_rsc_findSourceMapURL endpoint, query parameter filename containing file:// URL pointing to sensitive files (/etc/passwd, id_rsa, /proc/self/environ, /etc/hosts, credentials, .env) or traversal sequences.",
+          "surface_scope": "one_route",
+          "capability": "Read arbitrary files accessible to the Node.js process via the findSourceMapURL endpoint.",
+          "invariant": "The filename parameter must not be used to read sensitive system files or traverse outside the application.",
+          "vuln_class": "path_traversal"
+         },
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///etc/passwd&environmentName=Server"
+          },
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///root/.ssh/id_rsa&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file://../../../../etc/passwd&environmentName=Server"
+          },
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///proc/self/environ&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///etc/hosts&environmentName=Server"
+          },
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///root/.aws/credentials&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/user/.env&environmentName=Server"
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/developer/my-app/src/App.tsx&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=/src/App.tsx&environmentName=Server"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/developer/my-app/src/env.ts&environmentName=Server"
+          },
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/developer/my-app/src/components/Settings.tsx&environmentName=Server",
+           "method": "GET"
+          }
+         ],
+         "rules": [
+          {
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path": "/__vite_rsc_findSourceMapURL",
+           "rationale": "Block arbitrary file read attempts via file:// URLs targeting sensitive system directories, environment files, or directory traversal in the filename parameter of the findSourceMapURL endpoint.",
+           "path_match": "route",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:filename",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "^file://.*(?:etc/|root/\\.ssh|proc/self|home/.*\\.env|\\.\\.)"
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_144282957754201999"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 23215,
+   "candidatesTokenCount": 780,
+   "totalTokenCount": 24618,
+   "cachedContentTokenCount": 18352,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 23215
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 18352
+    }
+   ],
+   "thoughtsTokenCount": 623,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "LEoUa_ajG7T6xs0PnLWZwAw"
+ }
+}

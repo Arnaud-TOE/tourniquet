@@ -1,0 +1,67 @@
+{
+ "request_sha256": "0f8ac6ff03c33c8bde3a39f07abc37939cdcf53cd1589809bd6baebf03e0befb",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "An unauthenticated attacker can read any file accessible to the Node.js process by sending a crafted HTTP request with a `file://` URL in the `filename` query parameter to the `/__vite_rsc_findSourceMapURL` endpoint during development mode.",
+          "invariant": "The `filename` parameter must not contain a `file://` URL scheme; only project-relative paths or legitimate source file references are allowed. The fix enforces this by validating the resolved path against Vite's `isFileLoadingAllowed` check.",
+          "attacker_inputs": "Route: `/__vite_rsc_findSourceMapURL` (GET, POST). Query parameter `filename` (read via `server.request.query.filename` in the handler). The vulnerable code checks `filename.startsWith('file://')` and then reads the file via `fs.readFileSync(fileURLToPath(filename))`.",
+          "legitimate_traffic": "Legitimate requests come from the Vite dev server's internal tooling for source map resolution. They use project-relative paths or valid source file references, never `file://` URLs. The endpoint is only active in development mode (`vite dev`). No authentication is involved.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The vulnerability is triggered exclusively when the `filename` query parameter starts with `file://`. Legitimate source map resolution never uses the `file://` scheme. Blocking this scheme at the WAF edge prevents arbitrary file read while allowing normal development traffic.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/__vite_rsc_findSourceMapURL",
+           "conditions": [
+            {
+             "target": "ARGS:filename",
+             "operator": "rx",
+             "value": "^file://",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call-14f603b2-5c65-4ba2-8c92-f6cfb043ffd2"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21395,
+   "candidatesTokenCount": 477,
+   "thoughtsTokenCount": 28
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}

@@ -1,0 +1,94 @@
+{
+ "request_sha256": "dbe14c766af79a8cc1d051c6373b09732bd378b2c28a685cc573a16160e880b9",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "spec": {
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "invariant": "Datasource connection parameters must not contain LDAP/JNDI protocols, naming factories, or dangerous JDBC interception/deserialization parameters.",
+          "legitimate_traffic": "Legitimate datasource configuration and validation requests with standard connection parameters.",
+          "attacker_inputs": "/datasource endpoints (save, validate, update) via JSON body parameters jdbcUrl, extraParams, and configuration containing ldap://, java.naming.factory.initial, autoDeserialize, krbJAASFile, etc.",
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "surface_scope": "several_routes",
+          "vuln_class": "other",
+          "capability": "Trigger Server-Side Request Forgery (SSRF) or RCE via JDBC connection strings containing LDAP/JNDI/RMI or dangerous parameters."
+         },
+         "rules": [
+          {
+           "rationale": "Block datasource requests (save, update, validate) containing dangerous JDBC/JNDI parameters, LDAP/JNDI protocols, and RCE/SSRF vectors such as ldap://, java.naming.factory.initial, autoDeserialize, krbJAASFile, etc. (CVE-2025-58045).",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path": "/datasource",
+           "path_match": "route",
+           "conditions": [
+            {
+             "value": "(?:ldap|ldaps|jndi)://|java\\.naming\\.factory\\.|java\\.naming\\.provider\\.url|autodeserialize|connectionproperties|initsql|rmi|queryinterceptors|statementinterceptors|detectcustomcollations|krbjaasfile|krb5\\.conf",
+             "operator": "rx",
+             "target": "ARGS",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        "id": "call_739450289506953045"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 24344,
+   "candidatesTokenCount": 425,
+   "totalTokenCount": 25291,
+   "cachedContentTokenCount": 20498,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24344
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 20498
+    }
+   ],
+   "thoughtsTokenCount": 522,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "t1QUa93AFp_5vdIPzr6f8AQ"
+ }
+}

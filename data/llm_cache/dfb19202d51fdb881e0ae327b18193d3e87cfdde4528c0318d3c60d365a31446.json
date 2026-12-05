@@ -1,0 +1,123 @@
+{
+ "request_sha256": "dfb19202d51fdb881e0ae327b18193d3e87cfdde4528c0318d3c60d365a31446",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path": "/open-url",
+           "path_match": "route",
+           "rationale": "Block open-url requests where url parameter does not start with http:// or https://, preventing arbitrary OS command injection via non-http protocols as fixed in CVE-2025-11953.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "target": "ARGS:url",
+             "transforms": [
+              "lowercase"
+             ],
+             "value": "^([^h]|h[^t]|ht[^t]|htt[^p]|http[^s:]|https[^:]|https?:[^/])"
+            }
+           ],
+           "methods": [
+            "POST"
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "target": "/open-url",
+           "body": "{\"url\":\"file:///etc/passwd\"}",
+           "method": "POST",
+           "content_type": "application/json"
+          },
+          {
+           "target": "/open-url",
+           "method": "POST",
+           "body": "{\"url\":\"custom://malicious\"}",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"url\":\"calc.exe\"}",
+           "method": "POST",
+           "target": "/open-url",
+           "content_type": "application/json"
+          },
+          {
+           "body": "{\"url\":\"javascript:alert(1)\"}",
+           "method": "POST",
+           "target": "/open-url",
+           "content_type": "application/json"
+          }
+         ],
+         "spec": {
+          "attacker_inputs": "POST /open-url with JSON body containing url parameter with non-http protocol or command",
+          "invariant": "The url parameter must use http: or https: protocol",
+          "vuln_class": "command_injection",
+          "methods": [
+           "POST"
+          ],
+          "input_locations": [
+           "json_body"
+          ],
+          "surface_scope": "one_route",
+          "legitimate_traffic": "POST /open-url with valid http:// or https:// URL in json body",
+          "capability": "Execute arbitrary OS commands or executables via non-http protocol or path in url parameter"
+         },
+         "benign_examples": [
+          {
+           "body": "{\"url\":\"http://localhost:8081/index.bundle?query=test\"}",
+           "content_type": "application/json",
+           "method": "POST",
+           "target": "/open-url"
+          },
+          {
+           "target": "/open-url",
+           "content_type": "application/json",
+           "method": "POST",
+           "body": "{\"url\":\"https://reactnative.dev/docs/envsetup?lang=en\"}"
+          }
+         ]
+        },
+        "id": "call_8262191593423039175"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 14378,
+   "candidatesTokenCount": 534,
+   "totalTokenCount": 16092,
+   "cachedContentTokenCount": 12185,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 14378
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12185
+    }
+   ],
+   "thoughtsTokenCount": 1180,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "ZkwUa8ukOZnXkdUPrdb1mAU"
+ }
+}

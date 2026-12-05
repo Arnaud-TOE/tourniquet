@@ -406,3 +406,16 @@ pools.
 - 2026-12-05 — the CVE-2026-100885 run of v4.3 on live is **excluded** (transcript leak: while reading the vendor
   code, the agent saw the exploit's attacker value). v4.3 on pool G (13 rows) and on the remaining live rows is
   running; v4.2 on pool G and live is scheduled after the Gemini quota reset (2026-12-06 08:10 UTC).
+- 2026-12-05 16:39–18:35 UTC — runs resumed after the reboot and finished. **v4.3 on pool G**: 3 of 11 counted
+  rows protected (68155, 57773, 58045); **v4.3 on live**: 31882 auth gate (its twins v4 were missing because
+  `refresh-live` built only twins v2 — fixed, twins v3/v4 now built on every refresh; the frozen patch was replayed
+  from cache, same hash). **v4.2 on pool G** (frozen before pool G existed): 2 protected (62126, 68155), but 62126 is
+  excluded (transcript leak: the vendor code it read contained the exploit value). Pool G CVE-2025-58045 (DataEase)
+  failed for both agents while downloading the vendor archive (connection cut mid-stream); the snapshot step now
+  treats a cut download like an archive over 200 MB (no repository, the repository member works without it), and
+  the row was then run once for each agent.
+- **Final held-out tally** (report: "Every frozen agent on CVEs it never saw"): **v4.2 16 of 50** (pools E + F + G
+  + live; 95% CI 21–46%), v4.3 11 of 39 (F + G + live; 17–44%), v4.1 4 of 22, v2 2 of 13, v3 2 of 13. Paired v4.2
+  vs v4.3 on the same 35 rows: v4.2 alone 4, v4.3 alone 3, both 8 — no detectable difference (sign test p = 1.0).
+  Coverage on pools E + F + G (180 fresh public exploits): stock CRS PL1 blocks 83 (46%); stock CRS or a verified
+  v4.2 patch: 99 (55%). `tourniquet patch` defaults to v4.2.

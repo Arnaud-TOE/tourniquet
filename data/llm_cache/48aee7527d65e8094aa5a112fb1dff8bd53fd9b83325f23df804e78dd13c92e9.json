@@ -1,0 +1,150 @@
+{
+ "request_sha256": "48aee7527d65e8094aa5a112fb1dff8bd53fd9b83325f23df804e78dd13c92e9",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "rationale": "Allow internal Referer (relative or matching jumpserver.local), block external Referer.",
+           "conditions": [
+            {
+             "operator": "rx",
+             "negate": true,
+             "value": "^(?:https?://jumpserver\\.local(?:/|$)|/)",
+             "target": "REQUEST_HEADERS:Referer"
+            }
+           ],
+           "path": "/i18n/",
+           "more_paths": [
+            "/core/i18n/"
+           ],
+           "path_match": "route",
+           "methods": [
+            "GET",
+            "POST",
+            "HEAD",
+            "OPTIONS"
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "headers": [
+            {
+             "value": "jumpserver.local",
+             "name": "Host"
+            },
+            {
+             "value": "http://evil.com",
+             "name": "Referer"
+            }
+           ],
+           "target": "/i18n/zh/"
+          },
+          {
+           "headers": [
+            {
+             "name": "Host",
+             "value": "jumpserver.local"
+            },
+            {
+             "value": "//evil.com",
+             "name": "Referer"
+            }
+           ],
+           "target": "/core/i18n/en/",
+           "method": "GET"
+          }
+         ],
+         "spec": {
+          "vuln_class": "open_redirect",
+          "capability": "Redirect users to arbitrary external malicious websites via unvalidated Referer header.",
+          "methods": [
+           "GET",
+           "POST",
+           "HEAD",
+           "OPTIONS"
+          ],
+          "legitimate_traffic": "Normal users switching languages where Referer is internal or relative.",
+          "attacker_inputs": "REQUEST_HEADERS:Referer header containing external or absolute URLs (http://, https://, //) pointing to external domains on /i18n/<lang>/ and /core/i18n/<lang>/ endpoints.",
+          "input_locations": [
+           "header"
+          ],
+          "surface_scope": "one_route",
+          "invariant": "Redirection targets derived from Referer must not point to external untrusted domains."
+         },
+         "benign_examples": [
+          {
+           "target": "/i18n/zh/",
+           "method": "GET",
+           "headers": [
+            {
+             "value": "jumpserver.local",
+             "name": "Host"
+            },
+            {
+             "value": "https://jumpserver.local/dashboard/",
+             "name": "Referer"
+            }
+           ]
+          },
+          {
+           "target": "/core/i18n/en/",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "jumpserver.local"
+            },
+            {
+             "name": "Referer",
+             "value": "/dashboard/"
+            }
+           ],
+           "method": "GET"
+          }
+         ]
+        },
+        "id": "call_4122137539240353329"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21530,
+   "candidatesTokenCount": 534,
+   "totalTokenCount": 22824,
+   "cachedContentTokenCount": 16339,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 21530
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16339
+    }
+   ],
+   "thoughtsTokenCount": 760,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "2kcUa4buEIT9nsEPq7WVsAU"
+ }
+}

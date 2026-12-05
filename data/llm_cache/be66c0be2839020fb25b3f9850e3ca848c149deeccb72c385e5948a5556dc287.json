@@ -1,0 +1,142 @@
+{
+ "request_sha256": "be66c0be2839020fb25b3f9850e3ca848c149deeccb72c385e5948a5556dc287",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "path_match": "route",
+           "rationale": "Block RMI parameters in DB2 datasource configuration to prevent JNDI injection and arbitrary file write via AspectJWeaver deserialization (CVE-2025-57773).",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ],
+           "path": "/datasource",
+           "conditions": [
+            {
+             "target": "ARGS",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "operator": "rx",
+             "value": "rmi"
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "POST",
+           "target": "/datasource/validate",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "body": "{\"name\":\"db2_test\",\"type\":\"db2\",\"extraParams\":\"clientRerouteServerListJNDIName=rmi://127.0.0.1:50388/b73b2d\"}",
+           "content_type": "application/json"
+          },
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/datasource/add",
+           "body": "{\"name\":\"db2_test\",\"type\":\"db2\",\"jdbcUrl\":\"jdbc:db2://127.0.0.1:5001/BLUDB:clientRerouteServerListJNDIName=rmi://127.0.0.1:50388/b73b2d;\"}",
+           "content_type": "application/json"
+          }
+         ],
+         "benign_examples": [
+          {
+           "body": "{\"name\":\"db2_prod\",\"type\":\"db2\",\"extraParams\":\"currentSchema=PUBLIC\",\"lHost\":\"127.0.0.1\",\"lPort\":50001,\"dataBase\":\"BLUDB\"}",
+           "content_type": "application/json",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "method": "POST",
+           "target": "/datasource/validate"
+          },
+          {
+           "content_type": "application/json",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "method": "POST",
+           "body": "{\"name\":\"db2_prod\",\"type\":\"db2\",\"jdbcUrl\":\"jdbc:db2://127.0.0.1:5001/BLUDB\"}",
+           "target": "/datasource/add"
+          }
+         ],
+         "spec": {
+          "invariant": "DB2 datasource configuration parameters and JDBC URLs must not contain RMI or JNDI parameters.",
+          "attacker_inputs": "extraParams or jdbcUrl containing rmi:// or JNDI parameters in datasource configuration endpoints.",
+          "surface_scope": "several_routes",
+          "methods": [
+           "POST",
+           "PUT",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "vuln_class": "other",
+          "capability": "Launch a JNDI injection attack leading to arbitrary file write via AspectJWeaver deserialization.",
+          "legitimate_traffic": "Normal DB2 datasource configuration without RMI parameters."
+         }
+        },
+        "id": "call_15524204124087759353"
+       },
+       "thoughtSignature": "EooICocIAVjVB3vNspHD6+/mOhzn03il81bYfsdp7aFyUv8JKoOSvWiJh71S/fakAPtKQ3b61ahf71ANkXuHxrrKI0KE9HcilNkGU1lur8WzIJ1OHZYPs2esA49zhYUuk9Vgfg94iJXk6nLSgbY8WHSUo9XY/SzIjzcznP77GciR2ORpbW+/JSYXBquCBseD/oXVTBUSO/IPy3oorQWiepqyHkv1jUdxouXgDdRXoHBvgeqOf0aOcDUm5UZM5OoSiPoECooPJBDDlDvrNqsoswdxt196QmRe6YjYOKPlI3WCDbUhpeYbCSl4ZpUPW8db/RJ2fSbzai6tpRrKDmn6Ie8bcxaZy2UyyVPpzKgCZ3MYo/nuLn940uKxYYTepb7YaJgYuzPafb4nsoi9I+in65DhkOivWMgPOiCvD6RT3NTBSZ27j2JfP1yTVN9No5XSeG1PVKnS5rSx6ufmmBECmP28oAPObUsd9gSWVASM9DLrunJKM3gACUbHzlU0/3JS2+8MX+nD+0bCcpJRLOq5Kv31PiVKVmNNb/VpkOxii7L4qNAUte4oT6I8GquncKa7anSvm/ZIfb8MkWSkxY2l+hxFuSFN1gjifbVpUyNa3O6KaXoc12ub5Q/BrL+h6NIjxi5GHuVroOlnl/3JwIGsDY9dUxtUsuE4sd8P9j5Uh+AXRu4dd1Bg1XoiNq8jTYTiko6prFLN/A4Ensoy5g8M+ub6CryAOP/DTV3kkZtUSBxifJofVhhl0gz4ZqQHKzPsaeFvfvh3wHvZcMLgO69oTYU2Q5agMO9FYyWqVB7M9t3DqAgMDUrP8r4cb+FUPUlJFT/6zCfqkj80OP0WVAcCMWnfxDAlZt7pe2YvdrlS46DS+3DAwGr4ZU+eFMJUTe+yHuVbXs2XBu7tMxLj4t2+OgoVruyqlrcqTvB/XUgb6ZHS5iUgzV5nbXdo8iMRYGbCdTU1FcJUYdOAZv/jZMeg3PleeO31sZtt9+Z4xLOyKUvcVL7k81MEUyvYyDo/xd7WaKxDXWKIFift7yJR4CcBFjBws+oOLYQ6/ywxFIWUI2pnWie2aEVAyzrqYDLo6sK4fxP2oEzAgJQAp4XOLpHXsAH7G6wkQNH0kYO7gijiF4E5WfhDqLVrFXr5AqQAO4vCbv6tFKJErfM5z1R8pzRHRfsfD0QyIfJ6IKAJhmrvEPEDi0ErFVxJWOvh/cUafQw40qV1KB1F6oL6mDZdDhM6JzoqfbdFjfPpU71T968T5+7DW3MnRR9V6i8VsxcNUWcefx6ECQppBB00kxugQuiXhQwMR86P2dkotkmll6xd/z2400aVjzZNfWp++l5PU0wFYhRiChms36D0jIhRTObFFAPOm0CYL1Gj51FE0yY="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 9673,
+   "candidatesTokenCount": 695,
+   "totalTokenCount": 10622,
+   "cachedContentTokenCount": 6106,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 9673
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 6106
+    }
+   ],
+   "thoughtsTokenCount": 254,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "nUwUa8PMDK7QvdIP1u6OoQU"
+ }
+}

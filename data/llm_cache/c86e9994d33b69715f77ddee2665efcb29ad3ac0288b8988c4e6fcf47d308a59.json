@@ -1,0 +1,144 @@
+{
+ "request_sha256": "c86e9994d33b69715f77ddee2665efcb29ad3ac0288b8988c4e6fcf47d308a59",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "attacker_inputs": "/__vite_rsc_findSourceMapURL endpoint, query parameter filename containing file:// URL pointing to sensitive files (/etc/passwd, id_rsa, /proc/self/environ, /etc/hosts, credentials, .env) or traversal sequences.",
+          "invariant": "The filename parameter must not be used to read sensitive system files or traverse outside the application.",
+          "vuln_class": "path_traversal",
+          "input_locations": [
+           "query"
+          ],
+          "legitimate_traffic": "Legitimate requests querying source map URLs for application source files.",
+          "methods": [
+           "GET",
+           "HEAD",
+           "POST",
+           "PUT",
+           "PATCH",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "capability": "Read arbitrary files accessible to the Node.js process via the findSourceMapURL endpoint.",
+          "surface_scope": "one_route"
+         },
+         "rules": [
+          {
+           "rationale": "Block arbitrary file read attempts via file:// URLs targeting sensitive system directories, environment files, or directory traversal in the filename parameter of the findSourceMapURL endpoint.",
+           "methods": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "path": "/__vite_rsc_findSourceMapURL",
+           "path_match": "route",
+           "conditions": [
+            {
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ],
+             "value": "^file://.*(?:etc/|root/|home/[^/]+/\\.env|proc/|sys/|\\.\\.)",
+             "operator": "rx",
+             "target": "ARGS:filename"
+            }
+           ]
+          }
+         ],
+         "benign_examples": [
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/developer/my-app/src/App.tsx&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=/src/App.tsx&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/developer/my-app/src/env.ts&environmentName=Server"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/developer/my-app/src/components/Settings.tsx&environmentName=Server"
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///etc/passwd&environmentName=Server"
+          },
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///root/.ssh/id_rsa&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "target": "/__vite_rsc_findSourceMapURL?filename=file://../../../../etc/passwd&environmentName=Server",
+           "method": "GET"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///proc/self/environ&environmentName=Server"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///etc/hosts&environmentName=Server"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///root/.aws/credentials&environmentName=Server"
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///home/user/.env&environmentName=Server"
+          }
+         ]
+        },
+        "id": "call_3890755035783712340"
+       },
+       "thoughtSignature": "Ep4ICpsIAVjVB3uGhyI7nlSs8h3t8QCm2YHpkxfzPAJE7UvM/NlJBvGR0sHOqZ5seOl3CLjPhMnbTvVHRg3CarTdBqkuyubYz7Aqc4LQ1vLHYprgepTKDdCfp/nUAW3UYx8pLIJ8wzfcjUg4wJVzQzxCyiwWCJbBcUrN8C/Rnm6yCEb9UKHlBa+zsmL75xXWBF/KtF62YyYBxaUznxKG+qNBwiHxg4PlprPJrw76E0euUSJSmOUFhYD8uyj4orSkY20lXcVjfwKvCzMmw/k6wHYBiPFS+cacZD3eksugrzKPnNxixUWTUWYNClhdm9q1wTIlsNeSf8nhWOsv2732DlTE0xvk6BWbht0IIn7iSdcM3vpB3UGQdX0M4iQxm1xxEmmmkwDrUiopmjVpXjoZmI90BpJsOFaRy078Mr7eOCzkli/Rc0Oal7J+XzKPayR8edd5pQZImUDiFm5sF259bGfBVx/pj4P3Cgtc8yvVVJHzQ/Arugimed9sJoCQQZVHLwR16GUjdOLdbVpNnkpMP+Epr29dAY3KExGR/Yw8cJkfHnf05xyUCGX1ROV1y2KPC82YIY4aeW91TUUAOqVQp2cONuoYn0Ekp6UtoCcy2sdrpotpb9Ki2ufCXSqXgFrnT8wasqcPL0s1Xh2cMEIz98MfJm2lgqushGwV7I6zw0BmIlrNaIPUwQBODUGoxFZ0kN8y+CTqKWgEIR/jO4z0Mt9mvcwn5NWJxH1profZ/uMR6RuZpJpy6yGvsQxwKGwBmTvHvN5dTuHmMI2Zt3pwXeOozZekPtfNeRaNzzO9aV/jGob1ymgu+uQMm23vFE+I/guYSXZVS7s/a2vYh7l56qzVqVRgCFVSB5Ohd2LdlKeXv0cyuntkovPGJpUqEqJGDeiC0Tlv84hCTnE88gCgJnP16TnczFRsRBgKsfGgmvzig5F1Q+b00myjkEJmxLWXDnjM6khEYT24NJz7ITQomA6fvjEfWaORdAJ8dTo8TTYnat1hnjmY3s1PFF+OnxE1Lzb68frxt3cckN0v4MJ3QW9bnmxgepxozu1DulINXC3Qb6dzpNrgaDvBYO+RUBlrQexPuYCPXsQXyzdKocYCiN4Jkfv/Eq/+rAdPJQ8h/x+Eq9FrNK4NbQJz/JsnMMcarZaGNsoTCiWQ7/Mj7Rb1IeMsJ80JUWMQv2ZzyEt0qECqz4rb6uumQfnKTTsmZkwCBciRXLt5CooeSYrVKxpu86/0ZFBvsOJo4VlaCZWo1ht/eTBImkV3GMThS+IasjwuIVMFA9fg4BmhkxLbFmaOfYAR55YXL3z49uo/PXV6v4NkL0g8BK59Apdqd/kB5CtsoQcf8MmoSiy61vg3YotdODC1YpzkR/dTq8Oesj5cvD57kCv8/01G+NHq1QRStdcvyg=="
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 24789,
+   "candidatesTokenCount": 783,
+   "totalTokenCount": 25845,
+   "cachedContentTokenCount": 22427,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 24789
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 22427
+    }
+   ],
+   "thoughtsTokenCount": 273,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "M0oUa9_9G4P4nsEPzcnugAE"
+ }
+}

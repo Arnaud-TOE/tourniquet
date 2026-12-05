@@ -1,0 +1,94 @@
+{
+ "request_sha256": "33e5a0c06b758de7bf39f292ce978265006465a369dae0d6c42b327ae5b7a56f",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "submit_patch",
+        "args": {
+         "rules": [
+          {
+           "conditions": [
+            {
+             "value": "(?:ldap://|ldaps://|rmi|java\\.naming\\.factory\\.initial|java\\.naming\\.provider\\.url|java\\.naming\\.factory\\.object|java\\.naming\\.factory\\.state|autodeserialize|connectionproperties|initsql|krbjaasfile|krb5\\.conf|jndi|queryinterceptors|statementinterceptors|detectcustomcollations)",
+             "target": "ARGS",
+             "operator": "rx",
+             "transforms": [
+              "urlDecodeUni",
+              "lowercase"
+             ]
+            }
+           ],
+           "methods": [
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE",
+            "OPTIONS"
+           ],
+           "rationale": "Block JDBC connection strings and extra parameters containing dangerous JNDI, LDAP, deserialization, or authentication injection parameters (such as ldap://, rmi, krbJAASFile, autoDeserialize, jndi, queryInterceptors, etc.) on datasource endpoints to prevent SSRF and RCE.",
+           "path_match": "route",
+           "path": "/datasource"
+          }
+         ],
+         "spec": {
+          "invariant": "Datasource configuration parameters must not contain dangerous JNDI, LDAP, deserialization, or interceptor injection parameters.",
+          "methods": [
+           "GET",
+           "POST",
+           "PUT",
+           "DELETE",
+           "OPTIONS"
+          ],
+          "attacker_inputs": "Datasource jdbcUrl and extraParams parameters containing ldap://, rmi, krbJAASFile, autoDeserialize, jndi, queryInterceptors, etc. sent via JSON body or query parameters to datasource endpoints.",
+          "surface_scope": "several_routes",
+          "vuln_class": "ssrf",
+          "capability": "Trigger Server-Side Request Forgery (SSRF) and remote code execution via malicious JDBC connection parameters in DB2, Impala, and other datasources.",
+          "input_locations": [
+           "json_body",
+           "query",
+           "form_body"
+          ],
+          "legitimate_traffic": "Legitimate datasource configuration and connection testing with standard JDBC URLs and safe parameters."
+         }
+        },
+        "id": "call_4079056756907146148"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 12414,
+   "candidatesTokenCount": 432,
+   "totalTokenCount": 13457,
+   "cachedContentTokenCount": 10183,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 12414
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10183
+    }
+   ],
+   "thoughtsTokenCount": 611,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "SVQUa9aXBZ3QvdIPsaew-AM"
+ }
+}

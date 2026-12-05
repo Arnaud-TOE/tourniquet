@@ -1,0 +1,120 @@
+{
+ "request_sha256": "4274e94463bd5d88d671b609e88978f2814227ece5c30563c7b9626aead1b222",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "legitimate_traffic": "Normal datasource configuration and management requests without RMI/JNDI parameters",
+          "attacker_inputs": "DB2 datasource configuration extraParams / jdbcUrl containing rmi:// or clientRerouteServerListJNDIName submitted to /datasource endpoints via POST/PUT",
+          "invariant": "Datasource JDBC URLs and extraParams must not contain RMI or JNDI injection vectors",
+          "surface_scope": "several_routes",
+          "vuln_class": "other",
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "capability": "Execute JNDI injection leading to AspectJWeaver deserialization arbitrary file write",
+          "methods": [
+           "POST",
+           "PUT",
+           "GET",
+           "DELETE"
+          ]
+         },
+         "attack_examples": [
+          {
+           "body": "{\"name\":\"db2_attack\",\"type\":\"db2\",\"extraParams\":\"clientRerouteServerListJNDIName=rmi://127.0.0.1:50388/b73b2d;\"}",
+           "target": "/datasource/add",
+           "content_type": "application/json",
+           "method": "POST"
+          },
+          {
+           "body": "{\"name\":\"db2_attack2\",\"type\":\"db2\",\"configuration\":{\"extraParams\":\"rmi://127.0.0.1:1099/exploit\"}}",
+           "target": "/datasource/add",
+           "method": "POST",
+           "content_type": "application/json"
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "body": "{\"name\":\"db2_normal\",\"type\":\"db2\",\"host\":\"127.0.0.1\",\"port\":5001,\"dataBase\":\"BLUDB\",\"extraParams\":\"\"}",
+           "content_type": "application/json",
+           "target": "/datasource/add"
+          },
+          {
+           "target": "/datasource/add",
+           "body": "{\"name\":\"mysql_normal\",\"type\":\"mysql\",\"host\":\"127.0.0.1\",\"port\":3306,\"dataBase\":\"test\"}",
+           "content_type": "application/json",
+           "method": "POST"
+          }
+         ],
+         "rules": [
+          {
+           "conditions": [
+            {
+             "operator": "rx",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "target": "ARGS",
+             "value": "(?i)(?:rmi:|rmi://|clientrerouteserverlistjndiname|ldap:|ldaps:)"
+            }
+           ],
+           "rationale": "Block DB2 JNDI injection (CVE-2025-57773) by denying RMI/LDAP and clientRerouteServerListJNDIName in datasource requests.",
+           "methods": [
+            "POST",
+            "PUT",
+            "GET",
+            "DELETE"
+           ],
+           "path": "/datasource",
+           "path_match": "route"
+          }
+         ]
+        },
+        "id": "call_11724253095333356558"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 21063,
+   "candidatesTokenCount": 617,
+   "totalTokenCount": 22157,
+   "cachedContentTokenCount": 16408,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 21063
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 16408
+    }
+   ],
+   "thoughtsTokenCount": 477,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "Ek4Ua8euEqeAxs0P_OOE8Ak"
+ }
+}

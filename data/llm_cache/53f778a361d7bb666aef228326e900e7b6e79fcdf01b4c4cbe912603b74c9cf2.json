@@ -1,0 +1,142 @@
+{
+ "request_sha256": "53f778a361d7bb666aef228326e900e7b6e79fcdf01b4c4cbe912603b74c9cf2",
+ "model_requested": "gemini-3.5-flash-lite",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "rules": [
+          {
+           "methods": [
+            "POST",
+            "PUT",
+            "GET"
+           ],
+           "path": "/datasource",
+           "conditions": [
+            {
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ],
+             "value": "rmi",
+             "target": "ARGS",
+             "operator": "rx"
+            }
+           ],
+           "path_match": "route",
+           "rationale": "Block RMI parameters in DB2 datasource configuration to prevent JNDI injection and arbitrary file write via AspectJWeaver deserialization (CVE-2025-57773)."
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "POST",
+           "headers": [
+            {
+             "name": "Content-Type",
+             "value": "application/json"
+            }
+           ],
+           "content_type": "application/json",
+           "target": "/datasource/validate",
+           "body": "{\"name\":\"db2_prod\",\"type\":\"db2\",\"extraParams\":\"currentSchema=PUBLIC\",\"lHost\":\"127.0.0.1\",\"lPort\":50001,\"dataBase\":\"BLUDB\"}"
+          },
+          {
+           "content_type": "application/json",
+           "body": "{\"name\":\"db2_prod\",\"type\":\"db2\",\"extraParams\":\"description=armored permission test\"}",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/datasource/validate",
+           "method": "POST"
+          }
+         ],
+         "spec": {
+          "methods": [
+           "POST",
+           "PUT",
+           "GET"
+          ],
+          "input_locations": [
+           "json_body",
+           "form_body",
+           "query"
+          ],
+          "invariant": "DB2 datasource configuration parameters and JDBC URLs must not contain RMI or JNDI parameters.",
+          "capability": "Launch a JNDI injection attack leading to arbitrary file write via AspectJWeaver deserialization.",
+          "vuln_class": "other",
+          "attacker_inputs": "extraParams or jdbcUrl containing rmi:// or JNDI parameters in datasource configuration endpoints.",
+          "surface_scope": "several_routes",
+          "legitimate_traffic": "Normal DB2 datasource configuration without RMI parameters."
+         },
+         "attack_examples": [
+          {
+           "content_type": "application/json",
+           "body": "{\"name\":\"db2_test\",\"type\":\"db2\",\"extraParams\":\"clientRerouteServerListJNDIName=rmi://127.0.0.1:50388/b73b2d\"}",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/datasource/validate",
+           "method": "POST"
+          },
+          {
+           "content_type": "application/json",
+           "headers": [
+            {
+             "value": "application/json",
+             "name": "Content-Type"
+            }
+           ],
+           "target": "/datasource/add",
+           "body": "{\"name\":\"db2_test\",\"type\":\"db2\",\"jdbcUrl\":\"jdbc:db2://127.0.0.1:5001/BLUDB:clientRerouteServerListJNDIName=RMI://127.0.0.1:50388/b73b2d;\"}",
+           "method": "POST"
+          }
+         ]
+        },
+        "id": "call_2831075192019934452"
+       },
+       "thoughtSignature": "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"
+      }
+     ],
+     "role": "model"
+    },
+    "finishReason": "STOP",
+    "index": 0,
+    "finishMessage": "Model generated function call(s)."
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 10738,
+   "candidatesTokenCount": 679,
+   "totalTokenCount": 11825,
+   "cachedContentTokenCount": 8139,
+   "promptTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 10738
+    }
+   ],
+   "cacheTokensDetails": [
+    {
+     "modality": "TEXT",
+     "tokenCount": 8139
+    }
+   ],
+   "thoughtsTokenCount": 408,
+   "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "oUwUa4mdNKvn28oPnvPV0As"
+ }
+}

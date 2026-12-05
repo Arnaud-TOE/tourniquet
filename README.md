@@ -47,19 +47,27 @@ CVE-2026-34847 · agent v4.3 (0188b46a) · 12 turns
 ## Proof on CVEs it never saw
 
 <!-- results:start -->
-The agent is frozen (configuration hash recorded) before it touches a batch of CVEs. A **separate evaluator
-process** then replays the public **nuclei exploit template** for each CVE in Coraza; the agent never sees that
-template. The evaluator also replays 8 evasion mutations of the template and frozen legitimate requests to the
-same endpoint (anonymous and authenticated). Only Coraza decides. Everything below is regenerated from committed
-files by `python -m tourniquet.cli report` ([`docs/RESULTS.md`](docs/RESULTS.md)).
+Each agent version is **frozen** (configuration hash and code commit recorded) before it touches a batch of
+CVEs. A **separate evaluator process** then replays the public **nuclei exploit template** for each CVE in
+Coraza; the agent never sees that template. The evaluator also replays 8 evasion mutations of the template and
+frozen legitimate requests to the same endpoint (anonymous and authenticated). Only Coraza decides. Everything
+below is regenerated from committed files by `python -m tourniquet.cli report` ([`docs/RESULTS.md`](docs/RESULTS.md)).
 
-| | |
+| On fresh CVEs the agent had never seen | |
 |---|---|
-| Fresh CVE exploit templates (nuclei, 2026) | stock OWASP CRS v4 (PL1) blocks 104 of 253 |
-| **Agent v4.1**: held-out pool D + live (22 CVEs that CRS misses) | **4 protected (18%, 95% CI 7–39%)**: blocks the hidden exploit and every mutation, lets every legitimate request through |
-| Earlier agents v2 / v3 (13 held-out CVEs) | 2 / 2 |
-| No-model heuristic | 0 of 69 |
-| **Agent v4.2**: held-out pool E + live | *running Dec 4–5; pool E was frozen before v4.2 was written* |
+| Fresh public exploits (pools E + F + G: 180 nuclei templates first published Mar–Dec 2026) blocked by stock OWASP CRS v4 (PL1) | 83 of 180 (46%) |
+| **… blocked by stock CRS or protected by a verified Tourniquet patch** (agent v4.2) | **99 of 180 (55%)** |
+| **Agent v4.2** (Gemini 3.5 Flash-Lite, free tier) on CVEs that CRS misses: pools E + F + G + live | **16 of 50 protected** |
+| Agent v4.3 (Nemotron 3 Ultra 550B, free NVIDIA NIM) on pools F + G + live | 11 of 39 |
+| Agent v4.1 (pool D + live) · agents v2 / v3 (pool C + live) | 4 of 22 · 2 of 13 / 2 of 13 |
+| No-model heuristic (diff → rule) | 0 |
+
+*Protected* = the frozen patch blocks the hidden exploit and every applicable evasion mutation, and lets every
+frozen legitimate request to the same endpoint through. Rows whose inputs leak exploit values are excluded. Two
+honest caveats: the larger model did not beat the smaller one on the same 35 CVEs (v4.2 alone 4, v4.3 alone 3, sign test p = 1.0); and
+three of v4.2's protected SSRF patches deny every absolute URL in a parameter that legitimately carries URLs —
+our legitimate requests carry no URL, so the check passes, but in production that rule would disable the feature
+(this is what count mode is for). Details and every amendment: [`docs/EVALUATION.md`](docs/EVALUATION.md).
 <!-- results:end -->
 
 **What "protected" means.** The frozen patch blocks the hidden public exploit and its evasion variants. It also
@@ -76,8 +84,8 @@ ships it in **count mode first**, so the hit log shows any false positive before
 | v2 | advisory + fix diff → one rule | 0/23 (kill test), then 2/13 |
 | v3 | + reads the vendor code | 2/13 (different CVEs) |
 | v4.1 | spec-first playbook, header-aware self-tests, 2-member ensemble, auth-gate outcome | 4/22 |
-| v4.2 | any-credential auth gates, `crossOrigin` operator, global-middleware scope, fields matched at any JSON depth, raw XML/SOAP bodies, surface spec (methods, scope, input location), a self-check that really replays the final patch, route segments checked against what the agent read, no rule may lock logged-in users out of a gated route | pool E + live, Dec 4–5 |
-| v4.3 | checks its patch against legitimate variants of its own attacks; auth gates only when the fix adds authentication; WordPress REST/AJAX routes; field names checked against what it read; Nemotron 3 Ultra 550B (free NVIDIA NIM) | ⟦pools F + G + live⟧ |
+| v4.2 | any-credential auth gates, `crossOrigin` operator, global-middleware scope, fields matched at any JSON depth, raw XML/SOAP bodies, surface spec (methods, scope, input location), a self-check that really replays the final patch, route segments checked against what the agent read, no rule may lock logged-in users out of a gated route | pools E + F + G + live: **16 of 50** |
+| v4.3 | checks its patch against legitimate variants of its own attacks; auth gates only when the fix adds authentication; WordPress REST/AJAX routes; field names checked against what it read; Nemotron 3 Ultra 550B (free NVIDIA NIM) | pools F + G + live: 11 of 39 |
 
 Each version was written from failures on development data only, then frozen before it met new CVEs. Every
 amendment to the protocol is dated in [`docs/EVALUATION.md`](docs/EVALUATION.md), including our own bugs. One

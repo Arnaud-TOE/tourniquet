@@ -1,0 +1,191 @@
+{
+ "request_sha256": "42003e19ccd90d19c3a4526dca7e98b5f08a9886e4df5c657710e05e9684c605",
+ "model_requested": "nvidia/nemotron-3-ultra-550b-a55b",
+ "response": {
+  "candidates": [
+   {
+    "content": {
+     "role": "model",
+     "parts": [
+      {
+       "functionCall": {
+        "name": "test_patch",
+        "args": {
+         "spec": {
+          "vuln_class": "path_traversal",
+          "capability": "An unauthenticated attacker can read any file accessible to the Node.js process by sending a crafted HTTP request with a `file://` URL in the `filename` query parameter to the `/__vite_rsc_findSourceMapURL` endpoint during development mode.",
+          "invariant": "The `filename` parameter must not contain a `file://` URL scheme; only project-relative paths or legitimate source file references are allowed. The fix enforces this by validating the resolved path against Vite's `isFileLoadingAllowed` check.",
+          "attacker_inputs": "Route: `/__vite_rsc_findSourceMapURL` (GET, POST). Query parameter `filename` (read via `server.request.query.filename` in the handler). The vulnerable code checks `filename.startsWith('file://')` and then reads the file via `fs.readFileSync(fileURLToPath(filename))`.",
+          "legitimate_traffic": "Legitimate requests come from the Vite dev server's internal tooling for source map resolution. They use project-relative paths or valid source file references, never `file://` URLs. The endpoint is only active in development mode (`vite dev`). No authentication is involved.",
+          "surface_scope": "one_route",
+          "methods": [
+           "GET",
+           "POST"
+          ],
+          "input_locations": [
+           "query"
+          ],
+          "fix_kind": "validates_or_escapes_input"
+         },
+         "rules": [
+          {
+           "rationale": "The vulnerability is triggered exclusively when the `filename` query parameter starts with `file://`. Legitimate source map resolution never uses the `file://` scheme. Blocking this scheme at the WAF edge prevents arbitrary file read while allowing normal development traffic.",
+           "methods": [
+            "GET",
+            "POST"
+           ],
+           "path_match": "route",
+           "path": "/__vite_rsc_findSourceMapURL",
+           "conditions": [
+            {
+             "target": "ARGS:filename",
+             "operator": "rx",
+             "value": "^file://",
+             "transforms": [
+              "lowercase",
+              "urlDecodeUni"
+             ]
+            }
+           ]
+          }
+         ],
+         "attack_examples": [
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///etc/passwd&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file%3A%2F%2F%2Fetc%2Fpasswd&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=FILE:///root/.ssh/id_rsa&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///proc/self/environ&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/__vite_rsc_findSourceMapURL?filename=file:///etc/passwd&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": ""
+          }
+         ],
+         "benign_examples": [
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=src%2Fcomponents%2FButton.tsx&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=..%2Fsrc%2FApp.tsx&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=%2Fhome%2Fuser%2Fproject%2Fsrc%2Fmain.tsx&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "GET",
+           "target": "/__vite_rsc_findSourceMapURL?filename=node_modules%2Freact%2Findex.js&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "",
+           "body": ""
+          },
+          {
+           "method": "POST",
+           "target": "/__vite_rsc_findSourceMapURL?filename=src%2Fcomponents%2FButton.tsx&environmentName=Server",
+           "headers": [
+            {
+             "name": "Host",
+             "value": "localhost:5173"
+            }
+           ],
+           "content_type": "application/x-www-form-urlencoded",
+           "body": ""
+          }
+         ]
+        },
+        "id": "call-130cc15e-23e9-4b38-9549-35b1f528993b"
+       }
+      }
+     ]
+    }
+   }
+  ],
+  "usageMetadata": {
+   "promptTokenCount": 20025,
+   "candidatesTokenCount": 1348,
+   "thoughtsTokenCount": 169
+  },
+  "modelVersion": "nvidia/nemotron-3-ultra-550b-a55b"
+ }
+}
