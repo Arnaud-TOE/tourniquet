@@ -200,7 +200,7 @@ def cmd_patch(a: argparse.Namespace) -> None:
     from .patch import patch, summary  # imported lazily: only this command needs the model client
 
     out = Path(a.out) if a.out else ROOT / "patches"
-    print(summary(patch(a.cve, a.ghsa, a.fix, a.model, out), out))
+    print(summary(patch(a.cve, a.ghsa, a.fix, a.model, out, a.agent), out))
 
 
 def cmd_agent_hash(a: argparse.Namespace) -> None:
@@ -295,7 +295,9 @@ def main(argv: list[str] | None = None) -> None:
     pa.add_argument("cve")
     pa.add_argument("--ghsa", action="append", help="GitHub advisory id (default: looked up from the CVE)")
     pa.add_argument("--fix", action="append", help="fix commit or pull request URL (default: from the advisory)")
-    pa.add_argument("--model", default=None, help="default: gemini-3.5-flash-lite")
+    pa.add_argument("--agent", default="v4.2", choices=["v4.2", "v4.3"],
+                    help="v4.2 (Gemini Flash-Lite, best measured on unseen CVEs) or v4.3 (Nemotron on NVIDIA NIM)")
+    pa.add_argument("--model", default=None, help="default: the agent's model")
     pa.add_argument("--out", default=None, help="output directory (default: patches/)")
     pa.set_defaults(func=cmd_patch)
 

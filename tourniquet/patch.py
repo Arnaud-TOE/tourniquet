@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import agent_v43 as agent_v4  # the current frozen agent
+from . import agent_v42, agent_v43
 from .agent import DATA
 from .judge_client import Judge, Profile
 from .llm import make_client
@@ -35,6 +35,7 @@ from .sources.repo import snapshot
 from .twins import GENERIC_BENIGN
 
 ROOT = Path(__file__).resolve().parent.parent
+AGENTS = {"v4.2": agent_v42, "v4.3": agent_v43}  # v4.2: best measured on CVEs it never saw
 _CVE = re.compile(r"^CVE-\d{4}-\d{4,}$")
 
 
@@ -86,9 +87,10 @@ def _specs(transcript: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def verify(rules: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benign: list[dict[str, Any]],
-           judge: Judge) -> dict[str, Any]:
+           judge: Judge, wp_rest: bool = True) -> dict[str, Any]:
     """Exploit-free verification of the final patch in Coraza (rule only, no CRS)."""
-    prof = Profile(crs=False, rules=compile_patch(rules, cve, robust=True, wp_rest=True))
+    agent_v4 = agent_v43  # request builders and the tricky-value corpus are identical in v4.2 and v4.3
+    prof = Profile(crs=False, rules=compile_patch(rules, cve, robust=True, wp_rest=wp_rest))
     a_reqs = [agent_v4._example(e, i, "attack") for i, e in enumerate(attacks)]
     b_reqs = [agent_v4._example(e, i, "benign") for i, e in enumerate(benign)]
     out: dict[str, Any] = {"attacks": len(a_reqs), "attacks_blocked": 0, "mutations": 0, "mutations_blocked": 0,
@@ -118,7 +120,7 @@ def verify(rules: list[RuleIR], cve: str, attacks: list[dict[str, Any]], benign:
 
 
 def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = None, model: str | None = None,
-          out_dir: Path | None = None) -> dict[str, Any]:
+          out_dir: Path | None = None, agent_version: str = "v4.2") -> dict[str, Any]:
     cve = cve.strip().upper()
     if not _CVE.match(cve):
         raise ValueError(f"not a CVE id: {cve}")
@@ -127,24 +129,27 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
     inputs = fetch_inputs(cve, ghsa or [], fix_urls or [])
     if not inputs["advisory_chars"] and not inputs["diff_chars"]:
         raise RuntimeError(f"no public advisory or fix diff found for {cve}; pass --ghsa or --fix")
+    agent_v4 = AGENTS[agent_version]
+    wp = agent_version != "v4.2"  # the WordPress ?rest_route= form is a v4.3 compiler option
     client = make_client(model or agent_v4.DEFAULT_MODEL, cache_dir=DATA / "llm_cache")
     try:
         with Judge() as judge:
-            print("[2/4] agent v4.2 is writing the patch (advisory + fix diff + vendor code)", file=sys.stderr,
-                  flush=True)
+            print(f"[2/4] agent {agent_version} is writing the patch (advisory + fix diff + vendor code)",
+                  file=sys.stderr, flush=True)
             p = agent_v4.propose(cve, client, judge)
             cfg = agent_v4.config_sha256(client.model, client.thinking_level)
             report: dict[str, Any] = {
                 "cve": cve, "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "inputs": inputs,
-                "agent": {"version": "v4.2", "config_sha256": cfg, "model": p.model, "served_models": p.served_models,
-                          "turns": p.turns, "tests_used": p.tests_used, "tokens": p.tokens},
+                "agent": {"version": agent_version, "config_sha256": cfg, "model": p.model,
+                          "served_models": p.served_models, "turns": p.turns, "tests_used": p.tests_used,
+                          "tokens": p.tokens},
                 "decision": p.decision, "abstain_reason": p.abstain_reason, "explanation": p.explanation,
                 "spec": _specs(p.transcript)}
             if p.decision == "RULE":
                 rules = [RuleIR.model_validate(r) for r in (p.ir or {}).get("rules", [])]
                 print("[3/4] verifying the patch in Coraza (no exploit needed)", file=sys.stderr, flush=True)
                 v = verify(rules, cve, _own_examples(p.transcript, "attack_examples"),
-                           _own_examples(p.transcript, "benign_examples"), judge)
+                           _own_examples(p.transcript, "benign_examples"), judge, wp_rest=wp)
                 report["verification"] = v
                 report["rules"] = [explain(r) for r in rules]
                 if not v["passed"]:
@@ -155,7 +160,7 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
     print("[4/4] writing the patch", file=sys.stderr, flush=True)
     if report["decision"] == "RULE":
         for mode in ("count", "block"):
-            text = compile_patch(rules, cve, mode, robust=True, wp_rest=True)
+            text = compile_patch(rules, cve, mode, robust=True, wp_rest=wp)
             (out_dir / f"{cve}.{mode}.conf").write_text(text, encoding="utf-8")
             report[f"{mode}_sha256"] = rule_sha256(text)
     else:
@@ -166,7 +171,8 @@ def patch(cve: str, ghsa: list[str] | None = None, fix_urls: list[str] | None = 
 
 
 def summary(r: dict[str, Any], out_dir: Path) -> str:
-    lines = [f"{r['cve']} · agent v4.2 ({r['agent']['config_sha256'][:8]}) · {r['agent']['turns']} turns"]
+    lines = [f"{r['cve']} · agent {r['agent']['version']} ({r['agent']['config_sha256'][:8]}) · "
+             f"{r['agent']['turns']} turns"]
     if r["decision"] != "RULE":
         lines.append(f"  NO PATCH ({r['abstain_reason']}): {r['explanation']}")
         v = r.get("verification")
