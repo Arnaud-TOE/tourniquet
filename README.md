@@ -11,7 +11,7 @@ One command:
 
 1. reads the public advisory (GitHub Security Advisories, NVD), the vendor's fix diff and, read-only, the vendor
    code at the fix commit;
-2. has an AI agent (Gemini, function calling) write a **security spec**: the vulnerable capability, the invariant
+2. has an AI agent (function calling; Nemotron 3 Ultra on NVIDIA's free NIM endpoint, or Gemini) write a **security spec**: the vulnerable capability, the invariant
    the fix enforces, the exact attacker inputs, the methods and the scope (one route or global middleware). The
    agent then derives 1–3 rules from that spec;
 3. compiles the rules **deterministically** into SecLang. The model fills a small constrained rule IR and never
@@ -60,6 +60,7 @@ ships it in **count mode first**, so the hit log shows any false positive before
 | v3 | + reads the vendor code | 2/13 (different CVEs) |
 | v4.1 | spec-first playbook, header-aware self-tests, 2-member ensemble, auth-gate outcome | 4/22 |
 | v4.2 | any-credential auth gates, `crossOrigin` operator, global-middleware scope, fields matched at any JSON depth, raw XML/SOAP bodies, surface spec (methods, scope, input location), a self-check that really replays the final patch, route segments checked against what the agent read, no rule may lock logged-in users out of a gated route | pool E + live, Dec 4–5 |
+| v4.3 | checks its patch against legitimate variants of its own attacks; auth gates only when the fix adds authentication; WordPress REST/AJAX routes; field names checked against what it read; Nemotron 3 Ultra 550B (free NVIDIA NIM) | ⟦pools F + G + live⟧ |
 
 Each version was written from failures on development data only, then frozen before it met new CVEs. Every
 amendment to the protocol is dated in [`docs/EVALUATION.md`](docs/EVALUATION.md), including our own bugs. One
@@ -92,7 +93,8 @@ python -m tourniquet.cli report        # regenerate docs/RESULTS.md from committ
 python -m tourniquet.cli run --pool pool-e --condition E7   # cached model responses in data/llm_cache are replayed
 ```
 
-A Gemini API key is needed only for new model calls; put it in `.env` as `GEMINI_API_KEY`.
+API keys are needed only for new model calls (cached responses are replayed): put them in `.env` as `NVIDIA_API_KEY`
+(agent v4.3, free at build.nvidia.com) and `GEMINI_API_KEY` (earlier agents).
 
 ## Repository map
 
